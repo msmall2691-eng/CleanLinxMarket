@@ -10,7 +10,8 @@ export type SignedUploadPurpose =
   | 'job_photo'
   | 'completion_proof'
   | 'insurance_certificate'
-  | 'profile_avatar';
+  | 'profile_avatar'
+  | 'id_document';
 
 const IMAGE_MIMES: Record<string, string> = {
   'image/jpeg': 'jpg',
@@ -58,14 +59,16 @@ export async function createSignedMediaUploadUrl(params: {
   }
 
   const allowedMimes =
-    params.purpose === 'insurance_certificate' ? INSURANCE_MIMES : IMAGE_MIMES;
+    params.purpose === 'insurance_certificate' || params.purpose === 'id_document'
+      ? INSURANCE_MIMES
+      : IMAGE_MIMES;
   const ext = allowedMimes[params.contentType.trim().toLowerCase()];
   if (!ext) {
     throw new InstantBookingError(
       400,
       'UNSUPPORTED_MEDIA_TYPE',
-      params.purpose === 'insurance_certificate'
-        ? 'Insurance certificates must be JPEG, PNG, WebP, or PDF files.'
+      params.purpose === 'insurance_certificate' || params.purpose === 'id_document'
+        ? 'Upload a JPEG, PNG, WebP, or PDF file.'
         : 'Photos must be JPEG, PNG, or WebP images.'
     );
   }
@@ -122,4 +125,33 @@ export async function createSignedMediaUploadUrl(params: {
     expiresAt: new Date(expiresMs).toISOString(),
     contentType: params.contentType.trim().toLowerCase(),
   };
+}
+
+/** Folder every ID upload for this cleaner must live under; nothing else is accepted as their ID. */
+export function idDocumentPrefixFor(uid: string): string {
+  return `linx-media/id_document/${sanitizeSegment(uid)}/`;
+}
+
+export async function mediaObjectExists(objectPath: string): Promise<boolean> {
+  const bucketName = (process.env.GCS_MEDIA_BUCKET || '').trim();
+  if (!bucketName) return false;
+  const [exists] = await getStorage(getAdminApp()).bucket(bucketName).file(objectPath).exists();
+  return exists;
+}
+
+/** Five-minute read link for an admin reviewing an ID. The bucket itself stays private. */
+export async function createSignedMediaReadUrl(objectPath: string): Promise<string> {
+  const bucketName = (process.env.GCS_MEDIA_BUCKET || '').trim();
+  if (!bucketName) {
+    throw new InstantBookingError(
+      503,
+      'STORAGE_BUCKET_NOT_CONFIGURED',
+      'Cloud Storage media bucket (GCS_MEDIA_BUCKET) is not configured yet on this server.'
+    );
+  }
+  const [url] = await getStorage(getAdminApp())
+    .bucket(bucketName)
+    .file(objectPath)
+    .getSignedUrl({ version: 'v4', action: 'read', expires: Date.now() + 5 * 60 * 1000 });
+  return url;
 }

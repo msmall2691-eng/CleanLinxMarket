@@ -61,6 +61,7 @@ export const NEW_ENGLAND_TOWN_COORDS: Record<string, { lat: number; lng: number 
 
 export type InstantBookingErrorCode =
   | 'CLEANER_INACTIVE'
+  | 'CLEANER_ID_NOT_VERIFIED'
   | 'MANUAL_APPROVAL_ONLY'
   | 'INVALID_OR_PAST_DATE'
   | 'INVALID_TIME_WINDOW'
@@ -89,6 +90,7 @@ export interface InstantBookingEligibilityInput {
     | 'travelBufferMinutes'
     | 'blockedDates'
     | 'instantBookLeadHours'
+    | 'idVerified'
   >;
   town: string;
   scheduledDate: string; // YYYY-MM-DD
@@ -280,6 +282,12 @@ export function evaluateInstantBookingEligibility(
   if (!isCleanerActiveInMarketplace(cleaner)) {
     errorCodes.push('CLEANER_INACTIVE');
     reasons.push(`${cleaner.displayName} is not currently active in the marketplace directory.`);
+  }
+
+  // 1b. Government ID approved by LINX before anyone can be booked into a home
+  if (cleaner.idVerified !== true) {
+    errorCodes.push('CLEANER_ID_NOT_VERIFIED');
+    reasons.push(`${cleaner.displayName} hasn't finished LINX ID verification yet.`);
   }
 
   // 2. Cleaner booking mode preference

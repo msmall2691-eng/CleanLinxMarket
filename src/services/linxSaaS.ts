@@ -137,6 +137,7 @@ export interface AdminVerificationQueueItem {
   insuranceCertificateUrl: string;
   insuranceSubmittedAt: string;
   backgroundCheckRequestedAt: string;
+  idDocumentSubmittedAt: string;
   completedJobsCount: number;
 }
 
@@ -242,7 +243,7 @@ export async function syncPropertyIcalOnServer(
 }
 
 export async function requestSignedMediaUpload(params: {
-  purpose: 'job_photo' | 'completion_proof' | 'insurance_certificate' | 'profile_avatar';
+  purpose: 'job_photo' | 'completion_proof' | 'insurance_certificate' | 'profile_avatar' | 'id_document';
   contentType: string;
   byteSize: number;
   jobId?: string;
@@ -318,4 +319,36 @@ export function formatSubscriptionStatusLabel(status?: StripeSubscriptionStatus)
     default:
       return 'None';
   }
+}
+
+/**
+ * Uploads a photo of the cleaner's government ID straight to private storage, then sends it to
+ * LINX for review. The file never passes through our server and is only viewable by an admin.
+ */
+export async function uploadCleanerIdDocument(file: File): Promise<void> {
+  const signed = await requestSignedMediaUpload({
+    purpose: 'id_document',
+    contentType: file.type,
+    byteSize: file.size,
+  });
+  const put = await fetch(signed.uploadUrl, {
+    method: 'PUT',
+    headers: { 'Content-Type': signed.contentType },
+    body: file,
+  });
+  if (!put.ok) {
+    throw new Error('The ID photo could not be uploaded. Please try again.');
+  }
+  await apiFetchJson<{ idReviewPending: true }>('/api/cleaner-profiles/me/id-document', {
+    method: 'POST',
+    body: { objectPath: signed.objectPath },
+  });
+}
+
+export async function fetchAdminIdDocumentUrl(cleanerId: string): Promise<string> {
+  const res = await apiFetchJson<{ url: string }>(
+    `/api/admin/verifications/${encodeURIComponent(cleanerId)}/id-document`,
+    { method: 'GET' }
+  );
+  return res.url;
 }

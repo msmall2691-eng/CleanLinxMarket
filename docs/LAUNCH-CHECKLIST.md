@@ -6,18 +6,16 @@ touches Turn Board: LINX has its own Firestore database
 
 ## 0. Decide first (you)
 
-- [ ] **Which legal entity takes the money.** Your old linx rule still applies: do not run live
-      payments under your personal SSN or The Maine Cleaning Company's EIN. Open a new Stripe
-      account under the LINX entity. Keep it separate from Turn Board's Stripe account too.
+- [ ] **Stripe account:** use the one you already have for LINX.
 - [ ] **Your domain** (for example `linxcleaning.com`, which `.env.example` assumes). Until you
       have one, the Cloud Run URL works.
-- [ ] **Background checks.** The app only stores the "verified" badge an admin sets by hand.
-      If you run real consumer-report checks (Checkr and similar), FCRA rules apply before you
-      turn anyone down. Your old linx has the full adverse-action flow if you need it.
+- [x] **Cleaner vetting:** a government ID photo is **required**. The cleaner uploads it on
+      their profile, you approve it in Admin → Verifications, and until then they cannot apply
+      to, accept or be booked for jobs. Background checks are **optional** badges.
 
 ## 1. Stripe, in TEST mode first (you)
 
-1. In the new LINX Stripe account, go to **Connect → Get started** and choose **Express**
+1. In your Stripe account, go to **Connect → Get started** and choose **Express**
    accounts.
 2. Under **Connect → Settings → Tax reporting**, turn on 1099 filing **before the first live
    payout**. LINX is the payer of record for destination charges, so the 1099-NEC filing falls
@@ -34,7 +32,14 @@ touches Turn Board: LINX has its own Firestore database
   verification before texts deliver.
 - Resend: API key, plus a verified sending domain for `EMAIL_FROM_ADDRESS`
   (for example `LINX <notifications@yourdomain.com>`).
-- Storage: create a bucket for job photos, for example `gsutil mb -l us-east1 gs://linx-media-prod`.
+- Storage: create a **private** bucket for ID and job photos, and allow your site to upload to it.
+  Put your real site address in `storage-cors.json` first (the Cloud Run URL until you have a
+  domain):
+  ```bash
+  gsutil mb -l us-east1 -b on gs://linx-media-prod
+  gsutil cors set storage-cors.json gs://linx-media-prod
+  ```
+  Never make this bucket public. ID photos are only opened through 5-minute admin links.
 
 ## 3. Put the keys in Secret Manager (you, in Google Cloud Shell)
 
@@ -88,7 +93,10 @@ Copy each signing secret (`whsec_…`), add it with `add <name> 'whsec_…'`, th
 
 ## 6. Test the whole loop in test mode
 
-- [ ] Sign up as a cleaner and finish Stripe Express onboarding (test data). The profile should
+- [ ] Sign up as a cleaner. Try to apply to a job: it should say to upload your ID. Upload an ID
+      photo, approve it in Admin → Verifications (use **View ID** first), and the apply should
+      now work.
+- [ ] As that cleaner, finish Stripe Express onboarding (test data). The profile should
       show payouts ready. That proves the Connect webhook works.
 - [ ] Sign up as a customer, book that cleaner, complete the job, pay with `4242 4242 4242 4242`.
 - [ ] Stripe dashboard: one payment, application fee on the platform, transfer to the cleaner.
@@ -98,12 +106,13 @@ Copy each signing secret (`whsec_…`), add it with `add <name> 'whsec_…'`, th
 
 ## 7. Go live (you)
 
-1. Finish Stripe account activation under the LINX entity, with tax reporting on (step 1.2).
+1. Finish Stripe account activation, with tax reporting on (step 1.2).
 2. Replace the test values with live ones: `sk_live_…`, live Price IDs, and live webhook
    endpoints and secrets.
 3. Re-run the deploy script.
 4. Map your domain: Cloud Run → `linx-api` → Integrations/Custom domains (or Firebase Hosting).
-   Re-run with `APP_URL=https://yourdomain.com` so Stripe sends people back to the right place.
+   Re-run with `APP_URL=https://yourdomain.com` so Stripe sends people back to the right place,
+   and add the domain to `storage-cors.json` and run the `gsutil cors set` line again.
 5. Add the domain to Firebase **Authentication → Settings → Authorized domains**, or sign-in
    will fail there.
 

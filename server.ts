@@ -57,6 +57,7 @@ import {
   type SubmitBidPayload,
   type SubmitReviewPayload,
   type UpdateOpenJobPayload,
+  submitCleanerIdDocumentOnBackend,
 } from './server/marketplaceService.ts';
 import { buildAllowedCorsOrigins, createRestrictedCorsMiddleware } from './server/cors.ts';
 import {
@@ -92,9 +93,13 @@ import {
   listAdminVerificationQueue,
   setAdminUserSuspension,
   submitAdminVerificationDecision,
+  getCleanerIdDocumentPath,
 } from './server/adminOpsService.ts';
 import {
   createSignedMediaUploadUrl,
+  createSignedMediaReadUrl,
+  idDocumentPrefixFor,
+  mediaObjectExists,
   getStorageReadiness,
   type SignedUploadPurpose,
 } from './server/storageService.ts';
@@ -463,6 +468,25 @@ export function createLinxApp(options: CreateLinxAppOptions = {}) {
       res.status(200).json({ privateVerification });
     } catch (err: unknown) {
       handleBookingError(err, res, 'Unable to load private verification details.');
+    }
+  });
+
+  // Cleaner submits the government ID photo they just uploaded through a signed URL
+  app.post('/api/cleaner-profiles/me/id-document', async (req: Request, res: Response) => {
+    if (!enforceRateLimit(mutateIpLimiter, `ip:${getClientIp(req)}`, res, 'ip')) return;
+    try {
+      const idToken = extractBearerToken(req);
+      if (!enforceRateLimit(mutateUserLimiter, `tok:${hashTokenKey(idToken)}`, res, 'user')) return;
+      const body = (req.body || {}) as { objectPath?: string };
+      const result = await submitCleanerIdDocumentOnBackend(
+        String(body.objectPath || ''),
+        idToken,
+        getMarketplaceAdapter(),
+        { prefixFor: idDocumentPrefixFor, exists: mediaObjectExists }
+      );
+      res.status(200).json(result);
+    } catch (err: unknown) {
+      handleBookingError(err, res, 'Unable to submit your ID for review.');
     }
   });
 
@@ -1244,6 +1268,7 @@ export function createLinxApp(options: CreateLinxAppOptions = {}) {
         'completion_proof',
         'insurance_certificate',
         'profile_avatar',
+        'id_document',
       ];
       if (!body.purpose || !validPurposes.includes(body.purpose)) {
         throw new InstantBookingError(400, 'INVALID_UPLOAD_PURPOSE', 'Invalid media upload purpose.');
@@ -1313,6 +1338,22 @@ export function createLinxApp(options: CreateLinxAppOptions = {}) {
       res.status(200).json(result);
     } catch (err: unknown) {
       handleBookingError(err, res, 'Unable to save verification decision.');
+    }
+  });
+
+  // Short-lived link for an admin to look at a cleaner's submitted ID photo
+  app.get('/api/admin/verifications/:cleanerId/id-document', async (req: Request, res: Response) => {
+    if (!enforceRateLimit(validateIpLimiter, `ip:${getClientIp(req)}`, res, 'ip')) return;
+    try {
+      const idToken = extractBearerToken(req);
+      const identity = await getBookingAdapter().verifyIdToken(idToken);
+      assertAuthorizedAdmin(identity);
+      const path = await getCleanerIdDocumentPath(getAdminFirestore(), paramValue(req, 'cleanerId'));
+      const url = await createSignedMediaReadUrl(path);
+      res.setHeader('Cache-Control', 'no-store');
+      res.status(200).json({ url });
+    } catch (err: unknown) {
+      handleBookingError(err, res, 'Unable to open this ID photo.');
     }
   });
 

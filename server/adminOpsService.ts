@@ -73,6 +73,7 @@ export interface AdminVerificationQueueEntry {
   insuranceCertificateUrl: string;
   insuranceSubmittedAt: string;
   backgroundCheckRequestedAt: string;
+  idDocumentSubmittedAt: string;
   completedJobsCount: number;
 }
 
@@ -214,16 +215,19 @@ export async function listAdminVerificationQueue(
       insuranceCertificateUrl: merged.insuranceCertificateUrl || '',
       insuranceSubmittedAt: priv?.insuranceSubmittedAt || '',
       backgroundCheckRequestedAt: priv?.backgroundCheckRequestedAt || '',
+      idDocumentSubmittedAt: priv?.idDocumentPath ? priv?.idDocumentSubmittedAt || '' : '',
       completedJobsCount: merged.completedJobsCount || 0,
     });
   }
 
   return entries.sort((a, b) => {
     const aPending =
+      (a.idDocumentSubmittedAt && !a.idVerified ? 4 : 0) +
       (a.insuranceStatus === 'pending' ? 2 : 0) +
       (a.backgroundCheckStatus === 'pending' ? 2 : 0) +
       (!a.idVerified ? 1 : 0);
     const bPending =
+      (b.idDocumentSubmittedAt && !b.idVerified ? 4 : 0) +
       (b.insuranceStatus === 'pending' ? 2 : 0) +
       (b.backgroundCheckStatus === 'pending' ? 2 : 0) +
       (!b.idVerified ? 1 : 0);
@@ -256,6 +260,11 @@ export async function submitAdminVerificationDecision(params: {
 
   if (typeof params.decision.idVerified === 'boolean') {
     patch.idVerified = params.decision.idVerified;
+    patch.idReviewPending = false;
+    patch.idRejectionNote = params.decision.idVerified
+      ? ''
+      : String(params.decision.note || '').trim().slice(0, 240) ||
+        'Your ID photo could not be approved. Please upload a clear photo of a current government ID.';
     updatedFields.push(`idVerified=${params.decision.idVerified}`);
   }
   if (
@@ -390,4 +399,19 @@ export async function setAdminUserSuspension(params: {
   );
 
   return { uid: params.targetUid, suspended: params.suspended };
+}
+
+/** Storage path of a cleaner's submitted ID photo, for an admin to open through a short-lived link. */
+export async function getCleanerIdDocumentPath(db: Firestore, cleanerId: string): Promise<string> {
+  const privSnap = await db
+    .collection('cleanerProfiles')
+    .doc(cleanerId)
+    .collection('private')
+    .doc('verification')
+    .get();
+  const path = privSnap.exists ? String(privSnap.get('idDocumentPath') || '') : '';
+  if (!path) {
+    throw new InstantBookingError(404, 'NO_ID_DOCUMENT', 'This cleaner has not uploaded an ID photo.');
+  }
+  return path;
 }

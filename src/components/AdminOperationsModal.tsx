@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import {
   AlertTriangle,
   CheckCircle2,
@@ -15,6 +15,7 @@ import {
   fetchAdminVerifications,
   refundJobPayment,
   submitAdminVerificationDecision,
+  fetchAdminIdDocumentUrl,
   type AdminOverviewResponse,
   type AdminVerificationQueueItem,
 } from '../services/linxSaaS';
@@ -61,23 +62,23 @@ export function AdminOperationsModal({ onClose }: AdminOperationsModalProps) {
     void loadAll();
   }, [loadAll]);
 
-  const handleVerificationDecision = async (cleanerId: string, approve: boolean) => {
+  type CredentialDecision =
+    | { idVerified: boolean }
+    | { backgroundCheckStatus: 'verified' | 'none' }
+    | { insuranceStatus: 'verified' | 'none' };
+
+  const handleVerificationDecision = async (
+    cleanerId: string,
+    decision: CredentialDecision,
+    doneMessage: string
+  ) => {
     setBusyId(cleanerId);
     setErrorMsg(null);
     setNoticeMsg(null);
     try {
       const note = reviewNotesByCleaner[cleanerId]?.trim() || '';
-      await submitAdminVerificationDecision(cleanerId, {
-        idVerified: approve,
-        backgroundCheckStatus: approve ? 'verified' : 'none',
-        insuranceStatus: approve ? 'verified' : 'none',
-        note,
-      });
-      setNoticeMsg(
-        approve
-          ? 'Cleaner credentials approved and verified badges activated.'
-          : 'Cleaner verification submission rejected and logged.'
-      );
+      await submitAdminVerificationDecision(cleanerId, { ...decision, note });
+      setNoticeMsg(doneMessage);
       await loadAll();
     } catch (err) {
       setErrorMsg(
@@ -85,6 +86,21 @@ export function AdminOperationsModal({ onClose }: AdminOperationsModalProps) {
       );
     } finally {
       setBusyId(null);
+    }
+  };
+
+  const handleViewId = async (cleanerId: string) => {
+    setErrorMsg(null);
+    // Open the tab synchronously so pop-up blockers allow it, then point it at the short-lived link
+    const win = window.open('', '_blank');
+    if (win) win.opener = null;
+    try {
+      const url = await fetchAdminIdDocumentUrl(cleanerId);
+      if (win) win.location.href = url;
+      else window.open(url, '_blank', 'noopener');
+    } catch (err) {
+      win?.close();
+      setErrorMsg(err instanceof Error ? err.message : 'Could not open this ID photo.');
     }
   };
 
@@ -382,27 +398,97 @@ export function AdminOperationsModal({ onClose }: AdminOperationsModalProps) {
                                   [item.cleanerId]: e.target.value,
                                 }))
                               }
-                              placeholder="Optional reviewer note (logged to audit trail)..."
+                              placeholder="Note (shown to the cleaner if you reject their ID; always logged)"
                               className="flex-1 px-3 py-2 text-xs bg-surface-solid border border-line-strong rounded-xl text-ink"
                             />
-                            <button
-                              type="button"
-                              disabled={busy}
-                              onClick={() => void handleVerificationDecision(item.cleanerId, true)}
-                              className="inline-flex items-center justify-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-[#059669] hover:bg-[#047857] rounded-full disabled:opacity-60 cursor-pointer"
-                            >
-                              <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
-                              <span>Approve &amp; Verify</span>
-                            </button>
-                            <button
-                              type="button"
-                              disabled={busy}
-                              onClick={() => void handleVerificationDecision(item.cleanerId, false)}
-                              className="inline-flex items-center justify-center gap-1.5 px-4 py-2 text-xs font-semibold text-[#DC2626] bg-[#FEF2F2] hover:bg-[#FEE2E2] border border-[#FECACA] rounded-full disabled:opacity-60 cursor-pointer"
-                            >
-                              <XCircle className="w-3.5 h-3.5" aria-hidden="true" />
-                              <span>Reject</span>
-                            </button>
+                          </div>
+
+                          <div className="space-y-2 text-xs">
+                            <CredentialRow
+                              label="Government ID (required)"
+                              status={
+                                item.idVerified
+                                  ? 'Approved'
+                                  : item.idDocumentSubmittedAt
+                                    ? `Photo submitted ${item.idDocumentSubmittedAt.slice(0, 10)}`
+                                    : 'No photo yet'
+                              }
+                              busy={busy}
+                              extra={
+                                item.idDocumentSubmittedAt ? (
+                                  <button
+                                    type="button"
+                                    onClick={() => void handleViewId(item.cleanerId)}
+                                    className="px-3 py-1.5 font-semibold rounded-full border border-line-strong bg-surface-solid text-ink cursor-pointer"
+                                  >
+                                    View ID
+                                  </button>
+                                ) : null
+                              }
+                              canApprove={!item.idVerified && Boolean(item.idDocumentSubmittedAt)}
+                              canReject={item.idVerified || Boolean(item.idDocumentSubmittedAt)}
+                              onApprove={() =>
+                                void handleVerificationDecision(
+                                  item.cleanerId,
+                                  { idVerified: true },
+                                  'ID approved. This cleaner can now apply to and accept jobs.'
+                                )
+                              }
+                              onReject={() =>
+                                void handleVerificationDecision(
+                                  item.cleanerId,
+                                  { idVerified: false },
+                                  'ID not approved. The cleaner was told and can upload a new photo.'
+                                )
+                              }
+                            />
+                            {item.backgroundCheckStatus !== 'none' && (
+                              <CredentialRow
+                                label="Background check (optional)"
+                                status={item.backgroundCheckStatus}
+                                busy={busy}
+                                canApprove={item.backgroundCheckStatus !== 'verified'}
+                                canReject
+                                approveLabel="Mark cleared"
+                                onApprove={() =>
+                                  void handleVerificationDecision(
+                                    item.cleanerId,
+                                    { backgroundCheckStatus: 'verified' },
+                                    'Background check marked cleared.'
+                                  )
+                                }
+                                onReject={() =>
+                                  void handleVerificationDecision(
+                                    item.cleanerId,
+                                    { backgroundCheckStatus: 'none' },
+                                    'Background check badge removed.'
+                                  )
+                                }
+                              />
+                            )}
+                            {item.insuranceStatus !== 'none' && (
+                              <CredentialRow
+                                label="Insurance (optional)"
+                                status={item.insuranceStatus}
+                                busy={busy}
+                                canApprove={item.insuranceStatus !== 'verified'}
+                                canReject
+                                onApprove={() =>
+                                  void handleVerificationDecision(
+                                    item.cleanerId,
+                                    { insuranceStatus: 'verified' },
+                                    'Insurance approved.'
+                                  )
+                                }
+                                onReject={() =>
+                                  void handleVerificationDecision(
+                                    item.cleanerId,
+                                    { insuranceStatus: 'none' },
+                                    'Insurance badge removed.'
+                                  )
+                                }
+                              />
+                            )}
                           </div>
                         </div>
                       );
@@ -469,6 +555,52 @@ export function AdminOperationsModal({ onClose }: AdminOperationsModalProps) {
             </>
           )}
         </div>
+      </div>
+    </div>
+  );
+}
+
+function CredentialRow(props: {
+  label: string;
+  status: string;
+  busy: boolean;
+  canApprove: boolean;
+  canReject: boolean;
+  approveLabel?: string;
+  extra?: React.ReactNode;
+  onApprove: () => void;
+  onReject: () => void;
+}) {
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-2 bg-surface-solid border border-line-soft rounded-xl px-3 py-2">
+      <div>
+        <span className="font-semibold text-ink">{props.label}</span>
+        <span className="text-ink-muted"> · {props.status}</span>
+      </div>
+      <div className="flex flex-wrap gap-2">
+        {props.extra}
+        {props.canApprove && (
+          <button
+            type="button"
+            disabled={props.busy}
+            onClick={props.onApprove}
+            className="inline-flex items-center gap-1 px-3 py-1.5 font-semibold text-white bg-[#059669] hover:bg-[#047857] rounded-full disabled:opacity-60 cursor-pointer"
+          >
+            <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
+            {props.approveLabel || 'Approve'}
+          </button>
+        )}
+        {props.canReject && (
+          <button
+            type="button"
+            disabled={props.busy}
+            onClick={props.onReject}
+            className="inline-flex items-center gap-1 px-3 py-1.5 font-semibold text-[#DC2626] bg-[#FEF2F2] hover:bg-[#FEE2E2] border border-[#FECACA] rounded-full disabled:opacity-60 cursor-pointer"
+          >
+            <XCircle className="w-3.5 h-3.5" aria-hidden="true" />
+            Reject
+          </button>
+        )}
       </div>
     </div>
   );

@@ -22,10 +22,12 @@ import {
   releaseJobPaymentOnBackend,
   sendCustomerOfferOnBackend,
   submitCleanerReviewOnBackend,
+  submitCleanerIdDocumentOnBackend,
   submitJobBidOnBackend,
   updateCleanerProfileOnBackend,
   type MarketplaceAdapter,
 } from '../server/marketplaceService.ts';
+import { evaluateInstantBookingEligibility } from '../src/lib/bookingEligibility.ts';
 import { runPhase25Migration } from '../server/legacyMigration.ts';
 import { type ExpirationSweepAdapter } from '../server/expirationService.ts';
 import type {
@@ -1133,5 +1135,110 @@ describe('Phase 2.5 One-Time Data Migration Script (runPhase25Migration)', () =>
     assert.equal(store.has('cleanerSlots/active_clean__2026-07-20__h10'), false);
     assert.equal(store.has('cleanerSlots/active_clean__2026-07-20__s20'), true);
     assert.equal(store.has('cleanerSlots/active_clean__2026-07-20__s21'), true);
+  });
+});
+
+describe('Government ID is required before a cleaner can work; background check stays optional', () => {
+  async function openJob(adapter: InMemoryMarketplaceAdapter): Promise<{ jobId: string; close: () => Promise<void> }> {
+    const app = createLinxApp({ marketplaceAdapter: adapter });
+    const server = await new Promise<ReturnType<typeof app.listen>>((resolve) => {
+      const s = app.listen(0, '127.0.0.1', () => resolve(s));
+    });
+    const { port } = server.address() as AddressInfo;
+    const res = await fetch(`http://127.0.0.1:${port}/api/jobs`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer tok_cust' },
+      body: JSON.stringify({
+        propertyId: 'prop_harbor', propertyName: 'Harbor Loft', town: 'Portland, ME',
+        streetAddress: '14 Harbor Rd, Portland, ME', gateCode: '9042#', beds: 2, baths: 1, sqft: 1100,
+        cleanType: 'turnover', scheduledDate: '2026-07-20', timeWindow: '10:00 AM - 12:00 PM',
+        postedPrice: 200, allowBids: true,
+      }),
+    });
+    assert.equal(res.status, 201);
+    const { jobId } = (await res.json()) as { jobId: string };
+    return { jobId, close: () => new Promise<void>((r) => server.close(() => r())) };
+  }
+
+  test('an unapproved ID cannot bid; an approved ID with no background check can', async () => {
+    const adapter = seedMarketplaceAdapter();
+    const { jobId, close } = await openJob(adapter);
+    try {
+      adapter.cleaners.set('cleaner_hana', makeCleaner('cleaner_hana', { idVerified: false }));
+      await assert.rejects(
+        () => submitJobBidOnBackend(jobId, { bidAmount: 200, bidType: 'take_posted' }, 'tok_cleaner', adapter),
+        (err: unknown) => err instanceof InstantBookingError && err.statusCode === 403 && err.code === 'CLEANER_ID_NOT_VERIFIED'
+      );
+
+      adapter.cleaners.set(
+        'cleaner_hana',
+        makeCleaner('cleaner_hana', { idVerified: true, backgroundCheckStatus: 'none' })
+      );
+      const bid = await submitJobBidOnBackend(jobId, { bidAmount: 200, bidType: 'take_posted' }, 'tok_cleaner', adapter);
+      const stored = adapter.bids.get(jobId)!.get(bid.bidId)!;
+      assert.equal(stored.idVerified, true);
+      assert.equal(stored.backgroundChecked, false);
+
+      // ID revoked after applying: the customer can no longer send them an offer
+      adapter.cleaners.set('cleaner_hana', makeCleaner('cleaner_hana', { idVerified: false }));
+      await assert.rejects(
+        () => sendCustomerOfferOnBackend(jobId, bid.bidId, 'tok_cust', adapter),
+        (err: unknown) => err instanceof InstantBookingError && err.code === 'CLEANER_ID_NOT_VERIFIED'
+      );
+    } finally {
+      await close();
+    }
+  });
+
+  test('instant booking eligibility refuses a cleaner whose ID is not approved', () => {
+    const input = {
+      town: 'Portland, ME', scheduledDate: '2026-07-20', timeWindow: '10:00 AM - 12:00 PM',
+      cleanType: 'turnover' as const, beds: 2, baths: 1, sqft: 1100,
+      now: new Date('2026-07-01T12:00:00Z'),
+    };
+    const unverified = evaluateInstantBookingEligibility({
+      ...input, cleaner: makeCleaner('cleaner_hana', { idVerified: false }),
+    } as Parameters<typeof evaluateInstantBookingEligibility>[0]);
+    assert.ok(unverified.errorCodes.includes('CLEANER_ID_NOT_VERIFIED'));
+
+    const verified = evaluateInstantBookingEligibility({
+      ...input, cleaner: makeCleaner('cleaner_hana', { idVerified: true, backgroundCheckStatus: 'none' }),
+    } as Parameters<typeof evaluateInstantBookingEligibility>[0]);
+    assert.ok(!verified.errorCodes.includes('CLEANER_ID_NOT_VERIFIED'));
+  });
+
+  test('a cleaner can only submit an ID photo from their own upload folder, and it goes to review', async () => {
+    const adapter = seedMarketplaceAdapter();
+    adapter.cleaners.set('cleaner_hana', makeCleaner('cleaner_hana', { idVerified: false }));
+    const uploaded = new Set(['linx-media/id_document/cleaner_hana/cleaner_hana/abc.jpg']);
+    const checks = {
+      prefixFor: (uid: string) => `linx-media/id_document/${uid}/`,
+      exists: async (p: string) => uploaded.has(p),
+    };
+
+    for (const bad of [
+      'linx-media/id_document/someone_else/x/abc.jpg',
+      'linx-media/job_photo/cleaner_hana/x/abc.jpg',
+      'linx-media/id_document/cleaner_hana/../someone_else/abc.jpg',
+    ]) {
+      await assert.rejects(
+        () => submitCleanerIdDocumentOnBackend(bad, 'tok_cleaner', adapter, checks),
+        (err: unknown) => err instanceof InstantBookingError && err.code === 'INVALID_ID_DOCUMENT'
+      );
+    }
+    await assert.rejects(
+      () => submitCleanerIdDocumentOnBackend('linx-media/id_document/cleaner_hana/cleaner_hana/never.jpg', 'tok_cleaner', adapter, checks),
+      (err: unknown) => err instanceof InstantBookingError && err.code === 'ID_DOCUMENT_MISSING'
+    );
+
+    await submitCleanerIdDocumentOnBackend('linx-media/id_document/cleaner_hana/cleaner_hana/abc.jpg', 'tok_cleaner', adapter, checks);
+    assert.equal(adapter.cleaners.get('cleaner_hana')!.idReviewPending, true);
+    assert.equal(adapter.cleaners.get('cleaner_hana')!.idVerified, false);
+    assert.equal(
+      adapter.privateVerifs.get('cleaner_hana')!.idDocumentPath,
+      'linx-media/id_document/cleaner_hana/cleaner_hana/abc.jpg'
+    );
+    // still cannot bid while under review
+    assert.equal(adapter.cleaners.get('cleaner_hana')!.idVerified === true, false);
   });
 });

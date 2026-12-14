@@ -22,6 +22,7 @@ import { ASSETS, DEFAULT_WEEKLY_AVAILABILITY } from '../data/maineSeed';
 import { todayIsoDate } from '../lib/ical';
 import { computeCleanerRatingSummary } from '../lib/reviews';
 import { SafeImage } from './SafeImage';
+import { IdVerificationCard } from './IdVerificationCard';
 import { NewEnglandTownOptions } from './NewEnglandTownOptions';
 import {
   CleanerRatingBreakdown,
@@ -712,27 +713,11 @@ export function CleanerProfileView({
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div className="bg-surface-subtle/75 border border-line rounded-2xl p-4 flex flex-col justify-between gap-3">
-              <div>
-                <p className="text-sm font-bold text-ink">Government ID Verification</p>
-                <p className="text-xs text-ink-secondary mt-0.5">
-                  Requires an external identity verification provider. Cannot be self-activated in account settings.
-                </p>
-              </div>
-              <div className="flex items-center justify-between gap-2 pt-2.5 border-t border-line">
-                <span
-                  className={`text-xs font-semibold inline-flex items-center gap-1 ${
-                    idVerified ? 'text-[#059669] dark:text-emerald-400' : 'text-ink-muted'
-                  }`}
-                >
-                  {idVerified && <ShieldCheck className="w-3.5 h-3.5" aria-hidden="true" />}
-                  {idVerified ? 'ID verified' : 'Not yet verified'}
-                </span>
-                <span className="text-[11px] font-mono text-ink-muted">
-                  {idVerified ? 'External check complete' : 'Provider not connected'}
-                </span>
-              </div>
-            </div>
+            <IdVerificationCard
+              idVerified={idVerified}
+              idReviewPending={Boolean(profile?.idReviewPending)}
+              idRejectionNote={profile?.idRejectionNote || ''}
+            />
 
             <div className="bg-surface-subtle/75 border border-line rounded-2xl p-4 flex flex-col justify-between gap-3">
               <div>

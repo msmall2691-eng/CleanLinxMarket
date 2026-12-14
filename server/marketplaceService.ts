@@ -1587,6 +1587,49 @@ export async function initializeCleanerProfileOnBackend(
   return adapter.commitInitializeCleanerProfile(profile);
 }
 
+const ID_REQUIRED_MESSAGE =
+  'Upload a photo of your government ID on your profile. Once LINX approves it, you can apply to and accept jobs.';
+
+/** The one rule for "may this cleaner be put in someone's home": an ID a LINX admin approved. */
+function assertCleanerIdApproved(cleaner: { idVerified?: boolean } | null | undefined): void {
+  if (!cleaner || cleaner.idVerified !== true) {
+    throw new InstantBookingError(403, 'CLEANER_ID_NOT_VERIFIED', ID_REQUIRED_MESSAGE);
+  }
+}
+
+export async function submitCleanerIdDocumentOnBackend(
+  objectPath: string,
+  idToken: string,
+  adapter: MarketplaceAdapter,
+  checks: { prefixFor: (uid: string) => string; exists: (path: string) => Promise<boolean> }
+): Promise<{ idReviewPending: true }> {
+  const { identity } = await authenticateCaller(idToken, adapter, {
+    requireRole: 'cleaner',
+    requireEmailVerified: true,
+  });
+  const path = String(objectPath || '').trim();
+  if (!path.startsWith(checks.prefixFor(identity.uid)) || path.includes('..')) {
+    throw new InstantBookingError(400, 'INVALID_ID_DOCUMENT', 'That upload does not belong to your account.');
+  }
+  if (!(await checks.exists(path))) {
+    throw new InstantBookingError(400, 'ID_DOCUMENT_MISSING', 'The ID photo did not finish uploading. Please try again.');
+  }
+  const cleaner = await adapter.getCleanerProfile(identity.uid);
+  if (!cleaner) {
+    throw new InstantBookingError(403, 'CLEANER_PROFILE_REQUIRED', 'Create your cleaner profile first.');
+  }
+  if (cleaner.idVerified === true) {
+    throw new InstantBookingError(409, 'ID_ALREADY_VERIFIED', 'Your ID is already verified.');
+  }
+  const nowIso = new Date().toISOString();
+  await adapter.commitUpdateCleanerProfile({
+    cleanerId: identity.uid,
+    publicPatch: { idReviewPending: true, idRejectionNote: '' },
+    privatePatch: { idDocumentPath: path, idDocumentSubmittedAt: nowIso },
+  });
+  return { idReviewPending: true };
+}
+
 export async function getOwnCleanerPrivateVerification(
   idToken: string,
   adapter: MarketplaceAdapter
@@ -2193,6 +2236,7 @@ export async function submitJobBidOnBackend(
       'An active cleaner profile is required to apply to marketplace jobs.'
     );
   }
+  assertCleanerIdApproved(cleaner);
 
   let bidType: 'take_posted' | 'custom_bid' =
     raw.bidType === 'custom_bid' ? 'custom_bid' : 'take_posted';
@@ -2289,6 +2333,14 @@ export async function sendCustomerOfferOnBackend(
   if (bid.cleanerId === identity.uid) {
     throw new InstantBookingError(403, 'SELF_HIRE_FORBIDDEN', 'You cannot hire your own account.');
   }
+  const bidCleaner = await adapter.getCleanerProfile(bid.cleanerId);
+  if (!bidCleaner || bidCleaner.idVerified !== true) {
+    throw new InstantBookingError(
+      409,
+      'CLEANER_ID_NOT_VERIFIED',
+      "This cleaner's ID isn't verified right now, so they can't be hired."
+    );
+  }
 
   const ianaTimezone = resolvePropertyTimezone(job.ianaTimezone, job.town);
   const expDate = computeAcceptanceExpirationDate(job.scheduledDate, 24, now, ianaTimezone);
@@ -2374,6 +2426,7 @@ export async function cleanerAcceptBookingOnBackend(
       'Your cleaner profile must be active to accept bookings.'
     );
   }
+  assertCleanerIdApproved(cleaner);
 
   // Authoritative price derivation — NEVER trusts client-supplied agreedPrice
   let selectedBidId = clampString(bidIdInput || job.selectedBidId || '', 128);

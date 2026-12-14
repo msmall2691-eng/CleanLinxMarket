@@ -403,7 +403,7 @@ export function BackgroundCheckModal({
                 <p className="text-[11px] text-ink-muted">
                   Government ID status:{' '}
                   <strong className="font-semibold text-ink">
-                    {idVerified ? 'Verified' : 'Not yet verified (external provider required)'}
+                    {idVerified ? 'Verified' : 'Not yet verified. Upload your ID on your profile.'}
                   </strong>
                 </p>
 

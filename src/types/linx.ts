@@ -423,6 +423,10 @@ export interface CleanerProfile {
   bio: string;
   references: string[];
   idVerified: boolean;
+  /** Set when a cleaner uploads an ID photo; cleared when an admin approves or rejects it. */
+  idReviewPending?: boolean;
+  /** Reviewer's reason when an ID photo was not accepted, shown to the cleaner. */
+  idRejectionNote?: string;
   backgroundCheckStatus: CleanerBackgroundCheckStatus;
   insuranceStatus?: CleanerInsuranceStatus;
   insuranceCarrier?: string;
@@ -469,6 +473,9 @@ export interface CleanerPrivateVerification {
   insuranceCertificateUrl?: string;
   insuranceSubmittedAt?: string;
   backgroundCheckRequestedAt?: string;
+  /** Storage path of the cleaner's government ID photo. Admin-readable only via short-lived signed URL. */
+  idDocumentPath?: string;
+  idDocumentSubmittedAt?: string;
   migratedAt?: string;
   createdAt?: Timestamp | unknown;
   updatedAt?: Timestamp | unknown;
