@@ -1,0 +1,13 @@
+# Exclude local dependencies, build artifacts, secrets, and VCS metadata from Cloud Build uploads
+node_modules/
+dist/
+build/
+coverage/
+.git/
+.aistudio/
+.DS_Store
+*.log
+.env
+.env.*
+!.env.example
+bun.lock

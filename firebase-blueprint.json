@@ -1,0 +1,740 @@
+{
+  "entities": {
+    "UserAccount": {
+      "title": "UserAccount",
+      "description": "Private user account settings and PII isolated to the authenticated owner.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "email": { "type": "string", "format": "email", "maxLength": 160 },
+        "role": { "type": "string", "enum": ["customer", "cleaner", "host", "both"] },
+        "activeView": { "type": "string", "enum": ["cleaner", "host"] },
+        "hostType": { "type": "string", "enum": ["str_host", "residential"] },
+        "weeklyReminderDay": { "type": "string", "enum": ["Sunday", "Monday", "Saturday"] },
+        "termsAcceptedAt": { "type": "string", "maxLength": 40 },
+        "termsVersion": { "type": "string", "maxLength": 24 },
+        "privacyVersion": { "type": "string", "maxLength": 24 },
+        "stripeCustomerId": { "type": "string", "maxLength": 128 },
+        "strSubscriptionStatus": { "type": "string", "enum": ["none", "trialing", "active", "past_due", "canceled", "unpaid"] },
+        "strSubscriptionPlan": { "type": "string", "enum": ["str_pro", "home_pass", "none"] },
+        "strSubscriptionCurrentPeriodEnd": { "type": "string", "maxLength": 40 },
+        "stripeConnectAccountId": { "type": "string", "maxLength": 128 },
+        "stripeConnectChargesEnabled": { "type": "boolean" },
+        "stripeConnectPayoutsEnabled": { "type": "boolean" },
+        "stripeConnectDetailsSubmitted": { "type": "boolean" },
+        "accountSuspended": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "email", "role", "activeView", "hostType", "weeklyReminderDay", "createdAt", "updatedAt"]
+    },
+    "UserNotificationPreferences": {
+      "title": "UserNotificationPreferences",
+      "description": "Private owner-readable SMS/email alert preferences managed via backend validation and Twilio STOP webhook compliance.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "phoneE164": { "type": "string", "maxLength": 20 },
+        "smsOptIn": { "type": "boolean" },
+        "smsOptedOutViaStop": { "type": "boolean" },
+        "emailEnabled": { "type": "boolean" },
+        "notifyBookingConfirmed": { "type": "boolean" },
+        "notifyOnTheWay": { "type": "boolean" },
+        "notifyArrived": { "type": "boolean" },
+        "notifyCompleted": { "type": "boolean" },
+        "notifyExpirations": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "phoneE164", "smsOptIn", "emailEnabled", "updatedAt"]
+    },
+    "CleanerProfile": {
+      "title": "CleanerProfile",
+      "description": "Publicly browseable solo cleaner profile (zero PII: no email, phone, or street address).",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "photoUrl": { "type": "string", "maxLength": 500 },
+        "homeTown": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "serviceTowns": { "type": "array", "description": "Southern Maine towns served (max 15)" },
+        "yearsExperience": { "type": "number" },
+        "languages": { "type": "array", "description": "Languages spoken (max 8)" },
+        "bringsSupplies": { "type": "boolean" },
+        "supplyNotes": { "type": "string", "maxLength": 200 },
+        "bio": { "type": "string", "maxLength": 600 },
+        "references": { "type": "array", "description": "Short reference quotes without private contact info (max 6)" },
+        "idVerified": { "type": "boolean" },
+        "backgroundCheckStatus": { "type": "string", "enum": ["none", "pending", "verified"] },
+        "availability": { "type": "object", "description": "Weekly availability map mon..sun" },
+        "availabilityUpdatedAt": { "type": "string", "maxLength": 40 },
+        "completedJobsCount": { "type": "number" },
+        "onTimeRate": { "type": "number" },
+        "hourlyGuide": { "type": "number" },
+        "isSoloVerified": { "type": "boolean" },
+        "marketplaceActive": { "type": "boolean", "description": "Marketplace directory visibility flag decoupled from verification badges" },
+        "bookingMode": { "type": "string", "enum": ["manual", "instant", "both"], "description": "Cleaner direct-booking acceptance preference" },
+        "travelBufferMinutes": { "type": "number", "description": "Optional travel/turnover buffer minutes between appointments (0, 30, or 60)" },
+        "instantBookLeadHours": { "type": "number", "description": "Minimum notice hours required before instant booking start (0..168)" },
+        "blockedDates": { "type": "array", "description": "ISO YYYY-MM-DD dates blocked by cleaner (max 90)" },
+        "insuranceStatus": { "type": "string", "enum": ["none", "pending", "verified"] },
+        "insuranceCarrier": { "type": "string", "maxLength": 80 },
+        "insurancePolicyNumber": { "type": "string", "maxLength": 80 },
+        "insuranceCoverageLimit": { "type": "string", "maxLength": 80 },
+        "insuranceBonded": { "type": "boolean" },
+        "insuranceBondAmount": { "type": "string", "maxLength": 60 },
+        "insuranceExpiresAt": { "type": "string", "maxLength": 40 },
+        "insuranceCertificateUrl": { "type": "string", "maxLength": 240000 },
+        "insuranceVerifiedAt": { "type": "string", "maxLength": 40 },
+        "stateCode": { "type": "string", "minLength": 2, "maxLength": 2, "pattern": "^[A-Z]{2}$" },
+        "postalCode": { "type": "string", "maxLength": 16 },
+        "serviceRadiusMiles": { "type": "number" },
+        "servicesOffered": { "type": "array", "description": "Structured cleaning service keys offered by the cleaner (max 10)" },
+        "minBookingHours": { "type": "number" },
+        "ecoCertified": { "type": "boolean" },
+        "deepCertified": { "type": "boolean" },
+        "oshaCertified": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "uid",
+        "displayName",
+        "photoUrl",
+        "homeTown",
+        "serviceTowns",
+        "yearsExperience",
+        "languages",
+        "bringsSupplies",
+        "supplyNotes",
+        "bio",
+        "references",
+        "idVerified",
+        "backgroundCheckStatus",
+        "availability",
+        "availabilityUpdatedAt",
+        "completedJobsCount",
+        "onTimeRate",
+        "hourlyGuide",
+        "isSoloVerified",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CleanerPrivateVerification": {
+      "title": "CleanerPrivateVerification",
+      "description": "Owner-only private insurance documents, policy numbers, and personal blocked dates isolated from public cleaner directory reads.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "blockedDates": { "type": "array", "description": "ISO YYYY-MM-DD dates blocked by cleaner (max 90)" },
+        "insuranceCarrier": { "type": "string", "maxLength": 80 },
+        "insurancePolicyNumber": { "type": "string", "maxLength": 80 },
+        "insuranceCoverageLimit": { "type": "string", "maxLength": 80 },
+        "insuranceBonded": { "type": "boolean" },
+        "insuranceBondAmount": { "type": "string", "maxLength": 60 },
+        "insuranceExpiresAt": { "type": "string", "maxLength": 40 },
+        "insuranceCertificateUrl": { "type": "string", "maxLength": 240000 },
+        "insuranceSubmittedAt": { "type": "string", "maxLength": 40 },
+        "backgroundCheckRequestedAt": { "type": "string", "maxLength": 40 },
+        "migratedAt": { "type": "string", "maxLength": 40 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "updatedAt"]
+    },
+    "Property": {
+      "title": "Property",
+      "description": "Host property including private street address, gate code, and Airbnb iCal settings (strictly host-only).",
+      "type": "object",
+      "properties": {
+        "hostId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "town": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "streetAddress": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "gateCode": { "type": "string", "maxLength": 80 },
+        "accessNotes": { "type": "string", "maxLength": 400 },
+        "beds": { "type": "number" },
+        "baths": { "type": "number" },
+        "sqft": { "type": "number" },
+        "propertyType": { "type": "string", "enum": ["airbnb_str", "residential", "commercial"] },
+        "icalUrl": { "type": "string", "maxLength": 500 },
+        "icalConnected": { "type": "boolean" },
+        "lastSyncedAt": { "type": "string", "maxLength": 40 },
+        "defaultCleanerId": { "type": "string", "maxLength": 128 },
+        "defaultCleanerName": { "type": "string", "maxLength": 80 },
+        "defaultPrice": { "type": "number" },
+        "stateCode": { "type": "string", "minLength": 2, "maxLength": 2, "pattern": "^[A-Z]{2}$" },
+        "postalCode": { "type": "string", "maxLength": 16 },
+        "ianaTimezone": { "type": "string", "maxLength": 64 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "hostId",
+        "name",
+        "town",
+        "streetAddress",
+        "gateCode",
+        "accessNotes",
+        "beds",
+        "baths",
+        "sqft",
+        "propertyType",
+        "icalUrl",
+        "icalConnected",
+        "lastSyncedAt",
+        "defaultCleanerId",
+        "defaultCleanerName",
+        "defaultPrice",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Job": {
+      "title": "Job",
+      "description": "Cleaning job on the Southern Maine board and live execution lifecycle (never contains street address or gate code).",
+      "type": "object",
+      "properties": {
+        "hostId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "hostName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "propertyId": { "type": "string", "maxLength": 128 },
+        "propertyName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "town": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "beds": { "type": "number" },
+        "baths": { "type": "number" },
+        "sqft": { "type": "number" },
+        "cleanType": { "type": "string", "enum": ["turnover", "standard", "deep", "move_out", "commercial"] },
+        "scheduledDate": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+        "timeWindow": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "urgency": { "type": "string", "enum": ["standard", "same_day", "rush"] },
+        "postedPrice": { "type": "number" },
+        "agreedPrice": { "type": "number" },
+        "platformFeePct": { "type": "number" },
+        "allowBids": { "type": "boolean" },
+        "source": { "type": "string", "enum": ["manual", "airbnb_ical"] },
+        "guestCheckoutNote": { "type": "string", "maxLength": 240 },
+        "notes": { "type": "string", "maxLength": 600 },
+        "status": { "type": "string", "enum": ["open", "pending_acceptance", "hired", "on_the_way", "arrived", "completed", "paid", "cancelled", "expired"] },
+        "bookingType": { "type": "string", "enum": ["open_job", "direct_request", "instant_book"] },
+        "paymentStatus": { "type": "string", "enum": ["unpaid", "authorized", "captured", "refunded", "partially_refunded", "failed", "disputed", "recorded_manual"] },
+        "selectedBidId": { "type": "string", "maxLength": 128 },
+        "ianaTimezone": { "type": "string", "maxLength": 64, "description": "Authoritative IANA property timezone used for DST-safe scheduling and expiration checks" },
+        "acceptanceExpiresAt": { "type": "string", "maxLength": 40 },
+        "acceptanceExpiresAtTimestamp": { "type": "string", "format": "date-time", "description": "Native Firestore Timestamp deadline enforced against request.time" },
+        "confirmedAt": { "type": "string", "maxLength": 40 },
+        "declinedAt": { "type": "string", "maxLength": 40 },
+        "expiredAt": { "type": "string", "maxLength": 40 },
+        "rescheduledAt": { "type": "string", "maxLength": 40 },
+        "rescheduleCount": { "type": "number" },
+        "lastRescheduleSummary": { "type": "string", "maxLength": 200 },
+        "recurrence": { "type": "string", "enum": ["one_time", "weekly", "biweekly", "monthly"] },
+        "flexibility": { "type": "string", "enum": ["exact", "flexible_same_day", "flexible_week"] },
+        "recurringSeriesId": { "type": "string", "maxLength": 128 },
+        "occurrenceIndex": { "type": "number" },
+        "slotReservationIds": { "type": "array", "description": "Deterministic 30-minute slot reservation IDs held by this confirmed appointment including travel buffer (max 30)" },
+        "stripePaymentIntentId": { "type": "string", "maxLength": 128 },
+        "stripeTransferId": { "type": "string", "maxLength": 128 },
+        "stripeChargeId": { "type": "string", "maxLength": 128 },
+        "authorizedAt": { "type": "string", "maxLength": 40 },
+        "capturedAt": { "type": "string", "maxLength": 40 },
+        "refundedAt": { "type": "string", "maxLength": 40 },
+        "assignedCleanerId": { "type": "string", "maxLength": 128 },
+        "assignedCleanerName": { "type": "string", "maxLength": 80 },
+        "invitedCleanerId": { "type": "string", "maxLength": 128 },
+        "onTheWayAt": { "type": "string", "maxLength": 40 },
+        "arrivedAt": { "type": "string", "maxLength": 40 },
+        "completedAt": { "type": "string", "maxLength": 40 },
+        "paidAt": { "type": "string", "maxLength": 40 },
+        "tipAmount": { "type": "number", "description": "Optional direct gratuity USD sent by host to cleaner upon completion (1..500; 100% pass-through with $0 platform fee)" },
+        "tipNote": { "type": "string", "maxLength": 200, "description": "Optional short thank-you note sent with a post-job tip" },
+        "tippedAt": { "type": "string", "maxLength": 40, "description": "Timestamp label when post-job tip was sent" },
+        "photoCount": { "type": "number", "description": "Optional count of attached room/focus-area photos (0..6)" },
+        "stateCode": { "type": "string", "minLength": 2, "maxLength": 2, "pattern": "^[A-Z]{2}$" },
+        "externalBookingUid": { "type": "string", "maxLength": 180, "description": "Optional iCal/Google Calendar booking UID for reschedule & cancellation tracking" },
+        "feedChannel": { "type": "string", "enum": ["manual", "airbnb", "vrbo", "google_calendar"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "hostId",
+        "hostName",
+        "propertyId",
+        "propertyName",
+        "town",
+        "beds",
+        "baths",
+        "sqft",
+        "cleanType",
+        "scheduledDate",
+        "timeWindow",
+        "urgency",
+        "postedPrice",
+        "agreedPrice",
+        "platformFeePct",
+        "allowBids",
+        "source",
+        "guestCheckoutNote",
+        "notes",
+        "status",
+        "assignedCleanerId",
+        "assignedCleanerName",
+        "invitedCleanerId",
+        "onTheWayAt",
+        "arrivedAt",
+        "completedAt",
+        "paidAt",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "JobAccessDetails": {
+      "title": "JobAccessDetails",
+      "description": "Strict PII-isolated address and gate code unlocked only for the host and the hired solo cleaner.",
+      "type": "object",
+      "properties": {
+        "hostId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "streetAddress": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "gateCode": { "type": "string", "maxLength": 80 },
+        "accessNotes": { "type": "string", "maxLength": 400 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["hostId", "streetAddress", "gateCode", "accessNotes", "createdAt", "updatedAt"]
+    },
+    "JobBid": {
+      "title": "JobBid",
+      "description": "Cleaner application, instant-take offer, or custom bid on an open job.",
+      "type": "object",
+      "properties": {
+        "jobId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "cleanerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "cleanerName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "hostId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "bidAmount": { "type": "number" },
+        "bidType": { "type": "string", "enum": ["take_posted", "custom_bid"] },
+        "message": { "type": "string", "maxLength": 400 },
+        "idVerified": { "type": "boolean" },
+        "backgroundChecked": { "type": "boolean" },
+        "isInsured": { "type": "boolean" },
+        "insuranceBonded": { "type": "boolean" },
+        "insuranceCarrier": { "type": "string", "maxLength": 80 },
+        "insuranceCoverageLimit": { "type": "string", "maxLength": 80 },
+        "yearsExperience": { "type": "number" },
+        "bringsSupplies": { "type": "boolean" },
+        "status": { "type": "string", "enum": ["pending", "offer_sent", "accepted", "declined", "withdrawn", "expired"] },
+        "offerExpiresAt": { "type": "string", "maxLength": 40 },
+        "offerExpiresAtTimestamp": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "jobId",
+        "cleanerId",
+        "cleanerName",
+        "hostId",
+        "bidAmount",
+        "bidType",
+        "message",
+        "idVerified",
+        "backgroundChecked",
+        "yearsExperience",
+        "bringsSupplies",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "JobMessage": {
+      "title": "JobMessage",
+      "description": "Direct message between the host and hired/invited cleaner on a specific job.",
+      "type": "object",
+      "properties": {
+        "jobId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "senderId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "senderName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "senderRole": { "type": "string", "enum": ["host", "cleaner"] },
+        "text": { "type": "string", "minLength": 1, "maxLength": 1000 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["jobId", "senderId", "senderName", "senderRole", "text", "createdAt"]
+    },
+    "JobPhoto": {
+      "title": "JobPhoto",
+      "description": "Host-attached room and cleaning focus-area photograph for a posted job (stored individually in subcollection to keep job list queries fast).",
+      "type": "object",
+      "properties": {
+        "jobId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "hostId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "roomLabel": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "focusArea": { "type": "string", "maxLength": 140 },
+        "imageDataUrl": { "type": "string", "minLength": 10, "maxLength": 240000 },
+        "sortOrder": { "type": "number" },
+        "photoRole": { "type": "string", "enum": ["focus_area", "completion_proof"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "jobId",
+        "hostId",
+        "roomLabel",
+        "focusArea",
+        "imageDataUrl",
+        "sortOrder",
+        "createdAt"
+      ]
+    },
+    "CleanerReview": {
+      "title": "CleanerReview",
+      "description": "Verified homeowner rating and written review tied 1:1 to a completed or paid job (zero private PII).",
+      "type": "object",
+      "properties": {
+        "jobId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "cleanerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "cleanerName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "hostId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "hostName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "hostType": { "type": "string", "enum": ["str_host", "residential"] },
+        "town": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "cleanType": { "type": "string", "enum": ["turnover", "standard", "deep", "move_out", "commercial"] },
+        "completedDate": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+        "rating": { "type": "number" },
+        "thoroughnessRating": { "type": "number" },
+        "punctualityRating": { "type": "number" },
+        "communicationRating": { "type": "number" },
+        "wouldRebook": { "type": "boolean" },
+        "comment": { "type": "string", "maxLength": 500 },
+        "isPublished": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "jobId",
+        "cleanerId",
+        "cleanerName",
+        "hostId",
+        "hostName",
+        "hostType",
+        "town",
+        "cleanType",
+        "completedDate",
+        "rating",
+        "thoroughnessRating",
+        "punctualityRating",
+        "communicationRating",
+        "wouldRebook",
+        "comment",
+        "isPublished",
+        "createdAt"
+      ]
+    },
+    "CalendarSyncRuleDoc": {
+      "title": "CalendarSyncRuleDoc",
+      "description": "Per-user cross-device Google Calendar checkout auto-sync rule keyed by propertyId.",
+      "type": "object",
+      "properties": {
+        "propertyId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "googleCalendarId": { "type": "string", "minLength": 1, "maxLength": 240 },
+        "googleCalendarSummary": { "type": "string", "maxLength": 160 },
+        "autoSyncEnabled": { "type": "boolean" },
+        "matchMode": { "type": "string", "enum": ["bookings_only", "all_events"] },
+        "defaultTimeWindow": { "type": "string", "maxLength": 60 },
+        "turnoverRate": { "type": "number" },
+        "sameDayBonus": { "type": "number" },
+        "allowBids": { "type": "boolean" },
+        "preferredCleanerId": { "type": "string", "maxLength": 128 },
+        "lastSyncedAt": { "type": "string", "maxLength": 40 },
+        "lastImportedCount": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "propertyId",
+        "googleCalendarId",
+        "googleCalendarSummary",
+        "autoSyncEnabled",
+        "matchMode",
+        "defaultTimeWindow",
+        "turnoverRate",
+        "sameDayBonus",
+        "allowBids",
+        "preferredCleanerId",
+        "updatedAt"
+      ]
+    },
+    "SyncedCalendarEventDoc": {
+      "title": "SyncedCalendarEventDoc",
+      "description": "Per-user cross-device mapping between a Linx job and its synced Google Calendar event ID & change signature.",
+      "type": "object",
+      "properties": {
+        "jobId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "eventId": { "type": "string", "minLength": 1, "maxLength": 240 },
+        "calendarId": { "type": "string", "minLength": 1, "maxLength": 240 },
+        "calendarSummary": { "type": "string", "maxLength": 160 },
+        "htmlLink": { "type": "string", "maxLength": 400 },
+        "syncedAt": { "type": "string", "maxLength": 40 },
+        "lastSignature": { "type": "string", "maxLength": 200 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["jobId", "eventId", "calendarId", "calendarSummary", "syncedAt", "updatedAt"]
+    },
+    "LedgerEntry": {
+      "title": "LedgerEntry",
+      "description": "Immutable append-only financial transaction record for payouts, tips, fees, and tax-year reporting.",
+      "type": "object",
+      "properties": {
+        "entryId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "jobId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "hostId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "cleanerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "entryType": { "type": "string", "enum": ["job_payout", "tip"] },
+        "hostType": { "type": "string", "enum": ["str_host", "residential"] },
+        "stateCode": { "type": "string", "minLength": 2, "maxLength": 2, "pattern": "^[A-Z]{2}$" },
+        "grossCents": { "type": "number" },
+        "platformFeeCents": { "type": "number" },
+        "hostBookingFeeCents": { "type": "number" },
+        "tipCents": { "type": "number" },
+        "cleanerNetCents": { "type": "number" },
+        "taxYear": { "type": "number" },
+        "recordedDate": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "entryId",
+        "jobId",
+        "hostId",
+        "cleanerId",
+        "entryType",
+        "hostType",
+        "stateCode",
+        "grossCents",
+        "platformFeeCents",
+        "hostBookingFeeCents",
+        "tipCents",
+        "cleanerNetCents",
+        "taxYear",
+        "recordedDate",
+        "createdAt"
+      ]
+    },
+    "CleanerSlotReservation": {
+      "title": "CleanerSlotReservation",
+      "description": "Atomic 30-minute schedule reservation keyed deterministically as {cleanerId}__{YYYY-MM-DD}__s{00..47} (backward-compatible with legacy __h{HH}) to prevent double-booking and enforce travel buffers.",
+      "type": "object",
+      "properties": {
+        "slotId": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "cleanerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "hostId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "jobId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "scheduledDate": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+        "hourBucket": { "type": "number" },
+        "slotBucket": { "type": "number", "description": "30-minute bucket index 0..47" },
+        "slotType": { "type": "string", "enum": ["appointment", "buffer"] },
+        "bufferMinutes": { "type": "number", "description": "Cleaner travel buffer minutes applied (0, 30, or 60)" },
+        "timeWindow": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["slotId", "cleanerId", "hostId", "jobId", "scheduledDate", "hourBucket", "timeWindow", "createdAt"]
+    },
+    "RecurringServicePlan": {
+      "title": "RecurringServicePlan",
+      "description": "Recurring cleaning service agreement template generating individual /jobs/{jobId} appointments per occurrence.",
+      "type": "object",
+      "properties": {
+        "hostId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "propertyId": { "type": "string", "maxLength": 128 },
+        "propertyName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "town": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "ianaTimezone": { "type": "string", "maxLength": 64 },
+        "beds": { "type": "number" },
+        "baths": { "type": "number" },
+        "sqft": { "type": "number" },
+        "cleanType": { "type": "string", "enum": ["turnover", "standard", "deep", "move_out", "commercial"] },
+        "recurrence": { "type": "string", "enum": ["weekly", "biweekly", "monthly"] },
+        "flexibility": { "type": "string", "enum": ["exact", "flexible_same_day", "flexible_week"] },
+        "timeWindow": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "pricePerVisit": { "type": "number" },
+        "preferredCleanerId": { "type": "string", "maxLength": 128 },
+        "preferredCleanerName": { "type": "string", "maxLength": 80 },
+        "active": { "type": "boolean" },
+        "nextOccurrenceDate": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+        "occurrencesCreated": { "type": "number" },
+        "lastGeneratedJobId": { "type": "string", "maxLength": 128 },
+        "notes": { "type": "string", "maxLength": 600 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "hostId",
+        "propertyId",
+        "propertyName",
+        "town",
+        "beds",
+        "baths",
+        "sqft",
+        "cleanType",
+        "recurrence",
+        "flexibility",
+        "timeWindow",
+        "pricePerVisit",
+        "preferredCleanerId",
+        "preferredCleanerName",
+        "active",
+        "nextOccurrenceDate",
+        "occurrencesCreated",
+        "notes",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "MarketplaceNotification": {
+      "title": "MarketplaceNotification",
+      "description": "In-app lifecycle notification for booking expirations, reschedules, and recurring cleaner unavailability.",
+      "type": "object",
+      "properties": {
+        "notificationId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "recipientUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "actorUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "type": { "type": "string", "enum": ["booking_expired", "offer_expired", "booking_rescheduled", "recurring_cleaner_unavailable", "booking_confirmed", "offer_received", "verification_updated", "payment_captured", "payment_refunded"] },
+        "jobId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "body": { "type": "string", "minLength": 1, "maxLength": 600 },
+        "read": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "notificationId",
+        "recipientUid",
+        "actorUid",
+        "type",
+        "jobId",
+        "title",
+        "body",
+        "read",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "StripeWebhookEvent": {
+      "title": "StripeWebhookEvent",
+      "description": "Server-only idempotency ledger of verified Stripe webhook event IDs.",
+      "type": "object",
+      "properties": {
+        "eventId": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "type": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "processedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["eventId", "type", "processedAt"]
+    },
+    "NotificationDelivery": {
+      "title": "NotificationDelivery",
+      "description": "Server-only audit log of outbound SMS and transactional email delivery attempts.",
+      "type": "object",
+      "properties": {
+        "deliveryId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "recipientUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "channel": { "type": "string", "enum": ["sms", "email"] },
+        "event": { "type": "string", "maxLength": 64 },
+        "status": { "type": "string", "enum": ["sent", "skipped", "provider_unconfigured", "failed"] },
+        "providerMessageId": { "type": "string", "maxLength": 160 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["deliveryId", "recipientUid", "channel", "event", "status", "createdAt"]
+    },
+    "AdminAuditLog": {
+      "title": "AdminAuditLog",
+      "description": "Server-only immutable audit trail of admin verification, refund, and account moderation actions.",
+      "type": "object",
+      "properties": {
+        "logId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "adminUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "adminEmail": { "type": "string", "maxLength": 160 },
+        "action": { "type": "string", "maxLength": 80 },
+        "targetId": { "type": "string", "maxLength": 128 },
+        "note": { "type": "string", "maxLength": 400 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["logId", "adminUid", "action", "targetId", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserAccount" },
+      "description": "Private owner-only user account and email preferences."
+    },
+    "/users/{userId}/calendarRules/{propertyId}": {
+      "schema": { "$ref": "#/entities/CalendarSyncRuleDoc" },
+      "description": "Owner-only cross-device Google Calendar turnover sync rules keyed by propertyId."
+    },
+    "/users/{userId}/syncedCalendarEvents/{jobId}": {
+      "schema": { "$ref": "#/entities/SyncedCalendarEventDoc" },
+      "description": "Owner-only cross-device mapping between Linx jobs and Google Calendar event IDs."
+    },
+    "/cleanerProfiles/{cleanerId}": {
+      "schema": { "$ref": "#/entities/CleanerProfile" },
+      "description": "Publicly browseable solo cleaner profiles with decoupled marketplaceActive visibility and bookingMode preferences."
+    },
+    "/cleanerProfiles/{cleanerId}/private/{docId}": {
+      "schema": { "$ref": "#/entities/CleanerPrivateVerification" },
+      "description": "Strictly owner-only private cleaner verification documents (insurance policy numbers, certificate images, personal blocked dates)."
+    },
+    "/cleanerSlots/{slotId}": {
+      "schema": { "$ref": "#/entities/CleanerSlotReservation" },
+      "description": "Atomic hourly schedule reservations preventing double-bookings across instant and accepted manual bookings."
+    },
+    "/recurringPlans/{planId}": {
+      "schema": { "$ref": "#/entities/RecurringServicePlan" },
+      "description": "Customer recurring service agreements generating individual cleaning appointments in /jobs."
+    },
+    "/properties/{propertyId}": {
+      "schema": { "$ref": "#/entities/Property" },
+      "description": "Private host properties containing street addresses, gate codes, and iCal URLs."
+    },
+    "/jobs/{jobId}": {
+      "schema": { "$ref": "#/entities/Job" },
+      "description": "Canonical cleaning jobs, direct booking requests, and confirmed cleaning appointments (no PII)."
+    },
+    "/jobs/{jobId}/access/{docId}": {
+      "schema": { "$ref": "#/entities/JobAccessDetails" },
+      "description": "PII-isolated address and gate code unlocked only once confirmed/hired."
+    },
+    "/jobs/{jobId}/bids/{bidId}": {
+      "schema": { "$ref": "#/entities/JobBid" },
+      "description": "Cleaner applications, quotes, and customer offers attached to an open job."
+    },
+    "/jobs/{jobId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/JobMessage" },
+      "description": "Direct job-scoped messages between host and assigned or invited cleaner."
+    },
+    "/jobs/{jobId}/photos/{photoId}": {
+      "schema": { "$ref": "#/entities/JobPhoto" },
+      "description": "Host-uploaded property room and cleaning focus-area photographs scoped to the parent job."
+    },
+    "/reviews/{reviewId}": {
+      "schema": { "$ref": "#/entities/CleanerReview" },
+      "description": "Verified homeowner ratings and reviews keyed 1:1 by completed jobId."
+    },
+    "/ledgerEntries/{entryId}": {
+      "schema": { "$ref": "#/entities/LedgerEntry" },
+      "description": "Immutable append-only financial ledger entries visible strictly to the participating host and cleaner."
+    },
+    "/users/{userId}/private/{docId}": {
+      "schema": { "$ref": "#/entities/UserNotificationPreferences" },
+      "description": "Owner-readable, server-writable private settings such as SMS/email notification preferences."
+    },
+    "/notifications/{notificationId}": {
+      "schema": { "$ref": "#/entities/MarketplaceNotification" },
+      "description": "Recipient-scoped lifecycle notifications for booking expirations, reschedules, verification decisions, and payments."
+    },
+    "/stripeWebhookEvents/{eventId}": {
+      "schema": { "$ref": "#/entities/StripeWebhookEvent" },
+      "description": "Server-only Stripe webhook idempotency records."
+    },
+    "/notificationDeliveries/{deliveryId}": {
+      "schema": { "$ref": "#/entities/NotificationDelivery" },
+      "description": "Server-only SMS/email delivery logs."
+    },
+    "/adminAuditLogs/{logId}": {
+      "schema": { "$ref": "#/entities/AdminAuditLog" },
+      "description": "Server-only immutable audit logs of platform admin actions."
+    }
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "name": "Linx",
+  "description": "Direct cleaning marketplace and job scheduling app connecting independent cleaners, homeowners, and rental hosts across New England.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

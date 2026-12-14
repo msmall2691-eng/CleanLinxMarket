@@ -1,0 +1,475 @@
+import { useCallback, useEffect, useState } from 'react';
+import {
+  AlertTriangle,
+  CheckCircle2,
+  CreditCard,
+  RefreshCw,
+  Shield,
+  ShieldCheck,
+  X,
+  XCircle,
+} from 'lucide-react';
+import {
+  fetchAdminDisputes,
+  fetchAdminOverview,
+  fetchAdminVerifications,
+  refundJobPayment,
+  submitAdminVerificationDecision,
+  type AdminOverviewResponse,
+  type AdminVerificationQueueItem,
+} from '../services/linxSaaS';
+import type { Job } from '../types/linx';
+
+interface AdminOperationsModalProps {
+  onClose: () => void;
+}
+
+type AdminTab = 'overview' | 'verifications' | 'disputes';
+
+export function AdminOperationsModal({ onClose }: AdminOperationsModalProps) {
+  const [tab, setTab] = useState<AdminTab>('overview');
+  const [loading, setLoading] = useState(true);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [noticeMsg, setNoticeMsg] = useState<string | null>(null);
+
+  const [overview, setOverview] = useState<AdminOverviewResponse | null>(null);
+  const [verifications, setVerifications] = useState<AdminVerificationQueueItem[]>([]);
+  const [disputes, setDisputes] = useState<Job[]>([]);
+  const [reviewNotesByCleaner, setReviewNotesByCleaner] = useState<Record<string, string>>({});
+  const [busyId, setBusyId] = useState<string | null>(null);
+
+  const loadAll = useCallback(async () => {
+    setLoading(true);
+    setErrorMsg(null);
+    try {
+      const [ov, ver, disp] = await Promise.all([
+        fetchAdminOverview(),
+        fetchAdminVerifications(),
+        fetchAdminDisputes(),
+      ]);
+      setOverview(ov);
+      setVerifications(ver.queue);
+      setDisputes(disp.jobs);
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Unable to load admin operations data.');
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadAll();
+  }, [loadAll]);
+
+  const handleVerificationDecision = async (cleanerId: string, approve: boolean) => {
+    setBusyId(cleanerId);
+    setErrorMsg(null);
+    setNoticeMsg(null);
+    try {
+      const note = reviewNotesByCleaner[cleanerId]?.trim() || '';
+      await submitAdminVerificationDecision(cleanerId, {
+        idVerified: approve,
+        backgroundCheckStatus: approve ? 'verified' : 'none',
+        insuranceStatus: approve ? 'verified' : 'none',
+        note,
+      });
+      setNoticeMsg(
+        approve
+          ? 'Cleaner credentials approved and verified badges activated.'
+          : 'Cleaner verification submission rejected and logged.'
+      );
+      await loadAll();
+    } catch (err) {
+      setErrorMsg(
+        err instanceof Error ? err.message : 'Could not apply verification decision.'
+      );
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const handleRefundJob = async (job: Job) => {
+    setBusyId(job.id);
+    setErrorMsg(null);
+    setNoticeMsg(null);
+    try {
+      const res = await refundJobPayment(job.id, {
+        reason: 'Admin dispute resolution refund',
+      });
+      setNoticeMsg(
+        `Stripe refund ${res.refundId} processed ($${(res.amountCents / 100).toFixed(2)}).`
+      );
+      await loadAll();
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Could not issue Stripe refund.');
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="Linx Platform Operations Console"
+      className="fixed inset-0 z-50 bg-[#050912]/60 backdrop-blur-md flex items-center justify-center p-4"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
+      <div className="glass-modal rounded-3xl w-full max-w-5xl max-h-[90vh] flex flex-col overflow-hidden">
+        {/* Header */}
+        <div className="px-6 py-4 border-b border-line flex items-center justify-between gap-4">
+          <div className="flex items-center gap-3">
+            <div className="w-9 h-9 rounded-xl bg-cta text-cta-ink flex items-center justify-center shrink-0">
+              <Shield className="w-4 h-4" aria-hidden="true" />
+            </div>
+            <div>
+              <h2 className="font-display text-lg font-bold text-ink">
+                Linx Operations Console
+              </h2>
+              <p className="text-xs text-ink-muted">
+                Cleaner verification reviews, Stripe refunds, and live integration readiness
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              disabled={loading}
+              onClick={() => void loadAll()}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-ink bg-surface-muted rounded-full hover:bg-surface-subtle cursor-pointer"
+            >
+              <RefreshCw
+                className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`}
+                aria-hidden="true"
+              />
+              <span>Refresh</span>
+            </button>
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Close admin console"
+              className="p-2 text-ink-muted hover:text-ink rounded-xl hover:bg-surface-muted transition-colors cursor-pointer"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
+
+        {/* Tab Bar */}
+        <div className="px-6 py-2.5 border-b border-line-soft flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={() => setTab('overview')}
+            className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-colors cursor-pointer ${
+              tab === 'overview'
+                ? 'bg-cta text-cta-ink'
+                : 'bg-surface-muted text-ink-secondary hover:text-ink'
+            }`}
+          >
+            Overview &amp; Readiness
+          </button>
+          <button
+            type="button"
+            onClick={() => setTab('verifications')}
+            className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-colors cursor-pointer ${
+              tab === 'verifications'
+                ? 'bg-cta text-cta-ink'
+                : 'bg-surface-muted text-ink-secondary hover:text-ink'
+            }`}
+          >
+            Verification Queue ({verifications.length})
+          </button>
+          <button
+            type="button"
+            onClick={() => setTab('disputes')}
+            className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-colors cursor-pointer ${
+              tab === 'disputes'
+                ? 'bg-cta text-cta-ink'
+                : 'bg-surface-muted text-ink-secondary hover:text-ink'
+            }`}
+          >
+            Payments &amp; Disputes ({disputes.length})
+          </button>
+        </div>
+
+        {/* Body */}
+        <div className="p-6 overflow-y-auto space-y-5">
+          {errorMsg && (
+            <div className="flex items-start gap-2 text-xs text-[#B91C1C] dark:text-red-300 bg-[#FEF2F2] dark:bg-red-950/40 border border-[#FECACA] dark:border-red-800/50 rounded-xl px-4 py-3">
+              <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
+              <span>{errorMsg}</span>
+            </div>
+          )}
+
+          {noticeMsg && (
+            <div className="flex items-start gap-2 text-xs text-[#047857] dark:text-emerald-300 bg-[#ECFDF5] dark:bg-emerald-950/40 border border-[#A7F3D0] dark:border-emerald-800/50 rounded-xl px-4 py-3">
+              <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
+              <span>{noticeMsg}</span>
+            </div>
+          )}
+
+          {loading && !overview ? (
+            <p className="text-sm text-ink-muted py-12 text-center">
+              Loading marketplace operations...
+            </p>
+          ) : (
+            <>
+              {tab === 'overview' && overview && (
+                <div className="space-y-6">
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3.5">
+                    <div className="bg-surface-subtle border border-line rounded-2xl p-4">
+                      <p className="text-xs text-ink-muted">Verified Cleaners</p>
+                      <p className="font-mono tabular-nums text-2xl font-bold text-[#059669] dark:text-emerald-400 mt-1">
+                        {overview.counts.verifiedCleaners}/{overview.counts.totalCleaners}
+                      </p>
+                    </div>
+                    <div className="bg-surface-subtle border border-line rounded-2xl p-4">
+                      <p className="text-xs text-ink-muted">Pending Reviews</p>
+                      <p className="font-mono tabular-nums text-2xl font-bold text-[#EA580C] dark:text-[#FB923C] mt-1">
+                        {overview.counts.pendingVerifications}
+                      </p>
+                    </div>
+                    <div className="bg-surface-subtle border border-line rounded-2xl p-4">
+                      <p className="text-xs text-ink-muted">Active Jobs</p>
+                      <p className="font-mono tabular-nums text-2xl font-bold text-ink mt-1">
+                        {overview.counts.activeJobs}
+                      </p>
+                    </div>
+                    <div className="bg-surface-subtle border border-line rounded-2xl p-4">
+                      <p className="text-xs text-ink-muted">Disputed / Failed Pay</p>
+                      <p className="font-mono tabular-nums text-2xl font-bold text-ink mt-1">
+                        {overview.counts.disputedOrFailedPayments}
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* Integration Readiness Checklist */}
+                  <div className="bg-surface-subtle border border-line rounded-2xl p-5 space-y-3">
+                    <h3 className="text-sm font-bold text-ink">
+                      Production Integration Readiness
+                    </h3>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 text-xs">
+                      {[
+                        { label: 'Stripe Payments & Connect', ok: overview.readiness.stripe.configured },
+                        { label: 'Stripe Webhook Secret', ok: overview.readiness.stripe.webhookConfigured },
+                        { label: 'STR Pro Subscription Price', ok: overview.readiness.stripe.strPriceConfigured },
+                        { label: 'Home Pass Subscription Price', ok: overview.readiness.stripe.homePassPriceConfigured },
+                        { label: 'Twilio Live SMS', ok: overview.readiness.notifications.smsConfigured },
+                        { label: 'Resend Transactional Email', ok: overview.readiness.notifications.emailConfigured },
+                        { label: 'GCS Signed Media Uploads', ok: overview.readiness.storage.configured },
+                      ].map((item) => (
+                        <div
+                          key={item.label}
+                          className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-surface-solid border border-line-soft"
+                        >
+                          <span className="font-medium text-ink">{item.label}</span>
+                          <span
+                            className={`font-semibold ${
+                              item.ok
+                                ? 'text-[#059669] dark:text-emerald-400'
+                                : 'text-[#EA580C] dark:text-[#FB923C]'
+                            }`}
+                          >
+                            {item.ok ? 'Configured' : 'Env Needed'}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Recent Audit Logs */}
+                  <div className="bg-surface-subtle border border-line rounded-2xl p-5 space-y-3">
+                    <h3 className="text-sm font-bold text-ink">Recent Admin Audit Trail</h3>
+                    {overview.recentAuditLogs.length === 0 ? (
+                      <p className="text-xs text-ink-muted">No admin actions logged yet.</p>
+                    ) : (
+                      <div className="divide-y divide-line-soft text-xs">
+                        {overview.recentAuditLogs.map((log) => (
+                          <div key={log.id} className="py-2.5 flex items-center justify-between gap-4">
+                            <div className="min-w-0">
+                              <p className="font-semibold text-ink">{log.summary}</p>
+                              <p className="text-ink-muted">
+                                {log.actorEmail || log.actorUid} · {log.action} · {log.targetCollection}/{log.targetId}
+                              </p>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {tab === 'verifications' && (
+                <div className="space-y-3">
+                  {verifications.length === 0 ? (
+                    <div className="bg-surface-subtle border border-line rounded-2xl p-10 text-center space-y-1">
+                      <ShieldCheck className="w-7 h-7 text-[#059669] mx-auto" aria-hidden="true" />
+                      <p className="text-sm font-semibold text-ink">
+                        Verification queue is clear
+                      </p>
+                      <p className="text-xs text-ink-muted">
+                        All submitted cleaner ID, background check, and insurance applications have
+                        been reviewed.
+                      </p>
+                    </div>
+                  ) : (
+                    verifications.map((item) => {
+                      const busy = busyId === item.cleanerId;
+                      return (
+                        <div
+                          key={item.cleanerId}
+                          className="bg-surface-subtle border border-line rounded-2xl p-5 space-y-3"
+                        >
+                          <div className="flex flex-wrap items-start justify-between gap-3">
+                            <div>
+                              <h3 className="text-sm font-bold text-ink">
+                                {item.displayName || 'Unnamed Cleaner'}
+                              </h3>
+                              <p className="text-xs text-ink-muted">
+                                {item.homeTown || 'New England'} · UID: {item.cleanerId}
+                              </p>
+                            </div>
+                            <div className="flex flex-wrap gap-2 text-[11px] font-semibold">
+                              <span className="px-2.5 py-1 rounded-lg bg-surface-solid border border-line">
+                                ID: {item.idVerified ? 'verified' : 'unverified'}
+                              </span>
+                              <span className="px-2.5 py-1 rounded-lg bg-surface-solid border border-line">
+                                BG Check: {item.backgroundCheckStatus}
+                              </span>
+                              <span className="px-2.5 py-1 rounded-lg bg-surface-solid border border-line">
+                                Insurance: {item.insuranceStatus}
+                              </span>
+                            </div>
+                          </div>
+
+                          {(item.insuranceCarrier || item.insurancePolicyNumber) && (
+                            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs bg-surface-solid border border-line-soft rounded-xl p-3">
+                              <div>
+                                <span className="text-ink-muted block">Carrier</span>
+                                <span className="font-medium text-ink">
+                                  {item.insuranceCarrier || '—'}
+                                </span>
+                              </div>
+                              <div>
+                                <span className="text-ink-muted block">Policy / Expiration</span>
+                                <span className="font-mono text-ink">
+                                  {item.insurancePolicyNumber || '—'} ·{' '}
+                                  {item.insuranceExpiresAt || '—'}
+                                </span>
+                              </div>
+                              <div>
+                                <span className="text-ink-muted block">Coverage</span>
+                                <span className="font-medium text-ink">
+                                  {item.insuranceCoverageLimit || '—'}
+                                  {item.insuranceBonded ? ' (Bonded)' : ''}
+                                </span>
+                              </div>
+                            </div>
+                          )}
+
+                          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+                            <input
+                              type="text"
+                              maxLength={240}
+                              value={reviewNotesByCleaner[item.cleanerId] || ''}
+                              onChange={(e) =>
+                                setReviewNotesByCleaner((prev) => ({
+                                  ...prev,
+                                  [item.cleanerId]: e.target.value,
+                                }))
+                              }
+                              placeholder="Optional reviewer note (logged to audit trail)..."
+                              className="flex-1 px-3 py-2 text-xs bg-surface-solid border border-line-strong rounded-xl text-ink"
+                            />
+                            <button
+                              type="button"
+                              disabled={busy}
+                              onClick={() => void handleVerificationDecision(item.cleanerId, true)}
+                              className="inline-flex items-center justify-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-[#059669] hover:bg-[#047857] rounded-full disabled:opacity-60 cursor-pointer"
+                            >
+                              <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
+                              <span>Approve &amp; Verify</span>
+                            </button>
+                            <button
+                              type="button"
+                              disabled={busy}
+                              onClick={() => void handleVerificationDecision(item.cleanerId, false)}
+                              className="inline-flex items-center justify-center gap-1.5 px-4 py-2 text-xs font-semibold text-[#DC2626] bg-[#FEF2F2] hover:bg-[#FEE2E2] border border-[#FECACA] rounded-full disabled:opacity-60 cursor-pointer"
+                            >
+                              <XCircle className="w-3.5 h-3.5" aria-hidden="true" />
+                              <span>Reject</span>
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })
+                  )}
+                </div>
+              )}
+
+              {tab === 'disputes' && (
+                <div className="space-y-3">
+                  {disputes.length === 0 ? (
+                    <div className="bg-surface-subtle border border-line rounded-2xl p-10 text-center space-y-1">
+                      <CreditCard className="w-7 h-7 text-accent mx-auto" aria-hidden="true" />
+                      <p className="text-sm font-semibold text-ink">
+                        No open payment disputes or refundable Stripe charges
+                      </p>
+                      <p className="text-xs text-ink-muted">
+                        Captured or disputed Stripe jobs appear here for refund management.
+                      </p>
+                    </div>
+                  ) : (
+                    disputes.map((job) => {
+                      const busy = busyId === job.id;
+                      const price = job.agreedPrice || job.postedPrice;
+                      return (
+                        <div
+                          key={job.id}
+                          className="bg-surface-subtle border border-line rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+                        >
+                          <div className="space-y-1">
+                            <p className="text-sm font-bold text-ink">
+                              {job.propertyName} · {job.town}
+                            </p>
+                            <p className="text-xs text-ink-muted">
+                              {job.scheduledDate} · Cleaner: {job.assignedCleanerName || 'Unassigned'} ·
+                              Status: {job.status} · Payment: {job.paymentStatus || 'unpaid'}
+                            </p>
+                            <p className="text-xs font-mono tabular-nums text-ink">
+                              Amount: ${price.toFixed(2)}
+                              {job.stripePaymentIntentId ? ` · PI: ${job.stripePaymentIntentId}` : ''}
+                            </p>
+                          </div>
+
+                          {job.stripePaymentIntentId && job.paymentStatus !== 'refunded' ? (
+                            <button
+                              type="button"
+                              disabled={busy}
+                              onClick={() => void handleRefundJob(job)}
+                              className="px-4 py-2 text-xs font-semibold text-[#DC2626] bg-[#FEF2F2] hover:bg-[#FEE2E2] border border-[#FECACA] rounded-full disabled:opacity-60 cursor-pointer shrink-0"
+                            >
+                              {busy ? 'Refunding...' : 'Issue Full Stripe Refund'}
+                            </button>
+                          ) : (
+                            <span className="text-xs font-semibold text-ink-muted">
+                              {job.paymentStatus === 'refunded' ? 'Refunded' : 'No Stripe Charge'}
+                            </span>
+                          )}
+                        </div>
+                      );
+                    })
+                  )}
+                </div>
+              )}
+            </>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}

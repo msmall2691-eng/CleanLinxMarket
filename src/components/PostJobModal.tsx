@@ -1,0 +1,897 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import { AlertCircle, CheckCircle2, Clock, Lock, Repeat, Sparkles, X, Zap } from 'lucide-react';
+import {
+  createInstantBookingViaBackend,
+  createJobWithAccess,
+  fetchCleanerAvailabilityForDate,
+  type CleanerPublicAvailabilityResponse,
+} from '../services/linxFirestore';
+import {
+  CLEANER_BOOKING_MODE_LABELS,
+  FIELD_LIMITS,
+  JOB_RECURRENCE_LABELS,
+  SCHEDULING_FLEXIBILITY_LABELS,
+  type CleanerProfile,
+  type CleanerSlotReservation,
+  type CleanType,
+  type HostType,
+  type Job,
+  type JobAccessDetails,
+  type JobBookingType,
+  type JobPhotoDraft,
+  type JobRecurrence,
+  type JobUrgency,
+  type Property,
+  type SchedulingFlexibility,
+} from '../types/linx';
+import { todayIsoDate } from '../lib/ical';
+import { evaluateInstantBookingEligibility } from '../lib/bookingEligibility';
+import { NewEnglandTownOptions } from './NewEnglandTownOptions';
+import { RoomPhotoAttachmentEditor } from './RoomPhotoAttachmentEditor';
+
+export interface PostJobInput {
+  propertyId?: string;
+  propertyName: string;
+  town: string;
+  beds: number;
+  baths: number;
+  sqft: number;
+  cleanType: CleanType;
+  scheduledDate: string;
+  timeWindow: string;
+  urgency: JobUrgency;
+  postedPrice: number;
+  allowBids: boolean;
+  source: 'manual' | 'airbnb_ical';
+  guestCheckoutNote: string;
+  notes: string;
+  invitedCleanerId: string;
+  invitedCleanerName?: string;
+  bookingType?: JobBookingType;
+  recurrence?: JobRecurrence;
+  flexibility?: SchedulingFlexibility;
+  streetAddress: string;
+  gateCode: string;
+  accessNotes: string;
+  photos?: JobPhotoDraft[];
+  stateCode?: string;
+  externalBookingUid?: string;
+  feedChannel?: 'manual' | 'airbnb' | 'vrbo' | 'google_calendar';
+}
+
+interface PostJobModalProps {
+  hostId: string;
+  hostName: string;
+  hostType: HostType;
+  properties: Property[];
+  cleaners: CleanerProfile[];
+  existingJobs?: Job[];
+  initialPreset?: {
+    propertyId?: string;
+    propertyName?: string;
+    town?: string;
+    beds?: number;
+    baths?: number;
+    sqft?: number;
+    cleanType?: CleanType;
+    scheduledDate?: string;
+    timeWindow?: string;
+    urgency?: JobUrgency;
+    guestCheckoutNote?: string;
+    postedPrice?: number;
+    notes?: string;
+    invitedCleanerId?: string;
+    access?: JobAccessDetails | null;
+    photos?: JobPhotoDraft[];
+  };
+  onSandboxCreateJob?: (input: PostJobInput) => Promise<string>;
+  onClose: () => void;
+  onCreated: (jobId: string) => void;
+}
+
+export function PostJobModal({
+  hostId,
+  hostName,
+  hostType,
+  properties,
+  cleaners,
+  existingJobs = [],
+  initialPreset,
+  onSandboxCreateJob,
+  onClose,
+  onCreated,
+}: PostJobModalProps) {
+  const isStr = hostType === 'str_host';
+
+  const orderedProperties = [...properties].sort((a, b) => {
+    const aMatch = isStr ? a.propertyType === 'airbnb_str' : a.propertyType === 'residential';
+    const bMatch = isStr ? b.propertyType === 'airbnb_str' : b.propertyType === 'residential';
+    return aMatch === bMatch ? 0 : aMatch ? -1 : 1;
+  });
+
+  const matchedProp = properties.find((p) => p.id === initialPreset?.propertyId);
+  const initialCleanerId = initialPreset?.invitedCleanerId || matchedProp?.defaultCleanerId || '';
+
+  const [bookingPath, setBookingPath] = useState<'open_job' | 'direct_cleaner'>(
+    initialCleanerId ? 'direct_cleaner' : 'open_job'
+  );
+  const [preferInstantBook, setPreferInstantBook] = useState<boolean>(true);
+  const [selectedPropertyId, setSelectedPropertyId] = useState(initialPreset?.propertyId || '');
+  const [propertyName, setPropertyName] = useState(
+    initialPreset?.propertyName || matchedProp?.name || ''
+  );
+  const [town, setTown] = useState(
+    initialPreset?.town || matchedProp?.town || (isStr ? 'Kennebunkport, ME' : 'Boston, MA')
+  );
+  const [beds, setBeds] = useState(String(initialPreset?.beds ?? matchedProp?.beds ?? 3));
+  const [baths, setBaths] = useState(String(initialPreset?.baths ?? matchedProp?.baths ?? 2));
+  const [sqft, setSqft] = useState(String(initialPreset?.sqft ?? matchedProp?.sqft ?? 1600));
+  const [cleanType, setCleanType] = useState<CleanType>(
+    initialPreset?.cleanType || (isStr ? 'turnover' : 'standard')
+  );
+  const [scheduledDate, setScheduledDate] = useState(
+    initialPreset?.scheduledDate || todayIsoDate(3)
+  );
+  const [timeWindow, setTimeWindow] = useState(
+    initialPreset?.timeWindow || (isStr ? '10:30 AM – 3:30 PM' : '09:30 AM – 1:30 PM')
+  );
+  const [urgency, setUrgency] = useState<JobUrgency>(
+    initialPreset?.urgency || (isStr ? 'same_day' : 'standard')
+  );
+  const [recurrence, setRecurrence] = useState<JobRecurrence>('one_time');
+  const [flexibility, setFlexibility] = useState<SchedulingFlexibility>('exact');
+  const [postedPrice, setPostedPrice] = useState(
+    String(initialPreset?.postedPrice ?? matchedProp?.defaultPrice ?? (isStr ? 210 : 225))
+  );
+  const [allowBids, setAllowBids] = useState(true);
+  const [invitedCleanerId, setInvitedCleanerId] = useState(initialCleanerId);
+  const [guestCheckoutNote, setGuestCheckoutNote] = useState(
+    initialPreset?.guestCheckoutNote || ''
+  );
+  const [notes, setNotes] = useState(initialPreset?.notes || '');
+
+  // Private fields stored strictly in /jobs/{jobId}/access/details
+  const [streetAddress, setStreetAddress] = useState(
+    initialPreset?.access?.streetAddress || matchedProp?.streetAddress || ''
+  );
+  const [gateCode, setGateCode] = useState(
+    initialPreset?.access?.gateCode || matchedProp?.gateCode || ''
+  );
+  const [accessNotes, setAccessNotes] = useState(
+    initialPreset?.access?.accessNotes || matchedProp?.accessNotes || ''
+  );
+  const [photos, setPhotos] = useState<JobPhotoDraft[]>(initialPreset?.photos || []);
+
+  const [cleanerAvailability, setCleanerAvailability] =
+    useState<CleanerPublicAvailabilityResponse | null>(null);
+  const [cleanerSlots, setCleanerSlots] = useState<CleanerSlotReservation[]>([]);
+  const [checkingSlots, setCheckingSlots] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
+
+  const selectedCleaner = useMemo(
+    () => cleaners.find((c) => c.uid === invitedCleanerId) || null,
+    [cleaners, invitedCleanerId]
+  );
+
+  // Fetch non-PII schedule busy intervals from backend availability endpoint in live mode
+  useEffect(() => {
+    if (bookingPath !== 'direct_cleaner' || !invitedCleanerId || !scheduledDate || onSandboxCreateJob) {
+      setCleanerAvailability(null);
+      setCleanerSlots([]);
+      return;
+    }
+    let cancelled = false;
+    setCheckingSlots(true);
+    fetchCleanerAvailabilityForDate(invitedCleanerId, scheduledDate)
+      .then((avail) => {
+        if (cancelled) return;
+        setCleanerAvailability(avail);
+        const syntheticSlots: CleanerSlotReservation[] = [];
+        for (const interval of avail.busyIntervals) {
+          const startB = Math.max(0, Math.floor(interval.startMinute / 30));
+          const endB = Math.min(48, Math.ceil(interval.endMinute / 30));
+          for (let b = startB; b < endB; b += 1) {
+            syntheticSlots.push({
+              id: `avail_${invitedCleanerId}_${scheduledDate}_${b}`,
+              slotId: `avail_${invitedCleanerId}_${scheduledDate}_${b}`,
+              cleanerId: invitedCleanerId,
+              hostId: '',
+              jobId: '',
+              scheduledDate,
+              slotBucket: b,
+              hourBucket: Math.floor(b / 2),
+              slotType: interval.slotType,
+              timeWindow: avail.weeklyHours,
+            });
+          }
+        }
+        setCleanerSlots(syntheticSlots);
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setCleanerAvailability(null);
+          setCleanerSlots([]);
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setCheckingSlots(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [bookingPath, invitedCleanerId, scheduledDate, onSandboxCreateJob]);
+
+  const instantEligibility = useMemo(() => {
+    if (bookingPath !== 'direct_cleaner' || !selectedCleaner) return null;
+    const cleanerForEval: CleanerProfile = cleanerAvailability
+      ? {
+          ...selectedCleaner,
+          blockedDates: cleanerAvailability.blocked ? [scheduledDate] : [],
+        }
+      : selectedCleaner;
+    return evaluateInstantBookingEligibility({
+      cleaner: cleanerForEval,
+      town,
+      scheduledDate,
+      timeWindow,
+      cleanType,
+      beds: Number(beds) || 0,
+      baths: Number(baths) || 0,
+      sqft: Math.max(150, Number(sqft) || 1200),
+      existingSlotReservations: cleanerSlots,
+      existingConfirmedJobs: existingJobs,
+    });
+  }, [
+    bookingPath,
+    selectedCleaner,
+    cleanerAvailability,
+    town,
+    scheduledDate,
+    timeWindow,
+    cleanType,
+    beds,
+    baths,
+    sqft,
+    cleanerSlots,
+    existingJobs,
+  ]);
+
+  const canInstantBook = Boolean(instantEligibility?.eligible);
+  const willUseInstantBook = Boolean(
+    bookingPath === 'direct_cleaner' &&
+      selectedCleaner &&
+      canInstantBook &&
+      (instantEligibility?.bookingMode === 'instant' || preferInstantBook)
+  );
+
+  const handleSelectProperty = (propId: string) => {
+    setSelectedPropertyId(propId);
+    const prop = properties.find((p) => p.id === propId);
+    if (!prop) return;
+    setPropertyName(prop.name);
+    setTown(prop.town);
+    setBeds(String(prop.beds));
+    setBaths(String(prop.baths));
+    setSqft(String(prop.sqft));
+    setPostedPrice(String(prop.defaultPrice));
+    setStreetAddress(prop.streetAddress);
+    setGateCode(prop.gateCode);
+    setAccessNotes(prop.accessNotes);
+    setCleanType(
+      prop.propertyType === 'airbnb_str'
+        ? 'turnover'
+        : prop.propertyType === 'commercial'
+          ? 'commercial'
+          : 'standard'
+    );
+    if (prop.defaultCleanerId) {
+      setInvitedCleanerId(prop.defaultCleanerId);
+      setBookingPath('direct_cleaner');
+    }
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setFormError(null);
+    if (!propertyName.trim() || !streetAddress.trim()) {
+      setFormError('Please enter a property title and private street address.');
+      return;
+    }
+    if (bookingPath === 'direct_cleaner' && !selectedCleaner) {
+      setFormError('Please select a cleaner for direct booking, or switch to Post an Open Job.');
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      const targetBookingType: JobBookingType =
+        bookingPath === 'open_job'
+          ? 'open_job'
+          : willUseInstantBook
+            ? 'instant_book'
+            : 'direct_request';
+
+      const payload: PostJobInput = {
+        propertyId: selectedPropertyId,
+        propertyName,
+        town,
+        beds: Number(beds) || 0,
+        baths: Number(baths) || 0,
+        sqft: Math.max(150, Number(sqft) || 1200),
+        cleanType,
+        scheduledDate,
+        timeWindow,
+        urgency,
+        postedPrice: Math.max(30, Number(postedPrice) || 160),
+        allowBids: targetBookingType === 'open_job' ? allowBids : false,
+        source: 'manual',
+        guestCheckoutNote: cleanType === 'turnover' ? guestCheckoutNote : '',
+        notes,
+        invitedCleanerId: bookingPath === 'direct_cleaner' ? invitedCleanerId : '',
+        invitedCleanerName: bookingPath === 'direct_cleaner' ? selectedCleaner?.displayName : '',
+        bookingType: targetBookingType,
+        recurrence,
+        flexibility,
+        streetAddress,
+        gateCode,
+        accessNotes,
+        photos,
+      };
+
+      if (onSandboxCreateJob) {
+        const id = await onSandboxCreateJob(payload);
+        onCreated(id);
+        return;
+      }
+
+      if (targetBookingType === 'instant_book' && selectedCleaner) {
+        const res = await createInstantBookingViaBackend({
+          cleanerId: selectedCleaner.uid,
+          propertyId: payload.propertyId || '',
+          propertyName: payload.propertyName,
+          town: payload.town,
+          streetAddress: payload.streetAddress,
+          gateCode: payload.gateCode,
+          accessNotes: payload.accessNotes,
+          beds: payload.beds,
+          baths: payload.baths,
+          sqft: payload.sqft,
+          cleanType: payload.cleanType,
+          scheduledDate: payload.scheduledDate,
+          timeWindow: payload.timeWindow,
+          urgency: payload.urgency,
+          postedPrice: payload.postedPrice,
+          source: payload.source,
+          guestCheckoutNote: payload.guestCheckoutNote,
+          notes: payload.notes,
+          recurrence: payload.recurrence,
+          flexibility: payload.flexibility,
+          photos: payload.photos,
+        });
+        onCreated(res.jobId);
+        return;
+      }
+
+      const id = await createJobWithAccess(hostId, hostName, {
+        ...payload,
+        bookingType: targetBookingType === 'direct_request' ? 'direct_request' : 'open_job',
+      });
+      onCreated(id);
+    } catch (err) {
+      setFormError(
+        err instanceof Error
+          ? err.message
+          : 'Could not save booking. Please check all required fields.'
+      );
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 bg-[#050912]/55 backdrop-blur-md flex items-center justify-center p-4 overflow-y-auto">
+      <div className="glass-modal rounded-3xl max-w-2xl w-full my-8 overflow-hidden">
+        <div className="px-6 py-5 border-b border-line-soft flex items-center justify-between gap-4">
+          <div>
+            <h2 className="font-display text-xl font-bold text-ink">
+              {bookingPath === 'direct_cleaner'
+                ? 'Book a Specific Cleaner'
+                : 'Post a Cleaning Job'}
+            </h2>
+            <p className="text-xs text-ink-muted mt-0.5">
+              {bookingPath === 'direct_cleaner'
+                ? 'Instant booking when eligible, or a direct request awaiting cleaner acceptance within 24 hours.'
+                : 'Publish to the local marketplace to receive applications and custom quotes from independent cleaners.'}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close modal"
+            className="p-2 text-ink-muted hover:text-ink rounded-xl hover:bg-surface-muted cursor-pointer"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+
+        <form onSubmit={handleSubmit} className="p-6 space-y-5 max-h-[78vh] overflow-y-auto">
+          {/* Primary Booking Path Selector */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <button
+              type="button"
+              onClick={() => setBookingPath('open_job')}
+              className={`text-left p-3.5 rounded-2xl border transition-all cursor-pointer ${
+                bookingPath === 'open_job'
+                  ? 'bg-accent-soft/80 border-accent ring-1 ring-accent/30'
+                  : 'bg-surface-subtle/75 border-line hover:border-line-strong'
+              }`}
+            >
+              <div className="flex items-center gap-2 text-xs font-bold text-ink">
+                <Sparkles className="w-3.5 h-3.5 text-accent" aria-hidden="true" />
+                <span>Post an Open Job</span>
+              </div>
+              <p className="text-[11px] text-ink-muted mt-1">
+                Receive applications &amp; quotes from cleaners in your area, then send an offer.
+              </p>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setBookingPath('direct_cleaner')}
+              className={`text-left p-3.5 rounded-2xl border transition-all cursor-pointer ${
+                bookingPath === 'direct_cleaner'
+                  ? 'bg-accent-soft/80 border-accent ring-1 ring-accent/30'
+                  : 'bg-surface-subtle/75 border-line hover:border-line-strong'
+              }`}
+            >
+              <div className="flex items-center gap-2 text-xs font-bold text-ink">
+                <Zap className="w-3.5 h-3.5 text-accent" aria-hidden="true" />
+                <span>Book a Specific Cleaner</span>
+              </div>
+              <p className="text-[11px] text-ink-muted mt-1">
+                Instant book eligible slots or send a 24-hour direct booking request.
+              </p>
+            </button>
+          </div>
+
+          {formError && (
+            <p className="text-xs font-medium text-[#DC2626] dark:text-red-400 bg-[#FEF2F2] dark:bg-red-950/45 border border-[#FECACA] dark:border-red-800/60 rounded-xl px-3.5 py-2.5">
+              {formError}
+            </p>
+          )}
+
+          {bookingPath === 'direct_cleaner' && (
+            <div className="space-y-3 bg-surface-subtle/70 border border-line rounded-2xl p-4">
+              <div>
+                <label className="block text-xs font-semibold text-ink-secondary mb-1">
+                  Select solo cleaner *
+                </label>
+                <select
+                  value={invitedCleanerId}
+                  onChange={(e) => setInvitedCleanerId(e.target.value)}
+                  className="w-full px-3.5 py-2.5 text-sm bg-surface-solid border border-line-strong rounded-xl text-ink"
+                >
+                  <option value="">Choose an active cleaner...</option>
+                  {cleaners.map((c) => {
+                    const mode = c.bookingMode || 'manual';
+                    return (
+                      <option key={c.uid} value={c.uid}>
+                        {c.displayName} ({c.homeTown}) — {CLEANER_BOOKING_MODE_LABELS[mode]}
+                      </option>
+                    );
+                  })}
+                </select>
+              </div>
+
+              {selectedCleaner && instantEligibility && (
+                <div
+                  className={`rounded-xl p-3 text-xs border space-y-1.5 ${
+                    canInstantBook
+                      ? 'bg-[#ECFDF5] dark:bg-emerald-950/40 border-[#A7F3D0] dark:border-emerald-800/60 text-[#065F46] dark:text-emerald-200'
+                      : 'bg-surface-solid border-line text-ink-secondary'
+                  }`}
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="font-semibold inline-flex items-center gap-1.5">
+                      {canInstantBook ? (
+                        <CheckCircle2 className="w-3.5 h-3.5 text-[#059669]" aria-hidden="true" />
+                      ) : (
+                        <Clock className="w-3.5 h-3.5 text-accent" aria-hidden="true" />
+                      )}
+                      {checkingSlots
+                        ? 'Checking live schedule...'
+                        : canInstantBook
+                          ? 'Eligible for Instant Booking (server-validated & double-booking protected)'
+                          : 'Manual Cleaner Acceptance Required (24h window)'}
+                    </span>
+                    <span className="font-mono text-[11px]">
+                      {CLEANER_BOOKING_MODE_LABELS[instantEligibility.bookingMode]}
+                    </span>
+                  </div>
+
+                  {!canInstantBook && instantEligibility.reasons.length > 0 && (
+                    <ul className="space-y-0.5 text-[11px] text-ink-muted pl-1">
+                      {instantEligibility.reasons.map((reason, idx) => (
+                        <li key={idx} className="flex items-start gap-1.5">
+                          <AlertCircle className="w-3 h-3 mt-0.5 shrink-0 text-amber-600" aria-hidden="true" />
+                          <span>{reason}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+
+                  {canInstantBook && instantEligibility.bookingMode === 'both' && (
+                    <div className="flex flex-wrap items-center gap-2 pt-1">
+                      <button
+                        type="button"
+                        onClick={() => setPreferInstantBook(true)}
+                        className={`px-2.5 py-1 text-[11px] font-semibold rounded-lg border cursor-pointer ${
+                          preferInstantBook
+                            ? 'bg-cta text-cta-ink border-cta'
+                            : 'bg-surface-solid text-ink border-line'
+                        }`}
+                      >
+                        Instant Book Now
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setPreferInstantBook(false)}
+                        className={`px-2.5 py-1 text-[11px] font-semibold rounded-lg border cursor-pointer ${
+                          !preferInstantBook
+                            ? 'bg-cta text-cta-ink border-cta'
+                            : 'bg-surface-solid text-ink border-line'
+                        }`}
+                      >
+                        Send Manual Request Instead
+                      </button>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+
+          {orderedProperties.length > 0 && (
+            <div>
+              <label className="block text-xs font-semibold text-ink-secondary mb-1">
+                Fill from saved property (optional)
+              </label>
+              <select
+                value={selectedPropertyId}
+                onChange={(e) => handleSelectProperty(e.target.value)}
+                className="w-full px-3.5 py-2.5 text-sm bg-surface-subtle/80 border border-line-strong rounded-xl text-ink"
+              >
+                <option value="">Enter details manually</option>
+                {orderedProperties.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name} — {p.town} ({p.beds} bd / {p.baths} ba)
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-xs font-semibold text-ink-secondary mb-1">
+                Property nickname (shown on board)
+              </label>
+              <input
+                type="text"
+                required
+                maxLength={FIELD_LIMITS.propertyName}
+                value={propertyName}
+                onChange={(e) => setPropertyName(e.target.value)}
+                placeholder={isStr ? 'e.g. Harbor View Cottage' : 'e.g. Maple Street Home'}
+                className="w-full px-3.5 py-2.5 text-sm bg-surface-subtle border border-line-strong rounded-xl text-ink"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-ink-secondary mb-1">
+                City
+              </label>
+              <select
+                value={town}
+                onChange={(e) => setTown(e.target.value)}
+                className="w-full px-3.5 py-2.5 text-sm bg-surface-subtle border border-line-strong rounded-xl text-ink"
+              >
+                <NewEnglandTownOptions />
+              </select>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-3 gap-4">
+            <div>
+              <label className="block text-xs font-semibold text-ink-secondary mb-1">Beds / Rooms</label>
+              <input
+                type="number"
+                min={0}
+                max={20}
+                value={beds}
+                onChange={(e) => setBeds(e.target.value)}
+                className="w-full px-3.5 py-2.5 text-sm font-mono tabular-nums bg-surface-subtle border border-line-strong rounded-xl text-ink"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-ink-secondary mb-1">Baths</label>
+              <input
+                type="number"
+                step="0.5"
+                min={0}
+                max={20}
+                value={baths}
+                onChange={(e) => setBaths(e.target.value)}
+                className="w-full px-3.5 py-2.5 text-sm font-mono tabular-nums bg-surface-subtle border border-line-strong rounded-xl text-ink"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-ink-secondary mb-1">Sq. ft.</label>
+              <input
+                type="number"
+                min={150}
+                max={30000}
+                value={sqft}
+                onChange={(e) => setSqft(e.target.value)}
+                className="w-full px-3.5 py-2.5 text-sm font-mono tabular-nums bg-surface-subtle border border-line-strong rounded-xl text-ink"
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div>
+              <label className="block text-xs font-semibold text-ink-secondary mb-1">Service category</label>
+              <select
+                value={cleanType}
+                onChange={(e) => setCleanType(e.target.value as CleanType)}
+                className="w-full px-3.5 py-2.5 text-sm bg-surface-subtle border border-line-strong rounded-xl text-ink"
+              >
+                <option value="standard">Residential Cleaning</option>
+                <option value="turnover">Short-Term Rental Turnover</option>
+                <option value="deep">Deep Cleaning</option>
+                <option value="move_out">Move-In / Move-Out Clean</option>
+                <option value="commercial">Commercial / Office Clean</option>
+              </select>
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-ink-secondary mb-1">Date</label>
+              <input
+                type="date"
+                required
+                min={todayIsoDate(0)}
+                value={scheduledDate}
+                onChange={(e) => setScheduledDate(e.target.value)}
+                className="w-full px-3.5 py-2.5 text-sm font-mono tabular-nums bg-surface-subtle border border-line-strong rounded-xl text-ink"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-ink-secondary mb-1">
+                Timing / urgency
+              </label>
+              <select
+                value={urgency}
+                onChange={(e) => setUrgency(e.target.value as JobUrgency)}
+                className="w-full px-3.5 py-2.5 text-sm bg-surface-subtle border border-line-strong rounded-xl text-ink"
+              >
+                <option value="standard">Standard</option>
+                <option value="same_day">Same-Day Turnover</option>
+                <option value="rush">Urgent / Rush</option>
+              </select>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-xs font-semibold text-ink-secondary mb-1">Time window</label>
+              <input
+                type="text"
+                required
+                maxLength={60}
+                value={timeWindow}
+                onChange={(e) => setTimeWindow(e.target.value)}
+                placeholder="10:30 AM – 2:30 PM"
+                className="w-full px-3.5 py-2.5 text-sm bg-surface-subtle border border-line-strong rounded-xl text-ink"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-ink-secondary mb-1">
+                Price per visit (USD)
+              </label>
+              <input
+                type="number"
+                min={30}
+                max={5000}
+                required
+                value={postedPrice}
+                onChange={(e) => setPostedPrice(e.target.value)}
+                className="w-full px-3.5 py-2.5 text-sm font-mono tabular-nums bg-surface-subtle border border-line-strong rounded-xl text-ink"
+              />
+            </div>
+          </div>
+
+          {/* Recurrence & Scheduling Flexibility */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-xs font-semibold text-ink-secondary mb-1">
+                Recurrence
+              </label>
+              <select
+                value={recurrence}
+                onChange={(e) => setRecurrence(e.target.value as JobRecurrence)}
+                className="w-full px-3.5 py-2.5 text-sm bg-surface-subtle border border-line-strong rounded-xl text-ink"
+              >
+                {(Object.keys(JOB_RECURRENCE_LABELS) as JobRecurrence[]).map((r) => (
+                  <option key={r} value={r}>
+                    {JOB_RECURRENCE_LABELS[r]}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-ink-secondary mb-1">
+                Scheduling flexibility
+              </label>
+              <select
+                value={flexibility}
+                onChange={(e) => setFlexibility(e.target.value as SchedulingFlexibility)}
+                className="w-full px-3.5 py-2.5 text-sm bg-surface-subtle border border-line-strong rounded-xl text-ink"
+              >
+                {(Object.keys(SCHEDULING_FLEXIBILITY_LABELS) as SchedulingFlexibility[]).map((f) => (
+                  <option key={f} value={f}>
+                    {SCHEDULING_FLEXIBILITY_LABELS[f]}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          {recurrence !== 'one_time' && (
+            <div className="flex items-start gap-2 text-xs text-ink-secondary bg-surface-subtle/75 border border-line rounded-xl px-3.5 py-2.5">
+              <Repeat className="w-3.5 h-3.5 text-accent mt-0.5 shrink-0" aria-hidden="true" />
+              <span>
+                Saves a <strong className="text-ink">{JOB_RECURRENCE_LABELS[recurrence]}</strong>{' '}
+                recurring service plan and creates <strong className="text-ink">Occurrence #1</strong>{' '}
+                as its own individual appointment (future visits generate separate bookings with independent status &amp; payment tracking).
+              </span>
+            </div>
+          )}
+
+          {bookingPath === 'open_job' && (
+            <label className="flex items-center gap-2.5 text-sm text-ink cursor-pointer">
+              <input
+                type="checkbox"
+                checked={allowBids}
+                onChange={(e) => setAllowBids(e.target.checked)}
+                className="rounded border-line-strong accent-accent"
+              />
+              <span>Allow solo cleaners to submit custom quotes</span>
+            </label>
+          )}
+
+          <div>
+            <label className="block text-xs font-semibold text-ink-secondary mb-1">
+              Scope &amp; cleaning instructions
+            </label>
+            <textarea
+              rows={2}
+              maxLength={FIELD_LIMITS.notes}
+              value={notes}
+              onChange={(e) => setNotes(e.target.value)}
+              placeholder="Describe the scope, pets, linens, or supplies. Never put your street address or gate code here."
+              className="w-full px-3.5 py-2.5 text-sm bg-surface-subtle border border-line-strong rounded-xl text-ink resize-none"
+            />
+          </div>
+
+          <RoomPhotoAttachmentEditor
+            photos={photos}
+            onChange={setPhotos}
+            disabled={submitting}
+          />
+
+          {/* Isolated Private Access Block */}
+          <div className="bg-accent-soft/65 backdrop-blur-sm border border-accent-line rounded-2xl p-4 space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-xs font-semibold text-ink inline-flex items-center gap-1.5">
+                <Lock className="w-3.5 h-3.5 text-accent" aria-hidden="true" />
+                Private Address &amp; Entry Code (Hidden Until Confirmed)
+              </p>
+              <span className="text-[11px] font-medium text-accent">
+                {willUseInstantBook
+                  ? 'Unlocks on instant confirmation'
+                  : 'Unlocked only after cleaner accepts'}
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-medium text-ink-secondary mb-1">
+                  Street address *
+                </label>
+                <input
+                  type="text"
+                  required
+                  maxLength={FIELD_LIMITS.streetAddress}
+                  value={streetAddress}
+                  onChange={(e) => setStreetAddress(e.target.value)}
+                  placeholder="48 Harbor View Rd, Portland, ME"
+                  className="w-full px-3.5 py-2 text-sm bg-surface-solid border border-line-strong rounded-xl text-ink"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-ink-secondary mb-1">
+                  Gate / keypad / door code
+                </label>
+                <input
+                  type="text"
+                  maxLength={FIELD_LIMITS.gateCode}
+                  value={gateCode}
+                  onChange={(e) => setGateCode(e.target.value)}
+                  placeholder="Keypad #4819"
+                  className="w-full px-3.5 py-2 text-sm font-mono bg-surface-solid border border-line-strong rounded-xl text-ink"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-xs font-medium text-ink-secondary mb-1">
+                Entry, parking &amp; supply instructions
+              </label>
+              <input
+                type="text"
+                maxLength={FIELD_LIMITS.accessNotes}
+                value={accessNotes}
+                onChange={(e) => setAccessNotes(e.target.value)}
+                placeholder="Side mudroom door, park in driveway"
+                className="w-full px-3.5 py-2 text-sm bg-surface-solid border border-line-strong rounded-xl text-ink"
+              />
+            </div>
+
+            {cleanType === 'turnover' && (
+              <div>
+                <label className="block text-xs font-medium text-ink-secondary mb-1">
+                  Guest checkout &amp; next check-in note (optional)
+                </label>
+                <input
+                  type="text"
+                  maxLength={FIELD_LIMITS.guestCheckoutNote}
+                  value={guestCheckoutNote}
+                  onChange={(e) => setGuestCheckoutNote(e.target.value)}
+                  placeholder="Guest checks out 10:00 AM · Next check-in 4:00 PM"
+                  className="w-full px-3.5 py-2 text-sm bg-surface-solid border border-line-strong rounded-xl text-ink"
+                />
+              </div>
+            )}
+          </div>
+
+          <div className="pt-2 flex items-center justify-end gap-3">
+            <button
+              type="button"
+              onClick={onClose}
+              className="px-4 py-2.5 text-sm font-semibold text-ink-secondary hover:text-ink hover:bg-surface-muted rounded-full transition-colors cursor-pointer"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={submitting || (bookingPath === 'direct_cleaner' && !selectedCleaner)}
+              className="px-5 py-2.5 text-sm font-semibold text-cta-ink bg-cta rounded-full hover:bg-cta-hover active:scale-[0.98] disabled:opacity-50 transition-all shadow-sm cursor-pointer inline-flex items-center gap-1.5"
+            >
+              {willUseInstantBook && <Zap className="w-3.5 h-3.5" aria-hidden="true" />}
+              <span>
+                {submitting
+                  ? 'Processing...'
+                  : bookingPath === 'open_job'
+                    ? 'Post Open Job to Marketplace'
+                    : willUseInstantBook
+                      ? `Instant Book ${selectedCleaner?.displayName.split(' ')[0]}`
+                      : `Send Booking Request to ${selectedCleaner?.displayName.split(' ')[0] || 'Cleaner'}`}
+              </span>
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}

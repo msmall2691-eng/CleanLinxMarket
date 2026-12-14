@@ -1,0 +1,52 @@
+name: LINX Phase 2.5 Verification
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Set up Java 21 for Firestore Emulator
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+
+      - name: Install dependencies
+        run: |
+          if [ -f package-lock.json ]; then npm ci; else npm install --no-audit --no-fund; fi
+
+      - name: Install Firebase CLI for Emulator execution
+        run: npm install -g firebase-tools
+
+      - name: Lint Firestore security rules
+        run: npx eslint firestore.rules
+
+      - name: Run TypeScript typecheck and production Vite build
+        run: npm run lint && npm run build
+
+      - name: Run backend and marketplace unit/integration tests (no emulator required)
+        run: |
+          npx tsx --test \
+            tests/phase0-phase1-verification.test.ts \
+            tests/phase2-booking-architecture.test.ts \
+            tests/phase2-hardening.test.ts \
+            tests/phase25-backend.test.ts
+
+      - name: Run live Firestore security rules tests against Firestore Emulator
+        env:
+          FIRESTORE_PROJECT_ID: northern-dialect-p8spf
+        run: |
+          firebase emulators:exec --only firestore --project northern-dialect-p8spf \
+            "npx tsx --test tests/firestore-rules.emulator.test.ts"

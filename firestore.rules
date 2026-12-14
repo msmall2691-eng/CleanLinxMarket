@@ -1,0 +1,604 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ---------------------------------------------------------
+    // Global Hardened Primitives
+    // ---------------------------------------------------------
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidOptionalId(id) {
+      return id is string && (id == '' || (id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$')));
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isJobMessageParticipant(jobId) {
+      let jobPath = /databases/$(database)/documents/jobs/$(jobId);
+      let jobData = get(jobPath).data;
+      return exists(jobPath) && (
+        jobData.hostId == request.auth.uid
+        || (
+          jobData.assignedCleanerId == request.auth.uid
+          && !(jobData.status in ['cancelled', 'expired'])
+        )
+        || (
+          jobData.invitedCleanerId == request.auth.uid
+          && jobData.status in ['open', 'pending_acceptance']
+        )
+      );
+    }
+
+    function userAccountPath() {
+      return /databases/$(database)/documents/users/$(request.auth.uid);
+    }
+
+    function hasUserAccount() {
+      return isSignedIn() && exists(userAccountPath());
+    }
+
+    function currentUserRole() {
+      return get(userAccountPath()).data.role;
+    }
+
+    // Customer includes canonical 'customer' and legacy 'host' pending backend migration
+    function isCustomerRole() {
+      return hasUserAccount() && currentUserRole() in ['customer', 'host'];
+    }
+
+    // ---------------------------------------------------------
+    // Client-Writable Document Validators
+    // ---------------------------------------------------------
+    function hasValidUserCoreFields(data) {
+      return data.keys().hasAll([
+          'uid', 'displayName', 'email', 'role', 'activeView', 'hostType',
+          'weeklyReminderDay', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.uid)
+        && data.uid == request.auth.uid
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 160
+        && data.role in ['customer', 'cleaner', 'host', 'both']
+        && data.activeView in ['cleaner', 'host']
+        && data.hostType in ['str_host', 'residential']
+        && data.weeklyReminderDay in ['Sunday', 'Monday', 'Saturday']
+        && (!('termsAcceptedAt' in data) || (data.termsAcceptedAt is string && data.termsAcceptedAt.size() <= 40))
+        && (!('termsVersion' in data) || (data.termsVersion is string && data.termsVersion.size() <= 32))
+        && (!('privacyVersion' in data) || (data.privacyVersion is string && data.privacyVersion.size() <= 32))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // On client account creation, forbid any server-owned billing, Connect, or suspension fields.
+    function isValidUserAccountCreate(data) {
+      return hasValidUserCoreFields(data)
+        && data.keys().hasOnly([
+          'uid', 'displayName', 'email', 'role', 'activeView', 'hostType',
+          'weeklyReminderDay', 'termsAcceptedAt', 'termsVersion', 'privacyVersion',
+          'createdAt', 'updatedAt'
+        ]);
+    }
+
+    // On client preference updates, allow existing server-written Stripe/suspension fields
+    // while strictly constraining affectedKeys() to user preferences.
+    function isValidUserAccountUpdate(data) {
+      return hasValidUserCoreFields(data)
+        && data.keys().hasOnly([
+          'uid', 'displayName', 'email', 'role', 'activeView', 'hostType',
+          'weeklyReminderDay', 'termsAcceptedAt', 'termsVersion', 'privacyVersion',
+          'stripeCustomerId', 'stripeSubscriptionId', 'strSubscriptionStatus',
+          'strSubscriptionPlan', 'strSubscriptionCurrentPeriodEnd', 'strPropertySeats',
+          'stripeConnectAccountId', 'stripeConnectChargesEnabled',
+          'stripeConnectPayoutsEnabled', 'stripeConnectDetailsSubmitted',
+          'stripeConnectOnboardingComplete', 'accountSuspended', 'suspendedReason',
+          'suspendedAt', 'createdAt', 'updatedAt'
+        ]);
+    }
+
+    function isValidCalendarRuleDoc(data, propId) {
+      return data.keys().hasAll([
+          'propertyId', 'googleCalendarId', 'googleCalendarSummary',
+          'autoSyncEnabled', 'matchMode', 'defaultTimeWindow',
+          'turnoverRate', 'sameDayBonus', 'allowBids', 'preferredCleanerId', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'propertyId', 'googleCalendarId', 'googleCalendarSummary',
+          'autoSyncEnabled', 'matchMode', 'defaultTimeWindow',
+          'turnoverRate', 'sameDayBonus', 'allowBids', 'preferredCleanerId',
+          'lastSyncedAt', 'lastImportedCount', 'updatedAt'
+        ])
+        && isValidId(data.propertyId) && data.propertyId == propId
+        && data.googleCalendarId is string && data.googleCalendarId.size() >= 1 && data.googleCalendarId.size() <= 240
+        && data.googleCalendarSummary is string && data.googleCalendarSummary.size() <= 160
+        && data.autoSyncEnabled is bool
+        && data.matchMode in ['bookings_only', 'all_events']
+        && data.defaultTimeWindow is string && data.defaultTimeWindow.size() <= 60
+        && data.turnoverRate is number && data.turnoverRate >= 30 && data.turnoverRate <= 5000
+        && data.sameDayBonus is number && data.sameDayBonus >= 0 && data.sameDayBonus <= 500
+        && data.allowBids is bool
+        && isValidOptionalId(data.preferredCleanerId)
+        && (!('lastSyncedAt' in data) || (data.lastSyncedAt is string && data.lastSyncedAt.size() <= 40))
+        && (!('lastImportedCount' in data) || (data.lastImportedCount is number && data.lastImportedCount >= 0 && data.lastImportedCount <= 1000))
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSyncedCalendarEventDoc(data, targetJobId) {
+      return data.keys().hasAll([
+          'jobId', 'eventId', 'calendarId', 'calendarSummary', 'syncedAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'jobId', 'eventId', 'calendarId', 'calendarSummary',
+          'htmlLink', 'syncedAt', 'lastSignature', 'updatedAt'
+        ])
+        && isValidId(data.jobId) && data.jobId == targetJobId
+        && data.eventId is string && data.eventId.size() >= 1 && data.eventId.size() <= 240
+        && data.calendarId is string && data.calendarId.size() >= 1 && data.calendarId.size() <= 240
+        && data.calendarSummary is string && data.calendarSummary.size() <= 160
+        && (!('htmlLink' in data) || (data.htmlLink is string && data.htmlLink.size() <= 400))
+        && data.syncedAt is string && data.syncedAt.size() <= 40
+        && (!('lastSignature' in data) || (data.lastSignature is string && data.lastSignature.size() <= 200))
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidStateCode(val) {
+      return val is string && val.size() == 2 && val.matches('^[A-Z]{2}$');
+    }
+
+    function isValidProperty(data) {
+      return data.keys().hasAll([
+          'hostId', 'name', 'town', 'streetAddress', 'gateCode', 'accessNotes',
+          'beds', 'baths', 'sqft', 'propertyType', 'icalUrl', 'icalConnected',
+          'lastSyncedAt', 'defaultCleanerId', 'defaultCleanerName', 'defaultPrice',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'hostId', 'name', 'town', 'streetAddress', 'gateCode', 'accessNotes',
+          'beds', 'baths', 'sqft', 'propertyType', 'icalUrl', 'icalConnected',
+          'lastSyncedAt', 'defaultCleanerId', 'defaultCleanerName', 'defaultPrice',
+          'stateCode', 'postalCode', 'ianaTimezone',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.hostId)
+        && data.hostId == request.auth.uid
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 100
+        && data.town is string && data.town.size() >= 1 && data.town.size() <= 60
+        && data.streetAddress is string && data.streetAddress.size() >= 1 && data.streetAddress.size() <= 200
+        && data.gateCode is string && data.gateCode.size() <= 80
+        && data.accessNotes is string && data.accessNotes.size() <= 400
+        && data.beds is number && data.beds >= 0 && data.beds <= 20
+        && data.baths is number && data.baths >= 0 && data.baths <= 20
+        && data.sqft is number && data.sqft >= 150 && data.sqft <= 30000
+        && data.propertyType in ['airbnb_str', 'residential', 'commercial']
+        && data.icalUrl is string && data.icalUrl.size() <= 500
+        && data.icalConnected is bool
+        && data.lastSyncedAt is string && data.lastSyncedAt.size() <= 40
+        && isValidOptionalId(data.defaultCleanerId)
+        && data.defaultCleanerName is string && data.defaultCleanerName.size() <= 80
+        && data.defaultPrice is number && data.defaultPrice >= 30 && data.defaultPrice <= 5000
+        && (!('stateCode' in data) || isValidStateCode(data.stateCode))
+        && (!('postalCode' in data) || (data.postalCode is string && data.postalCode.size() <= 16))
+        && (!('ianaTimezone' in data) || (data.ianaTimezone is string && data.ianaTimezone.size() <= 64))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidJobAccess(data) {
+      return data.keys().hasAll(['hostId', 'streetAddress', 'gateCode', 'accessNotes', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['hostId', 'streetAddress', 'gateCode', 'accessNotes', 'createdAt', 'updatedAt'])
+        && isValidId(data.hostId)
+        && data.hostId == request.auth.uid
+        && data.streetAddress is string && data.streetAddress.size() >= 1 && data.streetAddress.size() <= 200
+        && data.gateCode is string && data.gateCode.size() <= 80
+        && data.accessNotes is string && data.accessNotes.size() <= 400
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidJobMessage(data, jobId) {
+      return data.keys().hasAll(['jobId', 'senderId', 'senderName', 'senderRole', 'text', 'createdAt'])
+        && data.keys().hasOnly(['jobId', 'senderId', 'senderName', 'senderRole', 'text', 'createdAt'])
+        && isValidId(data.jobId) && data.jobId == jobId
+        && isValidId(data.senderId) && data.senderId == request.auth.uid
+        && data.senderName is string && data.senderName.size() >= 1 && data.senderName.size() <= 80
+        && data.senderRole in ['host', 'cleaner']
+        && data.text is string && data.text.size() >= 1 && data.text.size() <= 1000
+        && data.createdAt is timestamp;
+    }
+
+    function isValidNotification(data, notificationId) {
+      return data.keys().hasAll([
+          'notificationId', 'recipientUid', 'actorUid', 'type', 'jobId',
+          'title', 'body', 'read', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'notificationId', 'recipientUid', 'actorUid', 'type', 'jobId',
+          'title', 'body', 'read', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.notificationId) && data.notificationId == notificationId
+        && isValidId(data.recipientUid)
+        && isValidId(data.actorUid)
+        && data.type in [
+          'booking_expired', 'offer_expired', 'booking_rescheduled',
+          'recurring_cleaner_unavailable', 'booking_confirmed', 'offer_received',
+          'verification_updated', 'payment_captured', 'payment_refunded'
+        ]
+        && isValidId(data.jobId)
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 160
+        && data.body is string && data.body.size() >= 1 && data.body.size() <= 600
+        && data.read is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // ---------------------------------------------------------
+    // /users/{userId} — Strictly Owner-Only Private Account PII
+    // Role, activeView, Stripe billing, Connect, and suspension fields
+    // are immutable from the client and managed exclusively by the backend.
+    // ---------------------------------------------------------
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && isOwner(userId);
+      allow list: if false;
+      allow create: if isVerified()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidUserAccountCreate(incoming())
+        && incoming().role in ['customer', 'cleaner']
+        && incoming().activeView == (incoming().role == 'cleaner' ? 'cleaner' : 'host')
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidUserAccountUpdate(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().role == existing().role
+        && incoming().activeView == existing().activeView
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName', 'hostType', 'weeklyReminderDay', 'updatedAt'
+        ]);
+      allow delete: if false;
+
+      // Owner-readable, server-managed notification preferences (phone & SMS/email opt-in)
+      match /private/{docId} {
+        allow get: if isSignedIn() && isValidId(userId) && isValidId(docId) && isOwner(userId);
+        allow list: if isSignedIn() && isValidId(userId) && isOwner(userId);
+        allow create, update, delete: if false;
+      }
+
+      // Cross-device Google Calendar turnover auto-sync rules (owner-only)
+      match /calendarRules/{propertyId} {
+        allow get: if isSignedIn() && isValidId(userId) && isValidId(propertyId) && isOwner(userId);
+        allow list: if isSignedIn() && isOwner(userId);
+        allow create, update: if isVerified()
+          && isValidId(userId)
+          && isValidId(propertyId)
+          && isOwner(userId)
+          && isValidCalendarRuleDoc(incoming(), propertyId)
+          && incoming().updatedAt == request.time;
+        allow delete: if isVerified() && isValidId(userId) && isValidId(propertyId) && isOwner(userId);
+      }
+
+      // Cross-device Google Calendar event mappings & change signatures (owner-only)
+      match /syncedCalendarEvents/{jobId} {
+        allow get: if isSignedIn() && isValidId(userId) && isValidId(jobId) && isOwner(userId);
+        allow list: if isSignedIn() && isOwner(userId);
+        allow create, update: if isVerified()
+          && isValidId(userId)
+          && isValidId(jobId)
+          && isOwner(userId)
+          && isValidSyncedCalendarEventDoc(incoming(), jobId)
+          && incoming().updatedAt == request.time;
+        allow delete: if isVerified() && isValidId(userId) && isValidId(jobId) && isOwner(userId);
+      }
+    }
+
+    // ---------------------------------------------------------
+    // /cleanerProfiles/{cleanerId} — Public Solo Cleaner Directory (Zero PII)
+    // All creates, updates, verification changes, and archiving occur solely
+    // through the trusted Express Admin SDK backend.
+    // ---------------------------------------------------------
+    match /cleanerProfiles/{cleanerId} {
+      allow get: if isSignedIn() && isValidId(cleanerId);
+      allow list: if isSignedIn() && resource.data.marketplaceActive == true;
+      allow create, update, delete: if false;
+
+      // Owner-only private insurance documents, policy numbers, & blocked dates
+      match /private/{docId} {
+        allow get: if isSignedIn() && isValidId(cleanerId) && isValidId(docId) && isOwner(cleanerId);
+        allow list: if isSignedIn() && isValidId(cleanerId) && isOwner(cleanerId);
+        allow create, update, delete: if false;
+      }
+    }
+
+    // ---------------------------------------------------------
+    // /cleanerSlots/{slotId} — Server-Authoritative Schedule Reservations
+    // Completely locked against direct client reads and writes.
+    // ---------------------------------------------------------
+    match /cleanerSlots/{slotId} {
+      allow read, write: if false;
+    }
+
+    // ---------------------------------------------------------
+    // /stripeWebhookEvents/{eventId} — Server-Only Stripe Idempotency Ledger
+    // ---------------------------------------------------------
+    match /stripeWebhookEvents/{eventId} {
+      allow read, write: if false;
+    }
+
+    // ---------------------------------------------------------
+    // /notificationDeliveries/{deliveryId} — Server-Only SMS & Email Delivery Logs
+    // ---------------------------------------------------------
+    match /notificationDeliveries/{deliveryId} {
+      allow read, write: if false;
+    }
+
+    // ---------------------------------------------------------
+    // /adminAuditLogs/{logId} — Server-Only Immutable Admin Audit Trail
+    // ---------------------------------------------------------
+    match /adminAuditLogs/{logId} {
+      allow read, write: if false;
+    }
+
+    // ---------------------------------------------------------
+    // /recurringPlans/{planId} — Server-Managed Recurring Service Plans
+    // ---------------------------------------------------------
+    match /recurringPlans/{planId} {
+      allow get: if isSignedIn() && isValidId(planId) && existing().hostId == request.auth.uid;
+      allow list: if isSignedIn() && resource.data.hostId == request.auth.uid;
+      allow create, update, delete: if false;
+    }
+
+    // ---------------------------------------------------------
+    // /properties/{propertyId} — Customer Private Properties & iCal URLs
+    // ---------------------------------------------------------
+    match /properties/{propertyId} {
+      allow get: if isSignedIn() && isValidId(propertyId) && existing().hostId == request.auth.uid;
+      allow list: if isSignedIn() && resource.data.hostId == request.auth.uid;
+      allow create: if isVerified()
+        && isCustomerRole()
+        && isValidId(propertyId)
+        && isValidProperty(incoming())
+        && incoming().hostId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified()
+        && isCustomerRole()
+        && isValidId(propertyId)
+        && isValidProperty(incoming())
+        && existing().hostId == request.auth.uid
+        && incoming().hostId == existing().hostId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'name', 'town', 'streetAddress', 'gateCode', 'accessNotes',
+            'beds', 'baths', 'sqft', 'propertyType', 'defaultCleanerId',
+            'defaultCleanerName', 'defaultPrice', 'stateCode', 'postalCode',
+            'ianaTimezone', 'updatedAt'
+          ])
+          ||
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'icalUrl', 'icalConnected', 'lastSyncedAt', 'updatedAt'
+          ])
+        );
+      allow delete: if isVerified()
+        && isCustomerRole()
+        && isValidId(propertyId)
+        && existing().hostId == request.auth.uid;
+    }
+
+    // ---------------------------------------------------------
+    // /jobs/{jobId} — Canonical Jobs & Appointments (Server-Mutable Only)
+    // Clients read scoped jobs via listeners; every create, edit, offer,
+    // acceptance, reschedule, cancellation, status progression, and payment
+    // transition executes exclusively on the trusted backend.
+    // ---------------------------------------------------------
+    match /jobs/{jobId} {
+      allow get: if isSignedIn() && isValidId(jobId) && (
+        existing().status == 'open'
+        || existing().hostId == request.auth.uid
+        || existing().assignedCleanerId == request.auth.uid
+        || existing().invitedCleanerId == request.auth.uid
+      );
+      allow list: if isSignedIn() && (
+        resource.data.status == 'open'
+        || resource.data.hostId == request.auth.uid
+        || resource.data.assignedCleanerId == request.auth.uid
+        || resource.data.invitedCleanerId == request.auth.uid
+      );
+      allow create, update, delete: if false;
+
+      // ---------------------------------------------------------
+      // /jobs/{jobId}/access/{docId} — Strict Address & Gate Code Isolation
+      // Unlocked ONLY for owner customer OR confirmed/hired assigned cleaner.
+      // ---------------------------------------------------------
+      match /access/{docId} {
+        allow get: if isSignedIn()
+          && isValidId(jobId)
+          && isValidId(docId)
+          && exists(/databases/$(database)/documents/jobs/$(jobId))
+          && (
+            get(/databases/$(database)/documents/jobs/$(jobId)).data.hostId == request.auth.uid
+            || (
+              get(/databases/$(database)/documents/jobs/$(jobId)).data.assignedCleanerId == request.auth.uid
+              && get(/databases/$(database)/documents/jobs/$(jobId)).data.status in ['hired', 'on_the_way', 'arrived', 'completed', 'paid']
+            )
+          );
+        allow list: if false;
+        allow create: if false;
+        allow update: if isVerified()
+          && isCustomerRole()
+          && isValidId(jobId)
+          && isValidId(docId)
+          && isValidJobAccess(incoming())
+          && existing().hostId == request.auth.uid
+          && incoming().hostId == existing().hostId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/jobs/$(jobId))
+          && get(/databases/$(database)/documents/jobs/$(jobId)).data.hostId == request.auth.uid
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'streetAddress', 'gateCode', 'accessNotes', 'updatedAt'
+          ]);
+        allow delete: if false;
+      }
+
+      // ---------------------------------------------------------
+      // /jobs/{jobId}/bids/{bidId} — Server-Controlled Cleaner Bids & Offers
+      // ---------------------------------------------------------
+      match /bids/{bidId} {
+        allow get: if isSignedIn()
+          && isValidId(jobId)
+          && isValidId(bidId)
+          && exists(/databases/$(database)/documents/jobs/$(jobId))
+          && (
+            existing().cleanerId == request.auth.uid
+            || existing().hostId == request.auth.uid
+          );
+        allow list: if isSignedIn()
+          && isValidId(jobId)
+          && exists(/databases/$(database)/documents/jobs/$(jobId))
+          && (
+            resource.data.cleanerId == request.auth.uid
+            || resource.data.hostId == request.auth.uid
+          );
+        allow create, update, delete: if false;
+      }
+
+      // ---------------------------------------------------------
+      // /jobs/{jobId}/messages/{messageId} — Host <-> Cleaner Job Messaging
+      // ---------------------------------------------------------
+      match /messages/{messageId} {
+        allow get: if isSignedIn()
+          && isValidId(jobId)
+          && isValidId(messageId)
+          && isJobMessageParticipant(jobId);
+        allow list: if isSignedIn()
+          && isValidId(jobId)
+          && isJobMessageParticipant(jobId);
+        allow create: if isVerified()
+          && isValidId(jobId)
+          && isValidId(messageId)
+          && isValidJobMessage(incoming(), jobId)
+          && incoming().createdAt == request.time
+          && isJobMessageParticipant(jobId)
+          && !(get(/databases/$(database)/documents/jobs/$(jobId)).data.status in ['cancelled', 'expired']);
+        allow update: if false;
+        allow delete: if false;
+      }
+
+      // ---------------------------------------------------------
+      // /jobs/{jobId}/photos/{photoId} — Scoped Room & Completion Photos
+      // Server-mutable only; unassigned cleaners may read focus_area photos on open jobs,
+      // while completion_proof photos remain restricted to job owner and assigned cleaner.
+      // ---------------------------------------------------------
+      match /photos/{photoId} {
+        allow get: if isSignedIn()
+          && isValidId(jobId)
+          && isValidId(photoId)
+          && exists(/databases/$(database)/documents/jobs/$(jobId))
+          && (
+            get(/databases/$(database)/documents/jobs/$(jobId)).data.hostId == request.auth.uid
+            || get(/databases/$(database)/documents/jobs/$(jobId)).data.assignedCleanerId == request.auth.uid
+            || (
+              resource.data.photoRole == 'focus_area'
+              && get(/databases/$(database)/documents/jobs/$(jobId)).data.status in ['open', 'pending_acceptance']
+            )
+          );
+        allow list: if isSignedIn()
+          && isValidId(jobId)
+          && exists(/databases/$(database)/documents/jobs/$(jobId))
+          && (
+            get(/databases/$(database)/documents/jobs/$(jobId)).data.hostId == request.auth.uid
+            || get(/databases/$(database)/documents/jobs/$(jobId)).data.assignedCleanerId == request.auth.uid
+            || (
+              resource.data.photoRole == 'focus_area'
+              && get(/databases/$(database)/documents/jobs/$(jobId)).data.status in ['open', 'pending_acceptance']
+            )
+          );
+        allow create, update, delete: if false;
+      }
+    }
+
+    // ---------------------------------------------------------
+    // /reviews/{reviewId} — Server-Verified Customer Reviews
+    // ---------------------------------------------------------
+    match /reviews/{reviewId} {
+      allow get: if isSignedIn()
+        && isValidId(reviewId)
+        && existing().isPublished == true;
+      allow list: if isSignedIn()
+        && resource.data.isPublished == true;
+      allow create, update, delete: if false;
+    }
+
+    // ---------------------------------------------------------
+    // /ledgerEntries/{entryId} — Server-Written Financial Ledger
+    // Readable strictly by participating customer or cleaner.
+    // ---------------------------------------------------------
+    match /ledgerEntries/{entryId} {
+      allow get: if isSignedIn()
+        && isValidId(entryId)
+        && (existing().hostId == request.auth.uid || existing().cleanerId == request.auth.uid);
+      allow list: if isSignedIn()
+        && (resource.data.hostId == request.auth.uid || resource.data.cleanerId == request.auth.uid);
+      allow create, update, delete: if false;
+    }
+
+    // ---------------------------------------------------------
+    // /notifications/{notificationId} — Server-Created Lifecycle Notifications
+    // Recipient-only read and mark-read (`read` + `updatedAt`).
+    // ---------------------------------------------------------
+    match /notifications/{notificationId} {
+      allow get: if isSignedIn()
+        && isValidId(notificationId)
+        && existing().recipientUid == request.auth.uid;
+      allow list: if isSignedIn()
+        && resource.data.recipientUid == request.auth.uid;
+      allow create: if false;
+      allow update: if isVerified()
+        && isValidId(notificationId)
+        && isValidNotification(incoming(), notificationId)
+        && existing().recipientUid == request.auth.uid
+        && incoming().notificationId == existing().notificationId
+        && incoming().recipientUid == existing().recipientUid
+        && incoming().actorUid == existing().actorUid
+        && incoming().type == existing().type
+        && incoming().jobId == existing().jobId
+        && incoming().title == existing().title
+        && incoming().body == existing().body
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['read', 'updatedAt']);
+      allow delete: if false;
+    }
+  }
+}

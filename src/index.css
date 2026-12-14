@@ -1,0 +1,427 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-display: var(--linx-font-display);
+  --font-sans: var(--linx-font-sans);
+  --font-mono: var(--linx-font-mono);
+
+  --color-canvas: var(--linx-canvas);
+  --color-surface: var(--linx-surface);
+  --color-surface-solid: var(--linx-surface-solid);
+  --color-surface-subtle: var(--linx-surface-subtle);
+  --color-surface-muted: var(--linx-surface-muted);
+  --color-ink: var(--linx-ink);
+  --color-ink-secondary: var(--linx-ink-secondary);
+  --color-ink-muted: var(--linx-ink-muted);
+  --color-line: var(--linx-line);
+  --color-line-strong: var(--linx-line-strong);
+  --color-line-soft: var(--linx-line-soft);
+  --color-accent: var(--linx-accent);
+  --color-accent-hover: var(--linx-accent-hover);
+  --color-accent-soft: var(--linx-accent-soft);
+  --color-accent-line: var(--linx-accent-line);
+  --color-cta: var(--linx-cta);
+  --color-cta-hover: var(--linx-cta-hover);
+  --color-cta-ink: var(--linx-cta-ink);
+  --color-focal: var(--linx-focal);
+  --color-focal-border: var(--linx-focal-border);
+  --color-glass: var(--linx-glass);
+}
+
+/* Clean, Neat Modern Futuristic Typography Presets (2+1 font system) */
+:root,
+[data-typography="clean-spatial"] {
+  --linx-font-display: "Urbanist", ui-sans-serif, system-ui, sans-serif;
+  --linx-font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --linx-font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
+  --linx-display-tracking: -0.02em;
+  --linx-hero-tracking: -0.03em;
+  --linx-wordmark-tracking: -0.015em;
+}
+
+[data-typography="swiss-future"] {
+  --linx-font-display: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --linx-font-sans: "DM Sans", ui-sans-serif, system-ui, sans-serif;
+  --linx-font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
+  --linx-display-tracking: -0.025em;
+  --linx-hero-tracking: -0.035em;
+  --linx-wordmark-tracking: -0.02em;
+}
+
+[data-typography="precision-tech"] {
+  --linx-font-display: "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
+  --linx-font-sans: "DM Sans", ui-sans-serif, system-ui, sans-serif;
+  --linx-font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
+  --linx-display-tracking: -0.02em;
+  --linx-hero-tracking: -0.028em;
+  --linx-wordmark-tracking: -0.01em;
+}
+
+/* Default: Nordic Frost (Airy Futuristic Glass + Glacier Cobalt) */
+:root,
+[data-theme="coastal-snow"] {
+  --linx-canvas: #F1F5FB;
+  --linx-surface: rgba(255, 255, 255, 0.72);
+  --linx-surface-solid: #FFFFFF;
+  --linx-surface-subtle: rgba(246, 249, 255, 0.62);
+  --linx-surface-muted: rgba(226, 235, 248, 0.64);
+  --linx-ink: #0B1220;
+  --linx-ink-secondary: #3E4F69;
+  --linx-ink-muted: #64748B;
+  --linx-line: rgba(148, 163, 184, 0.30);
+  --linx-line-strong: rgba(100, 116, 139, 0.42);
+  --linx-line-soft: rgba(148, 163, 184, 0.16);
+  --linx-accent: #0066FF;
+  --linx-accent-hover: #0052CC;
+  --linx-accent-soft: rgba(0, 102, 255, 0.09);
+  --linx-accent-line: rgba(0, 102, 255, 0.28);
+  --linx-accent-ring: rgba(0, 102, 255, 0.18);
+  --linx-cta: #0B1220;
+  --linx-cta-hover: #1E293B;
+  --linx-cta-ink: #FFFFFF;
+  --linx-focal: rgba(11, 18, 32, 0.90);
+  --linx-focal-border: rgba(148, 197, 255, 0.24);
+  --linx-focal-glow: rgba(14, 165, 233, 0.34);
+  --linx-glass: rgba(241, 245, 251, 0.74);
+  --linx-glass-highlight: rgba(255, 255, 255, 0.85);
+  --linx-ambient-a: rgba(56, 189, 248, 0.18);
+  --linx-ambient-b: rgba(0, 102, 255, 0.12);
+  --linx-card-shadow: 0 1px 2px rgba(11, 18, 32, 0.04), 0 16px 40px -18px rgba(15, 23, 42, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.85);
+  --linx-glow-shadow: 0 0 0 1px var(--linx-accent-line), 0 14px 36px -14px var(--linx-accent-ring), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+}
+
+/* Harbor Mist (Cerulean Atlantic Glass) */
+[data-theme="kennebunk-harbor"] {
+  --linx-canvas: #EEF5F9;
+  --linx-surface: rgba(255, 255, 255, 0.72);
+  --linx-surface-solid: #FFFFFF;
+  --linx-surface-subtle: rgba(241, 248, 252, 0.64);
+  --linx-surface-muted: rgba(217, 233, 242, 0.62);
+  --linx-ink: #08202D;
+  --linx-ink-secondary: #345263;
+  --linx-ink-muted: #5B7787;
+  --linx-line: rgba(125, 168, 190, 0.32);
+  --linx-line-strong: rgba(91, 138, 163, 0.45);
+  --linx-line-soft: rgba(125, 168, 190, 0.16);
+  --linx-accent: #0284C7;
+  --linx-accent-hover: #0369A1;
+  --linx-accent-soft: rgba(2, 132, 199, 0.10);
+  --linx-accent-line: rgba(2, 132, 199, 0.30);
+  --linx-accent-ring: rgba(2, 132, 199, 0.18);
+  --linx-cta: #0A2736;
+  --linx-cta-hover: #123B50;
+  --linx-cta-ink: #FFFFFF;
+  --linx-focal: rgba(8, 32, 45, 0.92);
+  --linx-focal-border: rgba(56, 189, 248, 0.28);
+  --linx-focal-glow: rgba(56, 189, 248, 0.32);
+  --linx-glass: rgba(238, 245, 249, 0.74);
+  --linx-glass-highlight: rgba(255, 255, 255, 0.85);
+  --linx-ambient-a: rgba(14, 165, 233, 0.18);
+  --linx-ambient-b: rgba(45, 212, 191, 0.12);
+  --linx-card-shadow: 0 1px 2px rgba(8, 32, 45, 0.04), 0 16px 40px -18px rgba(8, 32, 45, 0.13), inset 0 1px 0 rgba(255, 255, 255, 0.85);
+  --linx-glow-shadow: 0 0 0 1px var(--linx-accent-line), 0 14px 36px -14px var(--linx-accent-ring), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+}
+
+/* Sea-Glass (Soft Botanical Mineral Glass) */
+[data-theme="cape-spruce"] {
+  --linx-canvas: #EFF5F3;
+  --linx-surface: rgba(255, 255, 255, 0.72);
+  --linx-surface-solid: #FFFFFF;
+  --linx-surface-subtle: rgba(242, 249, 247, 0.64);
+  --linx-surface-muted: rgba(219, 234, 229, 0.62);
+  --linx-ink: #0B221B;
+  --linx-ink-secondary: #345248;
+  --linx-ink-muted: #567369;
+  --linx-line: rgba(120, 166, 151, 0.30);
+  --linx-line-strong: rgba(88, 136, 121, 0.44);
+  --linx-line-soft: rgba(120, 166, 151, 0.16);
+  --linx-accent: #0D9488;
+  --linx-accent-hover: #0F766E;
+  --linx-accent-soft: rgba(13, 148, 136, 0.10);
+  --linx-accent-line: rgba(13, 148, 136, 0.28);
+  --linx-accent-ring: rgba(13, 148, 136, 0.18);
+  --linx-cta: #0F2E25;
+  --linx-cta-hover: #184538;
+  --linx-cta-ink: #FFFFFF;
+  --linx-focal: rgba(11, 34, 27, 0.92);
+  --linx-focal-border: rgba(45, 212, 191, 0.24);
+  --linx-focal-glow: rgba(45, 212, 191, 0.28);
+  --linx-glass: rgba(239, 245, 243, 0.74);
+  --linx-glass-highlight: rgba(255, 255, 255, 0.85);
+  --linx-ambient-a: rgba(45, 212, 191, 0.16);
+  --linx-ambient-b: rgba(14, 165, 233, 0.11);
+  --linx-card-shadow: 0 1px 2px rgba(11, 34, 27, 0.04), 0 16px 40px -18px rgba(11, 34, 27, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.85);
+  --linx-glow-shadow: 0 0 0 1px var(--linx-accent-line), 0 14px 36px -14px var(--linx-accent-ring), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+}
+
+/* Obsidian Glass (Smoked Dark Spatial Mode + Ice Cyan) */
+[data-theme="obsidian-focus"] {
+  --linx-canvas: #050912;
+  --linx-surface: rgba(15, 23, 42, 0.62);
+  --linx-surface-solid: #0D1526;
+  --linx-surface-subtle: rgba(22, 33, 56, 0.56);
+  --linx-surface-muted: rgba(30, 44, 72, 0.64);
+  --linx-ink: #F8FAFC;
+  --linx-ink-secondary: #CBD5E1;
+  --linx-ink-muted: #94A3B8;
+  --linx-line: rgba(148, 163, 184, 0.18);
+  --linx-line-strong: rgba(148, 163, 184, 0.34);
+  --linx-line-soft: rgba(148, 163, 184, 0.10);
+  --linx-accent: #38BDF8;
+  --linx-accent-hover: #7DD3FC;
+  --linx-accent-soft: rgba(56, 189, 248, 0.14);
+  --linx-accent-line: rgba(56, 189, 248, 0.34);
+  --linx-accent-ring: rgba(56, 189, 248, 0.26);
+  --linx-cta: #F8FAFC;
+  --linx-cta-hover: #E2E8F0;
+  --linx-cta-ink: #050912;
+  --linx-focal: rgba(12, 22, 42, 0.78);
+  --linx-focal-border: rgba(56, 189, 248, 0.28);
+  --linx-focal-glow: rgba(56, 189, 248, 0.28);
+  --linx-glass: rgba(5, 9, 18, 0.72);
+  --linx-glass-highlight: rgba(255, 255, 255, 0.08);
+  --linx-ambient-a: rgba(56, 189, 248, 0.14);
+  --linx-ambient-b: rgba(99, 102, 241, 0.14);
+  --linx-card-shadow: 0 2px 4px rgba(0, 0, 0, 0.45), 0 20px 48px -18px rgba(0, 0, 0, 0.75), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  --linx-glow-shadow: 0 0 0 1px var(--linx-accent-line), 0 18px 42px -16px var(--linx-accent-ring), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+}
+
+/* Deep Astral (Midnight Glass + Electric Indigo) */
+[data-theme="midnight-cove"] {
+  --linx-canvas: #070B19;
+  --linx-surface: rgba(17, 24, 48, 0.64);
+  --linx-surface-solid: #0F1730;
+  --linx-surface-subtle: rgba(24, 34, 64, 0.56);
+  --linx-surface-muted: rgba(33, 47, 84, 0.66);
+  --linx-ink: #F1F5F9;
+  --linx-ink-secondary: #C2CEE2;
+  --linx-ink-muted: #8EA1C0;
+  --linx-line: rgba(148, 163, 214, 0.20);
+  --linx-line-strong: rgba(148, 163, 214, 0.36);
+  --linx-line-soft: rgba(148, 163, 214, 0.10);
+  --linx-accent: #818CF8;
+  --linx-accent-hover: #A5B4FC;
+  --linx-accent-soft: rgba(129, 140, 248, 0.15);
+  --linx-accent-line: rgba(129, 140, 248, 0.36);
+  --linx-accent-ring: rgba(129, 140, 248, 0.26);
+  --linx-cta: #818CF8;
+  --linx-cta-hover: #A5B4FC;
+  --linx-cta-ink: #070B19;
+  --linx-focal: rgba(15, 22, 46, 0.80);
+  --linx-focal-border: rgba(129, 140, 248, 0.30);
+  --linx-focal-glow: rgba(129, 140, 248, 0.30);
+  --linx-glass: rgba(7, 11, 25, 0.74);
+  --linx-glass-highlight: rgba(255, 255, 255, 0.08);
+  --linx-ambient-a: rgba(129, 140, 248, 0.16);
+  --linx-ambient-b: rgba(45, 212, 191, 0.11);
+  --linx-card-shadow: 0 2px 4px rgba(0, 0, 0, 0.45), 0 20px 48px -18px rgba(0, 0, 0, 0.75), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  --linx-glow-shadow: 0 0 0 1px var(--linx-accent-line), 0 18px 42px -16px var(--linx-accent-ring), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    background-color: var(--linx-canvas);
+    color: var(--linx-ink);
+    scroll-behavior: smooth;
+    text-rendering: optimizeLegibility;
+    font-synthesis-weight: none;
+  }
+
+  body {
+    position: relative;
+    min-height: 100vh;
+    letter-spacing: -0.005em;
+    background-image:
+      radial-gradient(64rem 40rem at 8% -6%, var(--linx-ambient-a), transparent 62%),
+      radial-gradient(56rem 36rem at 92% 10%, var(--linx-ambient-b), transparent 60%);
+    background-attachment: fixed;
+  }
+
+  .dark body {
+    letter-spacing: 0.006em;
+  }
+
+  h1, h2, h3, h4, .font-display {
+    font-family: var(--font-display);
+    letter-spacing: var(--linx-display-tracking);
+  }
+
+  h1, h2, h3 {
+    text-wrap: balance;
+  }
+
+  .font-mono {
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.015em;
+  }
+
+  button, a, input, select, textarea {
+    font-family: inherit;
+    outline-color: var(--linx-accent);
+  }
+
+  .gm-style,
+  .gm-style-iw {
+    font-family: var(--font-sans);
+  }
+
+  input, select, textarea {
+    transition: border-color 150ms ease, box-shadow 150ms ease, background-color 150ms ease;
+  }
+
+  input:focus-visible, select:focus-visible, textarea:focus-visible {
+    outline: none;
+    border-color: var(--linx-accent);
+    box-shadow: 0 0 0 3px var(--linx-accent-ring);
+  }
+
+  select option {
+    background-color: var(--linx-surface-solid);
+    color: var(--linx-ink);
+  }
+}
+
+/* Futuristic Frosted Glass Utilities */
+.glass-panel {
+  background-color: var(--linx-surface);
+  backdrop-filter: blur(22px) saturate(145%);
+  -webkit-backdrop-filter: blur(22px) saturate(145%);
+  border: 1px solid var(--linx-line);
+  box-shadow: var(--linx-card-shadow);
+}
+
+.glass-panel-glow {
+  background-color: var(--linx-surface);
+  backdrop-filter: blur(22px) saturate(145%);
+  -webkit-backdrop-filter: blur(22px) saturate(145%);
+  border: 1px solid var(--linx-line);
+  box-shadow: var(--linx-card-shadow);
+  transition: border-color 180ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 180ms cubic-bezier(0.16, 1, 0.3, 1), transform 180ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.glass-panel-glow:hover {
+  border-color: var(--linx-accent-line);
+  box-shadow: var(--linx-glow-shadow);
+}
+
+.glass-focal {
+  background-color: var(--linx-focal);
+  backdrop-filter: blur(26px) saturate(160%);
+  -webkit-backdrop-filter: blur(26px) saturate(160%);
+  border: 1px solid var(--linx-focal-border);
+  box-shadow: 0 22px 54px -20px rgba(4, 9, 20, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+}
+
+.glass-modal {
+  background-color: var(--linx-surface-solid);
+  backdrop-filter: blur(28px) saturate(150%);
+  -webkit-backdrop-filter: blur(28px) saturate(150%);
+  border: 1px solid var(--linx-accent-line);
+  box-shadow: 0 28px 72px -18px rgba(4, 9, 20, 0.38), inset 0 1px 0 var(--linx-glass-highlight);
+}
+
+.linx-hero-title {
+  font-family: var(--font-display);
+  letter-spacing: var(--linx-hero-tracking);
+  text-wrap: balance;
+}
+
+.linx-wordmark {
+  font-family: var(--font-display);
+  letter-spacing: var(--linx-wordmark-tracking);
+}
+
+.linx-kpi {
+  font-family: var(--font-display);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.03em;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.text-balance {
+  text-wrap: balance;
+}
+
+.linx-card-shadow {
+  box-shadow: var(--linx-card-shadow);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+}
+
+/* Official Sign in with Google Material Button */
+.gsi-material-button {
+  -moz-user-select: none;
+  -webkit-user-select: none;
+  -ms-user-select: none;
+  -webkit-appearance: none;
+  background-color: var(--linx-surface);
+  background-image: none;
+  border: 1px solid var(--linx-line-strong);
+  border-radius: 12px;
+  box-sizing: border-box;
+  color: var(--linx-ink);
+  cursor: pointer;
+  font-family: var(--font-sans);
+  font-size: 14px;
+  font-weight: 600;
+  height: 44px;
+  letter-spacing: 0.15px;
+  outline: none;
+  overflow: hidden;
+  padding: 0 16px;
+  position: relative;
+  text-align: center;
+  transition: background-color 0.2s, border-color 0.2s, box-shadow 0.2s, transform 0.15s;
+  vertical-align: middle;
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.gsi-material-button:hover:not(:disabled) {
+  background-color: var(--linx-surface-subtle);
+  border-color: var(--linx-accent);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.12);
+}
+
+.gsi-material-button:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+.gsi-material-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.gsi-material-button .gsi-material-button-content-wrapper {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  height: 100%;
+}
+
+.gsi-material-button .gsi-material-button-icon {
+  height: 18px;
+  width: 18px;
+  min-width: 18px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.gsi-material-button .gsi-material-button-contents {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
