@@ -5,10 +5,12 @@
   "type": "module",
   "scripts": {
     "dev": "tsx server.ts",
-    "start": "node server.ts",
     "build": "vite build",
+    "build:server": "esbuild server.ts --bundle --platform=node --target=node22 --format=esm --outfile=server.mjs --external:firebase-admin --external:stripe --external:google-auth-library --external:@grpc/grpc-js --external:vite --banner:js=\"import{createRequire}from'module';const require=createRequire(import.meta.url);\"",
+    "build:all": "npm run build && npm run build:server",
+    "start": "node server.mjs",
     "preview": "vite preview",
-    "clean": "rm -rf dist server.js",
+    "clean": "rm -rf dist server.mjs",
     "lint": "tsc --noEmit"
   },
   "dependencies": {
