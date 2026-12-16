@@ -407,7 +407,7 @@ export function createInitialSandboxState(): SandboxState {
       allowBids: true,
       source: 'manual',
       guestCheckoutNote: '',
-      notes: 'Thorough spring refresh — kitchen appliances, baseboards, bathrooms, and porch glass.',
+      notes: 'Thorough winter deep clean — kitchen appliances, baseboards, bathrooms, and porch glass.',
       status: 'open',
       assignedCleanerId: '',
       assignedCleanerName: '',
