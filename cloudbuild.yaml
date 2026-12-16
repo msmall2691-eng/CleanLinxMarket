@@ -52,7 +52,7 @@ steps:
       - --max-instances=10
       - --concurrency=80
       - --timeout=60s
-      - --set-env-vars=NODE_ENV=production
+      - --update-env-vars=NODE_ENV=production
 
 images:
   - 'gcr.io/$PROJECT_ID/${_SERVICE_NAME}:$SHORT_SHA'

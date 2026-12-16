@@ -8,6 +8,10 @@ RUN npm ci
 
 COPY . .
 
+# Accept Google Maps API key at build time so Vite can inline it
+ARG VITE_GOOGLE_MAPS_API_KEY
+ENV VITE_GOOGLE_MAPS_API_KEY=$VITE_GOOGLE_MAPS_API_KEY
+
 # Build the React frontend into dist/
 RUN npm run build
 

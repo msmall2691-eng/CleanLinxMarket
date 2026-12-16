@@ -72,7 +72,10 @@ if $BUILD_ONLY; then
 fi
 
 # ---- Load .env for Cloud Run env vars ----
-ENV_VARS="NODE_ENV=production"
+# Write a YAML env-vars file to avoid comma-escaping issues with --set-env-vars
+ENV_FILE=$(mktemp)
+trap 'rm -f "$ENV_FILE"' EXIT
+echo "NODE_ENV: production" > "$ENV_FILE"
 
 if [ -f .env ]; then
   log "Loading environment variables from .env..."
@@ -86,12 +89,12 @@ if [ -f .env ]; then
     value="${value#\'}"
     # Skip empty values and VITE_ vars (those are build-time only)
     [[ -z "$value" || "$value" == MY_* ]] && continue
-    ENV_VARS="${ENV_VARS},${key}=${value}"
+    echo "${key}: \"${value}\"" >> "$ENV_FILE"
   done < .env
 else
   warn "No .env file found — deploying with NODE_ENV=production only."
   warn "Set environment variables manually in Cloud Run console or with:"
-  warn "  gcloud run services update $SERVICE_NAME --region=$REGION --set-env-vars=KEY=VALUE"
+  warn "  gcloud run services update $SERVICE_NAME --region=$REGION --update-env-vars=KEY=VALUE"
 fi
 
 # ---- Deploy to Cloud Run ----
@@ -108,7 +111,7 @@ gcloud run deploy "$SERVICE_NAME" \
   --max-instances 10 \
   --concurrency 80 \
   --timeout 60s \
-  --set-env-vars "$ENV_VARS" \
+  --env-vars-file "$ENV_FILE" \
   --project "$PROJECT_ID"
 
 # Get the deployed URL
