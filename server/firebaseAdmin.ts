@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { getApp, getApps, initializeApp, type App } from 'firebase-admin/app';
+import { cert, getApp, getApps, initializeApp, type App, type AppOptions } from 'firebase-admin/app';
 import { getAuth, type Auth } from 'firebase-admin/auth';
 import { getFirestore, type Firestore } from 'firebase-admin/firestore';
 import { OAuth2Client } from 'google-auth-library';
@@ -55,6 +55,27 @@ export function isEmulatorEnvironment(): {
   };
 }
 
+/**
+ * Reads a Google service account key from FIREBASE_SERVICE_ACCOUNT_JSON.
+ * Accepts the raw JSON key file contents or a base64-encoded copy of it.
+ */
+function readServiceAccountFromEnv(): Record<string, string> | null {
+  const raw = (process.env.FIREBASE_SERVICE_ACCOUNT_JSON || '').trim();
+  if (!raw) return null;
+  try {
+    const text = raw.startsWith('{') ? raw : Buffer.from(raw, 'base64').toString('utf8');
+    const parsed = JSON.parse(text) as Record<string, string>;
+    if (typeof parsed.private_key === 'string') {
+      // Some hosts store the key with literal "\\n" sequences instead of newlines.
+      parsed.private_key = parsed.private_key.replace(/\\n/g, '\n');
+    }
+    return parsed;
+  } catch {
+    console.error('[LINX Auth] FIREBASE_SERVICE_ACCOUNT_JSON is set but could not be parsed as JSON.');
+    return null;
+  }
+}
+
 let adminApp: App | null = null;
 let adminDb: Firestore | null = null;
 let adminAuth: Auth | null = null;
@@ -67,7 +88,20 @@ export function getAdminApp(): App {
     adminApp = getApp();
     return adminApp;
   }
-  adminApp = initializeApp(projectId ? { projectId } : undefined);
+  const options: AppOptions = {};
+  if (projectId) options.projectId = projectId;
+  const serviceAccount = readServiceAccountFromEnv();
+  if (serviceAccount) {
+    // Hosts outside Google Cloud (e.g. Railway) have no metadata server, so
+    // Application Default Credentials cannot be found. Use the explicit key.
+    options.credential = cert(serviceAccount);
+    if (!options.projectId && typeof serviceAccount.project_id === 'string') {
+      options.projectId = serviceAccount.project_id;
+    }
+  }
+  const bucket = (process.env.GCS_MEDIA_BUCKET || '').trim();
+  if (bucket) options.storageBucket = bucket;
+  adminApp = initializeApp(Object.keys(options).length > 0 ? options : undefined);
   return adminApp;
 }
 
