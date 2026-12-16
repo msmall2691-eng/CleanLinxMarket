@@ -38,7 +38,7 @@ jobs:
 
       - name: Run backend and marketplace unit/integration tests (no emulator required)
         run: |
-          npx tsx --test --test-force-exit \
+          node --import tsx/esm --test --test-force-exit \
             tests/phase0-phase1-verification.test.ts \
             tests/phase2-booking-architecture.test.ts \
             tests/phase2-hardening.test.ts \
