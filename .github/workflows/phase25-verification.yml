@@ -37,8 +37,10 @@ jobs:
         run: npm run lint && npm run build
 
       - name: Run backend and marketplace unit/integration tests (no emulator required)
+        env:
+          GOOGLE_APPLICATION_CREDENTIALS: tests/fixtures/dummy-service-account.json
         run: |
-          node --import tsx/esm --test --test-force-exit \
+          npx tsx --test \
             tests/phase0-phase1-verification.test.ts \
             tests/phase2-booking-architecture.test.ts \
             tests/phase2-hardening.test.ts \
