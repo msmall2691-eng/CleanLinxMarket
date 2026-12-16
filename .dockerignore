@@ -2,6 +2,7 @@
 node_modules/
 dist/
 build/
+server.mjs
 coverage/
 .git/
 .aistudio/
