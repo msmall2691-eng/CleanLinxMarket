@@ -265,7 +265,7 @@ export function CleanerProfileView({
   };
 
   return (
-    <div className="space-y-6 max-w-4xl">
+    <div className="space-y-6 max-w-4xl mx-auto">
       {/* Weekly Availability Reminder Banner */}
       <div
         className={`rounded-3xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 ${
@@ -319,6 +319,8 @@ export function CleanerProfileView({
                 src={photoUrl}
                 alt={displayName}
                 fallbackLabel={displayName}
+                variant="avatar"
+                initialsClassName="text-lg"
                 className="w-16 h-16 rounded-2xl object-cover border border-line shrink-0"
               />
               <div>

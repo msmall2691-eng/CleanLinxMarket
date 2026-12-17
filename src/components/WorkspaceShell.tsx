@@ -237,6 +237,15 @@ export function WorkspaceShell({
   const [cleanerTab, setCleanerTab] = useState<CleanerTab>('board');
   const [hostTab, setHostTab] = useState<HostTab>('jobs');
 
+  // Give the sticky header the landing page's scroll shadow and slimmer height.
+  const [headerScrolled, setHeaderScrolled] = useState(false);
+  useEffect(() => {
+    const onScroll = () => setHeaderScrolled(window.scrollY > 12);
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
+
   // Firestore synced datasets (used when signed in)
   const [fsOpenJobs, setFsOpenJobs] = useState<Job[]>([]);
   const [fsHostJobs, setFsHostJobs] = useState<Job[]>([]);
@@ -1894,8 +1903,18 @@ export function WorkspaceShell({
   return (
     <div className="min-h-screen bg-canvas text-ink flex flex-col">
       {/* Modern No-Sidebar Floating Glass Top Bar */}
-      <header className="sticky top-0 z-30 bg-glass backdrop-blur-2xl border-b border-line">
-        <div className="max-w-[1320px] mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
+      <header
+        className={`landing-header sticky top-0 z-30 bg-glass backdrop-blur-2xl border-b ${
+          headerScrolled
+            ? 'border-line shadow-[0_8px_24px_-18px_rgba(15,23,42,0.45)]'
+            : 'border-line-soft'
+        }`}
+      >
+        <div
+          className={`landing-header-inner max-w-[1320px] mx-auto px-4 sm:px-6 flex items-center justify-between gap-4 ${
+            headerScrolled ? 'h-14' : 'h-16'
+          }`}
+        >
           {/* Left Zone: Brand Wordmark + Clean 2-Way Toggle (Only when account has both roles or previewing) */}
           <div className="flex items-center gap-3 min-w-0 shrink-0">
             <button
@@ -1903,10 +1922,14 @@ export function WorkspaceShell({
               onClick={onReturnHome}
               className="inline-flex items-center gap-2 hover:opacity-85 transition-opacity whitespace-nowrap shrink-0 cursor-pointer"
             >
-              <span className="w-8 h-8 rounded-xl bg-cta text-cta-ink linx-wordmark font-semibold text-sm flex items-center justify-center shadow-[0_2px_10px_-2px_rgba(37,99,235,0.4)]">
+              <span
+                className={`rounded-xl bg-cta text-cta-ink linx-wordmark font-semibold text-base flex items-center justify-center shadow-xs transition-[width,height] duration-200 motion-reduce:transition-none ${
+                  headerScrolled ? 'w-8 h-8' : 'w-9 h-9'
+                }`}
+              >
                 L
               </span>
-              <span className="linx-wordmark text-lg font-semibold text-ink">
+              <span className="linx-wordmark text-xl font-semibold text-ink">
                 Linx
               </span>
             </button>
@@ -2130,7 +2153,7 @@ export function WorkspaceShell({
             />
 
               <div className="flex flex-wrap items-center justify-between gap-3">
-                <h1 className="font-display text-xl sm:text-2xl font-semibold text-ink">
+                <h1 className="font-display text-2xl sm:text-3xl leading-tight font-semibold text-ink">
                   Open Jobs
                 </h1>
 
@@ -2565,7 +2588,7 @@ export function WorkspaceShell({
           {/* CLEANER: MY HIRED & ACTIVE JOBS */}
           {activeView === 'cleaner' && cleanerTab === 'my_jobs' && (
             <div className="space-y-5">
-              <h1 className="font-display text-xl sm:text-2xl font-semibold text-ink">
+              <h1 className="font-display text-2xl sm:text-3xl leading-tight font-semibold text-ink">
                 My Jobs
               </h1>
 
@@ -2876,7 +2899,7 @@ export function WorkspaceShell({
               />
 
               <div className="flex flex-wrap items-center justify-between gap-3">
-                <h1 className="font-display text-xl sm:text-2xl font-semibold text-ink">
+                <h1 className="font-display text-2xl sm:text-3xl leading-tight font-semibold text-ink">
                   Scheduled Cleans
                 </h1>
 
@@ -3119,9 +3142,9 @@ export function WorkspaceShell({
 
           {/* HOST: BROWSE SOLO CLEANERS */}
           {activeView === 'host' && hostTab === 'cleaners' && (
-            <div className="space-y-5 max-w-5xl">
+            <div className="space-y-5">
               <div className="flex flex-wrap items-center justify-between gap-3">
-                <h1 className="font-display text-xl sm:text-2xl font-semibold text-ink">
+                <h1 className="font-display text-2xl sm:text-3xl leading-tight font-semibold text-ink">
                   Local Cleaners
                 </h1>
 
@@ -3345,7 +3368,7 @@ export function WorkspaceShell({
                   </button>
                 </div>
               ) : (
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
+                <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6 items-start">
                   {filteredCleaners.map((cleaner) => {
                     const distMiles =
                       hostOriginPoint && townLocations[cleaner.homeTown]
@@ -3362,7 +3385,7 @@ export function WorkspaceShell({
                     return (
                       <article
                         key={cleaner.uid}
-                        className="glass-panel-glow rounded-3xl p-6 flex flex-col justify-between gap-5"
+                        className="glass-panel-glow soft-card-hover rounded-3xl p-6 flex flex-col justify-between gap-5"
                       >
                         <div className="space-y-4">
                           <div className="flex items-start justify-between gap-3">
@@ -3371,6 +3394,8 @@ export function WorkspaceShell({
                                 src={cleaner.photoUrl}
                                 alt={cleaner.displayName}
                                 fallbackLabel={cleaner.displayName}
+                                variant="avatar"
+                                initialsClassName="text-lg"
                                 className="w-16 h-16 rounded-2xl object-cover border border-line shrink-0"
                               />
                               <div className="min-w-0">

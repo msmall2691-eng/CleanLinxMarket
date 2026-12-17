@@ -195,7 +195,7 @@ export function InstantQuoteCalculatorWidget({
     >
       {/* Widget Header & Toggle */}
       <div className="px-5 py-4 sm:px-6 flex flex-wrap items-center justify-between gap-3 border-b border-line bg-surface-subtle/50">
-        <div className="flex items-center gap-3 min-w-0">
+        <div className="flex items-start sm:items-center gap-3 min-w-0">
           <div className="w-9 h-9 rounded-xl bg-accent-soft text-accent flex items-center justify-center shrink-0">
             <Calculator className="w-5 h-5" aria-hidden="true" />
           </div>
