@@ -2818,8 +2818,6 @@ export function WorkspaceShell({
 
           {/* Right Zone: Clean Utilities + Primary CTA + Account */}
           <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-            <ThemeCustomizer compact />
-
             <button
               type="button"
               onClick={() => openMessagingDrawer(null)}
@@ -2836,7 +2834,7 @@ export function WorkspaceShell({
               )}
             </button>
 
-            {activeView === 'cleaner' && (
+            {activeView === 'cleaner' && !isSandbox && (
               <button
                 type="button"
                 onClick={() => setShowBgCheckModal(true)}
@@ -2922,13 +2920,18 @@ export function WorkspaceShell({
         </div>
       </header>
 
-      {/* Subtle 1-Line Interactive Preview Strip (Only when exploring before sign-in) */}
+      {/* Demo Preview Strip (Only when exploring before sign-in) */}
       {isSandbox && (
-        <div className="bg-accent-soft/50 backdrop-blur-md border-b border-line">
-          <div className="max-w-[1320px] mx-auto px-4 sm:px-6 py-1.5 flex items-center justify-between gap-2 text-xs text-ink-secondary">
-            <span>
-              <strong className="font-semibold text-ink">Sample preview mode</strong> · Exploring demo listings (sign in to save live bookings)
-            </span>
+        <div className="bg-amber-50/80 dark:bg-amber-950/30 backdrop-blur-md border-b border-amber-200/60 dark:border-amber-800/40">
+          <div className="max-w-[1320px] mx-auto px-4 sm:px-6 py-2 flex items-center justify-between gap-3 text-xs">
+            <div className="flex items-center gap-3">
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 bg-amber-100 dark:bg-amber-900/50 text-amber-800 dark:text-amber-300 font-bold rounded-full text-[11px] uppercase tracking-wide shrink-0">
+                Demo
+              </span>
+              <span className="text-ink-secondary">
+                Sample data · Sign in to save real bookings
+              </span>
+            </div>
             <div className="flex items-center gap-3 shrink-0">
               <button
                 type="button"
@@ -2946,7 +2949,7 @@ export function WorkspaceShell({
                 }}
                 className="text-ink-muted hover:text-ink font-medium whitespace-nowrap cursor-pointer"
               >
-                Reset demo
+                Reset
               </button>
               <button
                 type="button"
