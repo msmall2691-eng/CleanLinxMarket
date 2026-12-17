@@ -349,7 +349,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (intent?.flow === 'signup' && intent.signup) {
         return signUpWithGoogle(intent.signup);
       }
-      return signInWithGoogle(intent?.preferredHostType);
+      const result = await signInWithGoogle(intent?.preferredHostType);
+      return result === 'needs_signup' ? false : result;
     }
 
     setAuthErrorDetails(null);

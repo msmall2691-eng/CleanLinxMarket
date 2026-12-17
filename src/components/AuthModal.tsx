@@ -78,6 +78,7 @@ export function AuthModal({
   );
   const [displayName, setDisplayName] = useState('');
   const [termsAccepted, setTermsAccepted] = useState(false);
+  const isCleanerRole = roleChoice === 'cleaner';
   const [termsError, setTermsError] = useState(false);
   const [legalModalTab, setLegalModalTab] = useState<LegalDocumentKey | null>(null);
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
