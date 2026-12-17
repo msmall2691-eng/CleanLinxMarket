@@ -333,53 +333,59 @@
   box-shadow: var(--linx-card-shadow);
 }
 
-/* Scroll-reveal animation utilities */
-.reveal-base {
-  opacity: 0;
-  transform: translateY(24px);
+/* Scroll-reveal animation utilities
+ *
+ * Content is visible by default. The hidden "before" state only applies once
+ * useScrollReveal has added `reveal-armed` to <html> (IntersectionObserver
+ * available, motion allowed). If JS fails, the observer is missing, or the
+ * user prefers reduced motion, every section simply shows.
+ *
+ * The hidden states use :not(.reveal-visible) so the visible state never
+ * depends on rule order (the old rules declared .reveal-visible before
+ * .reveal-left/right/blur, so those sections stayed at opacity 0 forever).
+ */
+.reveal-base,
+.reveal-scale {
   transition: opacity 0.7s cubic-bezier(0.16, 1, 0.3, 1),
               transform 0.7s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-.reveal-visible {
-  opacity: 1;
-  transform: translateY(0) translateX(0) scale(1);
-  filter: blur(0);
-}
-
-.reveal-scale {
-  opacity: 0;
-  transform: scale(0.96) translateY(16px);
-  transition: opacity 0.6s cubic-bezier(0.16, 1, 0.3, 1),
-              transform 0.6s cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-.reveal-scale.reveal-visible {
-  opacity: 1;
-  transform: scale(1) translateY(0);
-}
-
-.reveal-left {
-  opacity: 0;
-  transform: translateX(-40px);
-  transition: opacity 0.8s cubic-bezier(0.16, 1, 0.3, 1),
-              transform 0.8s cubic-bezier(0.16, 1, 0.3, 1);
-}
-
+.reveal-left,
 .reveal-right {
-  opacity: 0;
-  transform: translateX(40px);
   transition: opacity 0.8s cubic-bezier(0.16, 1, 0.3, 1),
               transform 0.8s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .reveal-blur {
-  opacity: 0;
-  transform: scale(0.97);
-  filter: blur(8px);
   transition: opacity 0.8s cubic-bezier(0.16, 1, 0.3, 1),
               transform 0.8s cubic-bezier(0.16, 1, 0.3, 1),
               filter 0.8s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.reveal-armed .reveal-base:not(.reveal-visible) {
+  opacity: 0;
+  transform: translateY(24px);
+}
+
+.reveal-armed .reveal-scale:not(.reveal-visible) {
+  opacity: 0;
+  transform: scale(0.96) translateY(16px);
+}
+
+.reveal-armed .reveal-left:not(.reveal-visible) {
+  opacity: 0;
+  transform: translateX(-40px);
+}
+
+.reveal-armed .reveal-right:not(.reveal-visible) {
+  opacity: 0;
+  transform: translateX(40px);
+}
+
+.reveal-armed .reveal-blur:not(.reveal-visible) {
+  opacity: 0;
+  transform: scale(0.97);
+  filter: blur(8px);
 }
 
 /* Hero text stagger entrance */
