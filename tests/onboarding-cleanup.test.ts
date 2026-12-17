@@ -8,6 +8,8 @@ const AUTH_MODAL_SRC = fs.readFileSync('src/components/AuthModal.tsx', 'utf8');
 const WORKSPACE_SRC = fs.readFileSync('src/components/WorkspaceShell.tsx', 'utf8');
 const AIRBNB_SRC = fs.readFileSync('src/components/AirbnbIcalSyncModal.tsx', 'utf8');
 const PROPERTIES_CAL_SRC = fs.readFileSync('src/components/PropertiesCalendarView.tsx', 'utf8');
+const AUTH_CTX_SRC = fs.readFileSync('src/context/AuthContext.tsx', 'utf8');
+const LINX_FIRESTORE_SRC = fs.readFileSync('src/services/linxFirestore.ts', 'utf8');
 
 // ─── Task 1: Close every path into the demo ───
 
@@ -100,6 +102,48 @@ describe('Task 1 – demo is unreachable', () => {
   });
 });
 
+// ─── Task 4: Three-step sign-up ───
+
+describe('Task 4 – simplified sign-up', () => {
+  it('sign-up cards have no pricing', () => {
+    assert.ok(!AUTH_MODAL_SRC.includes('/mo'), 'AuthModal should not mention monthly pricing');
+    assert.ok(!AUTH_MODAL_SRC.includes('/booking'), 'AuthModal should not mention per-booking pricing');
+    assert.ok(!AUTH_MODAL_SRC.includes('platform fee'), 'AuthModal should not mention platform fee');
+    assert.ok(!AUTH_MODAL_SRC.includes('Free to join'), 'AuthModal should not mention free to join');
+  });
+
+  it('unknown account on sign-in is asked for a path', () => {
+    // linxFirestore should export a way to check if account exists without creating
+    assert.ok(
+      LINX_FIRESTORE_SRC.includes('checkUserAccountExists') ||
+        LINX_FIRESTORE_SRC.includes('getUserAccount'),
+      'linxFirestore should have a check-only account lookup'
+    );
+    // AuthContext should return 'needs_signup' for unknown accounts
+    assert.ok(
+      AUTH_CTX_SRC.includes("'needs_signup'"),
+      "AuthContext should handle 'needs_signup' flow"
+    );
+    // App should react to 'needs_signup'
+    assert.ok(
+      APP_SRC.includes('needs_signup'),
+      "App should handle 'needs_signup' by opening signup modal"
+    );
+  });
+
+  it('terms checkbox still gates Google', () => {
+    // The submit handler should still check termsAccepted
+    assert.ok(
+      AUTH_MODAL_SRC.includes('termsAccepted'),
+      'AuthModal should still require terms acceptance'
+    );
+    assert.ok(
+      AUTH_MODAL_SRC.includes('setTermsError(true)'),
+      'AuthModal should show error when terms not accepted'
+    );
+  });
+});
+
 // ─── Task 3: Airbnb import starts empty ───
 
 describe('Task 3 – airbnb import starts empty', () => {
@@ -151,6 +195,78 @@ describe('Task 3 – airbnb import starts empty', () => {
     assert.ok(
       !PROPERTIES_CAL_SRC.includes('airbnb.com/calendar/ical/'),
       'PropertiesCalendarView should not contain hardcoded airbnb ical URL'
+    );
+  });
+});
+
+// ─── Task 4: Three-step sign-up ───
+
+describe('Task 4 – three-step sign-up', () => {
+  it('sign-up cards have no pricing', () => {
+    assert.ok(
+      !AUTH_MODAL_SRC.includes('/mo'),
+      'AuthModal should not contain "/mo" pricing'
+    );
+    assert.ok(
+      !AUTH_MODAL_SRC.includes('/booking'),
+      'AuthModal should not contain "/booking" pricing'
+    );
+    assert.ok(
+      !AUTH_MODAL_SRC.toLowerCase().includes('platform fee'),
+      'AuthModal should not contain "platform fee"'
+    );
+  });
+
+  it('unknown account on sign-in is asked for a path', () => {
+    // signInWithGoogle should return 'needs_signup' when no account exists
+    assert.ok(
+      AUTH_CTX_SRC.includes("'needs_signup'"),
+      'AuthContext should contain needs_signup return value'
+    );
+    // App.tsx should handle needs_signup by opening signup mode
+    assert.ok(
+      APP_SRC.includes('needs_signup'),
+      'App.tsx should handle needs_signup from signInWithGoogle'
+    );
+    // The sign-in path in linxFirestore should NOT auto-create a user doc
+    // ensureUserAccount should have a way to check-only without creating
+    assert.ok(
+      LINX_FIRESTORE_SRC.includes('checkUserAccountExists') ||
+      LINX_FIRESTORE_SRC.includes('userAccountExists'),
+      'linxFirestore should expose a check-only function for account existence'
+    );
+  });
+
+  it('terms checkbox still gates Google', () => {
+    // The signup form should disable submit when terms not accepted
+    assert.ok(
+      AUTH_MODAL_SRC.includes('termsAccepted'),
+      'AuthModal should check termsAccepted'
+    );
+    assert.ok(
+      AUTH_MODAL_SRC.includes('setTermsError'),
+      'AuthModal should show terms error when not accepted'
+    );
+  });
+
+  it('new cleaners start hidden with no invented claims', () => {
+    // Cleaner starter profile should NOT have invented claims
+    assert.ok(
+      !AUTH_CTX_SRC.includes('yearsExperience: 2'),
+      'AuthContext should not set yearsExperience to 2 for new cleaners'
+    );
+    assert.ok(
+      !AUTH_CTX_SRC.includes('hourlyGuide: 48'),
+      'AuthContext should not set hourlyGuide to 48 for new cleaners'
+    );
+    assert.ok(
+      !AUTH_CTX_SRC.includes('Independent solo cleaner based in'),
+      'AuthContext should not generate a fake bio for new cleaners'
+    );
+    // New cleaners should start inactive
+    assert.ok(
+      AUTH_CTX_SRC.includes('marketplaceActive: false'),
+      'New cleaner profiles should start with marketplaceActive: false'
     );
   });
 });

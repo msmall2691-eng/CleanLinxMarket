@@ -94,6 +94,12 @@ function generateSafeId(prefix: string): string {
   return `${prefix}_${Date.now().toString(36)}_${rand}`;
 }
 
+export async function checkUserAccountExists(uid: string): Promise<boolean> {
+  const ref = doc(db, 'users', uid);
+  const snap = await getDoc(ref);
+  return snap.exists();
+}
+
 export async function ensureUserAccount(
   user: User,
   signupDefaults?: {

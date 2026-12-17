@@ -114,8 +114,12 @@ function LinxAppShell() {
   };
 
   const handleSignInSubmit = async () => {
-    const ok = await signInWithGoogle();
-    if (ok) {
+    const result = await signInWithGoogle();
+    if (result === 'needs_signup') {
+      setAuthModal({ open: true, mode: 'signup' });
+      return;
+    }
+    if (result) {
       setAuthModal((prev) => ({ ...prev, open: false }));
       setInWorkspace(true);
       window.scrollTo({ top: 0, behavior: 'instant' });
