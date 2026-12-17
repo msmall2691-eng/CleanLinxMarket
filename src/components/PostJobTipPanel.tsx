@@ -54,7 +54,7 @@ export function PostJobTipPanel({
                   ? `Direct tip received from ${job.hostName}`
                   : `Direct tip sent to ${cleanerLabel}`}
               </p>
-              <p className="text-[11px] text-ink-muted mt-0.5">
+              <p className="text-xs text-ink-muted mt-0.5">
                 100% pass-through · $0 Linx fee
                 {job.tippedAt ? ` · ${job.tippedAt}` : ''}
               </p>
@@ -78,8 +78,7 @@ export function PostJobTipPanel({
     activeView === 'host' &&
     isHost &&
     job.status === 'paid' &&
-    Boolean(job.assignedCleanerId) &&
-    !job.isPreviewOnly;
+    Boolean(job.assignedCleanerId);
 
   if (!canHostSendStandaloneTip) {
     return null;
@@ -113,7 +112,7 @@ export function PostJobTipPanel({
             <p className="text-xs font-semibold text-ink">
               Send a direct tip to {cleanerLabel}
             </p>
-            <p className="text-[11px] text-ink-muted mt-0.5">
+            <p className="text-xs text-ink-muted mt-0.5">
               Optional · 100% pass-through ($0 Linx fee)
             </p>
           </div>
@@ -160,7 +159,7 @@ export function PostJobTipPanel({
 
       {mode === 'custom' && (
         <div>
-          <label className="block text-[11px] font-medium text-ink-muted mb-1">
+          <label className="block text-xs font-medium text-ink-muted mb-1">
             Custom tip amount (${FIELD_LIMITS.tipMin}–${FIELD_LIMITS.tipMax})
           </label>
           <div className="relative">
@@ -182,7 +181,7 @@ export function PostJobTipPanel({
       )}
 
       <div>
-        <label className="block text-[11px] font-medium text-ink-muted mb-1">
+        <label className="block text-xs font-medium text-ink-muted mb-1">
           Appreciation note (optional)
         </label>
         <input
@@ -200,7 +199,7 @@ export function PostJobTipPanel({
       )}
 
       <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
-        <span className="text-[11px] text-ink-muted">
+        <span className="text-xs text-ink-muted">
           100% goes to {cleanerLabel}
         </span>
         <button

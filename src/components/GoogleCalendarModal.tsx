@@ -58,7 +58,6 @@ import { NewEnglandTownOptions } from './NewEnglandTownOptions';
 
 interface GoogleCalendarModalProps {
   uid: string;
-  isSandbox?: boolean;
   activeView: ActiveView;
   hostType: HostType;
   calendarAccessToken: string | null;
@@ -130,7 +129,6 @@ function parseEmailList(raw: string): string[] {
 
 export function GoogleCalendarModal({
   uid,
-  isSandbox = false,
   activeView,
   hostType,
   calendarAccessToken,
@@ -235,7 +233,7 @@ export function GoogleCalendarModal({
   useEffect(() => {
     const localMap = loadSyncedCalendarMap(uid);
     setSyncedMap(localMap);
-    if (isSandbox || !uid) return;
+    if (!uid) return;
     let cancelled = false;
     void listUserSyncedCalendarEvents(uid).then((remoteMap) => {
       if (cancelled || !remoteMap) return;
@@ -246,7 +244,7 @@ export function GoogleCalendarModal({
     return () => {
       cancelled = true;
     };
-  }, [uid, isSandbox]);
+  }, [uid]);
 
   useEffect(() => {
     if (!isStr) return;
@@ -494,7 +492,7 @@ export function GoogleCalendarModal({
 
         setSyncedMap(nextMap);
         saveSyncedCalendarMap(uid, nextMap);
-        if (!isSandbox && uid) {
+        if (uid) {
           await Promise.all(
             pendingMutation.jobs.map((job) =>
               nextMap[job.id]
@@ -533,7 +531,7 @@ export function GoogleCalendarModal({
         delete nextMap[pendingMutation.job.id];
         setSyncedMap(nextMap);
         saveSyncedCalendarMap(uid, nextMap);
-        if (!isSandbox && uid) {
+        if (uid) {
           await deleteUserSyncedCalendarEvent(uid, pendingMutation.job.id);
         }
         setNotice(
@@ -965,7 +963,7 @@ export function GoogleCalendarModal({
               {tab === 'push' && (
                 <div className="space-y-4">
                   {/* Privacy & Nationwide Legal Safeguard */}
-                  <div className="flex flex-wrap items-center justify-between gap-2 bg-surface-subtle/70 border border-line rounded-2xl px-4 py-2.5 text-[11px] text-ink-secondary">
+                  <div className="flex flex-wrap items-center justify-between gap-2 bg-surface-subtle/70 border border-line rounded-2xl px-4 py-2.5 text-xs text-ink-secondary">
                     <span className="inline-flex items-center gap-1.5">
                       <Lock className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" aria-hidden="true" />
                       <span>
@@ -1054,12 +1052,12 @@ export function GoogleCalendarModal({
                               {synced && (
                                 <div className="flex items-center gap-2 shrink-0 pl-6 sm:pl-0">
                                   {isUpdated ? (
-                                    <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#EA580C] dark:text-[#FB923C]">
+                                    <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#EA580C] dark:text-[#FB923C]">
                                       <RefreshCw className="w-3 h-3" aria-hidden="true" />
                                       Schedule changed · Re-sync
                                     </span>
                                   ) : (
-                                    <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#059669] dark:text-emerald-400">
+                                    <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#059669] dark:text-emerald-400">
                                       <Check className="w-3 h-3" aria-hidden="true" />
                                       Synced
                                     </span>
@@ -1088,7 +1086,7 @@ export function GoogleCalendarModal({
                                       })
                                     }
                                     title="Remove event from Google Calendar"
-                                    className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-medium text-ink-muted hover:text-[#DC2626] dark:hover:text-red-400 rounded-lg hover:bg-[#FEF2F2] dark:hover:bg-red-950/50 cursor-pointer"
+                                    className="inline-flex items-center gap-1 px-2 py-1 text-xs font-medium text-ink-muted hover:text-[#DC2626] dark:hover:text-red-400 rounded-lg hover:bg-[#FEF2F2] dark:hover:bg-red-950/50 cursor-pointer"
                                   >
                                     <Trash2 className="w-3 h-3" aria-hidden="true" />
                                     <span>Remove</span>
@@ -1106,7 +1104,7 @@ export function GoogleCalendarModal({
                           <div className="flex-1 min-w-0">
                             <label
                               htmlFor="gcal-event-invitees"
-                              className="block text-[11px] font-semibold text-ink-secondary mb-1"
+                              className="block text-xs font-semibold text-ink-secondary mb-1"
                             >
                               Optional: Share these selected cleanings via email invite
                             </label>
@@ -1148,7 +1146,7 @@ export function GoogleCalendarModal({
                           </button>
                         </div>
 
-                        <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-ink-muted">
+                        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-ink-muted">
                           <span>
                             Target calendar:{' '}
                             <strong className="text-ink">{selectedCalendar.summary}</strong>
@@ -1181,7 +1179,7 @@ export function GoogleCalendarModal({
                                   summary: defaultDedicatedCalName,
                                 })
                               }
-                              className="text-[11px] font-semibold text-accent hover:underline cursor-pointer whitespace-nowrap"
+                              className="text-xs font-semibold text-accent hover:underline cursor-pointer whitespace-nowrap"
                             >
                               Create &ldquo;{defaultDedicatedCalName}&rdquo; first →
                             </button>
@@ -1189,7 +1187,7 @@ export function GoogleCalendarModal({
                         </div>
 
                         {isSelectedCalendarPrimary ? (
-                          <p className="text-[11px] text-ink-muted">
+                          <p className="text-xs text-ink-muted">
                             Your Primary personal calendar is never shared directly. Create or select a dedicated Linx calendar above to grant view-only access to family, co-hosts, or your cleaner.
                           </p>
                         ) : (
@@ -1239,7 +1237,7 @@ export function GoogleCalendarModal({
                               <Sparkles className="w-3.5 h-3.5 text-accent" aria-hidden="true" />
                               Rental Checkout Import Rules
                             </p>
-                            <p className="text-[11px] text-ink-muted">
+                            <p className="text-xs text-ink-muted">
                               Pull guest checkouts from &ldquo;{selectedCalendar.summary}&rdquo; into a rental listing.
                             </p>
                           </div>
@@ -1257,7 +1255,7 @@ export function GoogleCalendarModal({
 
                         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                           <div>
-                            <label className="block text-[11px] font-semibold text-ink-secondary mb-1">
+                            <label className="block text-xs font-semibold text-ink-secondary mb-1">
                               Target rental
                             </label>
                             <select
@@ -1275,7 +1273,7 @@ export function GoogleCalendarModal({
                           </div>
 
                           <div>
-                            <label className="block text-[11px] font-semibold text-ink-secondary mb-1">
+                            <label className="block text-xs font-semibold text-ink-secondary mb-1">
                               Event matching rule
                             </label>
                             <select
@@ -1293,7 +1291,7 @@ export function GoogleCalendarModal({
                           </div>
 
                           <div>
-                            <label className="block text-[11px] font-semibold text-ink-secondary mb-1">
+                            <label className="block text-xs font-semibold text-ink-secondary mb-1">
                               Clean window
                             </label>
                             <select
@@ -1317,7 +1315,7 @@ export function GoogleCalendarModal({
                         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                           {!importPropertyId && (
                             <div>
-                              <label className="block text-[11px] font-semibold text-ink-secondary mb-1">
+                              <label className="block text-xs font-semibold text-ink-secondary mb-1">
                                 City
                               </label>
                               <select
@@ -1330,7 +1328,7 @@ export function GoogleCalendarModal({
                             </div>
                           )}
                           <div>
-                            <label className="block text-[11px] font-semibold text-ink-secondary mb-1">
+                            <label className="block text-xs font-semibold text-ink-secondary mb-1">
                               Standard pay ($)
                             </label>
                             <input
@@ -1343,7 +1341,7 @@ export function GoogleCalendarModal({
                             />
                           </div>
                           <div>
-                            <label className="block text-[11px] font-semibold text-ink-secondary mb-1">
+                            <label className="block text-xs font-semibold text-ink-secondary mb-1">
                               Same-day bonus (+$)
                             </label>
                             <input
@@ -1356,7 +1354,7 @@ export function GoogleCalendarModal({
                             />
                           </div>
                           <div className={importPropertyId ? 'col-span-2' : 'col-span-1'}>
-                            <label className="block text-[11px] font-semibold text-ink-secondary mb-1">
+                            <label className="block text-xs font-semibold text-ink-secondary mb-1">
                               Auto-invite cleaner
                             </label>
                             <select
@@ -1489,7 +1487,7 @@ export function GoogleCalendarModal({
                                       <p className="text-sm font-semibold text-ink truncate">
                                         {t.summary}
                                       </p>
-                                      <p className="text-[11px] text-ink-muted">{t.note}</p>
+                                      <p className="text-xs text-ink-muted">{t.note}</p>
                                     </div>
                                   </div>
 
@@ -1581,13 +1579,13 @@ export function GoogleCalendarModal({
                                   {ev.summary}
                                 </p>
                                 {conflicts.length > 0 && (
-                                  <p className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#EA580C] dark:text-[#FB923C]">
+                                  <p className="inline-flex items-center gap-1 text-xs font-semibold text-[#EA580C] dark:text-[#FB923C]">
                                     <AlertTriangle className="w-3 h-3" aria-hidden="true" />
                                     Same day as Linx clean: {conflicts[0].propertyName} ({conflicts[0].timeWindow})
                                   </p>
                                 )}
                                 {cleanerDayOff && (
-                                  <p className="text-[11px] text-ink-muted">
+                                  <p className="text-xs text-ink-muted">
                                     Note: You marked this weekday Off in Linx hours.
                                   </p>
                                 )}

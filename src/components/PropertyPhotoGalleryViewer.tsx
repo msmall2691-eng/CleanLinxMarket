@@ -139,7 +139,7 @@ export function PropertyPhotoGalleryViewer({
               >
                 <Tag className={`w-3 h-3 ${active ? 'text-white' : 'text-accent'}`} aria-hidden="true" />
                 <span>{cat}</span>
-                <span className={`text-[10px] font-mono px-1.5 py-0.2 rounded-full ${active ? 'bg-white/20 text-white' : 'bg-surface-muted text-ink-muted'}`}>
+                <span className={`text-xs font-mono px-1.5 py-0.2 rounded-full ${active ? 'bg-white/20 text-white' : 'bg-surface-muted text-ink-muted'}`}>
                   {count}
                 </span>
               </button>
@@ -172,7 +172,7 @@ export function PropertyPhotoGalleryViewer({
 
               {/* Room Tag Badge */}
               <div className="absolute top-2.5 left-2.5">
-                <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-white bg-black/60 backdrop-blur-md px-2.5 py-1 rounded-full shadow-sm">
+                <span className="inline-flex items-center gap-1 text-xs font-semibold text-white bg-black/60 backdrop-blur-md px-2.5 py-1 rounded-full shadow-sm">
                   <Tag className="w-3 h-3 text-emerald-400" aria-hidden="true" />
                   <span>{photo.roomLabel || 'Room'}</span>
                 </span>

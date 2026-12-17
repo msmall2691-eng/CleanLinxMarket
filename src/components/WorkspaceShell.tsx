@@ -79,13 +79,6 @@ import {
   type Property,
   type WeeklyAvailability,
 } from '../types/linx';
-import { FEATURED_MAINE_CLEANERS, SEEDED_VERIFIED_REVIEWS } from '../data/maineSeed';
-import {
-  createInitialSandboxState,
-  SANDBOX_UID,
-  SANDBOX_USER_NAME,
-  type SandboxState,
-} from '../data/sandboxData';
 import { formatReadableDate, getDayKeyFromDate, todayIsoDate } from '../lib/ical';
 import { estimateCleanMinutes, formatDurationMinutes } from '../lib/turnoverPricing';
 import {
@@ -98,13 +91,12 @@ import {
   isTimestampExpired,
 } from '../lib/slotReservation';
 import { computeCleanerRatingSummary, groupReviewsByCleaner } from '../lib/reviews';
-import { JobDetailPanel, type SandboxJobActions } from './JobDetailPanel';
+import { JobDetailPanel } from './JobDetailPanel';
 import { PostJobModal, type PostJobInput } from './PostJobModal';
 import { CleanerProfileView } from './CleanerProfileView';
 import {
   PropertiesCalendarView,
   type AutoScheduleCustomizePreset,
-  type SandboxPropertyActions,
 } from './PropertiesCalendarView';
 import { LedgerView } from './LedgerView';
 import { AdminOperationsModal } from './AdminOperationsModal';
@@ -169,6 +161,10 @@ import {
 import { sanitizePhotoDrafts } from '../lib/jobPhotos';
 import { computeJobFinancials } from '../lib/earnings';
 import type { AuthModalMode } from './AuthModal';
+import { getOnboardingStep } from '../lib/onboarding';
+import { HostSetupScreen } from './onboarding/HostSetupScreen';
+import { CleanerSetupScreen } from './onboarding/CleanerSetupScreen';
+import { GettingStartedChecklist } from './onboarding/GettingStartedChecklist';
 
 export type WorkspacePersona = 'str_host' | 'residential' | 'cleaner';
 export type WorkspaceLaunchAction =
@@ -228,34 +224,13 @@ export function WorkspaceShell({
     logout,
   } = useAuth();
 
-  const isSandbox = !user;
   const [showAccountModal, setShowAccountModal] = useState(false);
 
-  // Local persona state for instant preview mode (synced with Firestore account when signed in)
-  const [sandboxView, setSandboxView] = useState<ActiveView>(
-    initialPersona === 'cleaner' ? 'cleaner' : 'host'
-  );
-  const [sandboxHostType, setSandboxHostType] = useState<HostType>(
-    initialPersona === 'residential' ? 'residential' : 'str_host'
-  );
-  const [sandbox, setSandbox] = useState<SandboxState>(() => createInitialSandboxState());
-
-  useEffect(() => {
-    setSandboxView(initialPersona === 'cleaner' ? 'cleaner' : 'host');
-    if (initialPersona !== 'cleaner') {
-      setSandboxHostType(initialPersona);
-    }
-  }, [initialPersona]);
-
   const accountRole = userAccount?.role;
-  const activeView: ActiveView = isSandbox
-    ? sandboxView
-    : isCleanerAccountRole(accountRole)
-      ? 'cleaner'
-      : 'host';
-  const hostType: HostType = isSandbox
-    ? sandboxHostType
-    : userAccount?.hostType || 'str_host';
+  const activeView: ActiveView = isCleanerAccountRole(accountRole)
+    ? 'cleaner'
+    : 'host';
+  const hostType: HostType = userAccount?.hostType || 'str_host';
   const currentPersona: WorkspacePersona =
     activeView === 'cleaner' ? 'cleaner' : hostType;
 
@@ -270,7 +245,7 @@ export function WorkspaceShell({
   const [fsProperties, setFsProperties] = useState<Property[]>([]);
   const [firestoreCleaners, setFirestoreCleaners] = useState<CleanerProfile[]>([]);
   const [fsReviews, setFsReviews] = useState<CleanerReview[]>([]);
-  const [loadingData, setLoadingData] = useState(!isSandbox);
+  const [loadingData, setLoadingData] = useState(true);
 
   // Selection & modals
   const [selectedJobId, setSelectedJobId] = useState<string | null>(null);
@@ -363,9 +338,7 @@ export function WorkspaceShell({
 
   // Homeowner peace-of-mind SMS notification simulation state
   const [smsPrefs, setSmsPrefs] = useState<SmsPreferences>(() => loadSmsPreferences());
-  const [smsHistory, setSmsHistory] = useState<SimulatedSmsNotification[]>(() =>
-    isSandbox ? buildInitialSmsHistoryFromJobs(sandbox.jobs, loadSmsPreferences()) : []
-  );
+  const [smsHistory, setSmsHistory] = useState<SimulatedSmsNotification[]>([]);
   const [activeToastSms, setActiveToastSms] = useState<SimulatedSmsNotification | null>(null);
   const [showSmsInbox, setShowSmsInbox] = useState<boolean>(false);
   const [isPlatformAdmin, setIsPlatformAdmin] = useState<boolean>(false);
@@ -375,7 +348,7 @@ export function WorkspaceShell({
   const seededFsSmsRef = useRef<boolean>(false);
 
   useEffect(() => {
-    if (isSandbox || !user) {
+    if (!user) {
       setIsPlatformAdmin(false);
       return;
     }
@@ -390,7 +363,7 @@ export function WorkspaceShell({
     return () => {
       active = false;
     };
-  }, [isSandbox, user]);
+  }, [user]);
 
   useEffect(() => {
     if (!launchAction || launchAction === 'default') {
@@ -437,11 +410,9 @@ export function WorkspaceShell({
 
   const geometryLib = useMapsLibrary('geometry');
 
-  const uid = isSandbox ? SANDBOX_UID : user?.uid || '';
-  const displayName = isSandbox
-    ? SANDBOX_USER_NAME
-    : userAccount?.displayName || user?.displayName || 'Linx Member';
-  const cleanerProfile = isSandbox ? sandbox.cleanerProfile : firestoreCleanerProfile;
+  const uid = user?.uid || '';
+  const displayName = userAccount?.displayName || user?.displayName || 'Linx Member';
+  const cleanerProfile = firestoreCleanerProfile;
 
   useEffect(() => {
     setBgCheckRecord(loadBackgroundCheckRecord(uid));
@@ -459,7 +430,7 @@ export function WorkspaceShell({
     setPendingJobIds(new Set());
     autoSyncedTokenRef.current = null;
 
-    if (isSandbox || !uid) return;
+    if (!uid) return;
     let cancelled = false;
     void listUserCalendarRules(uid).then((remoteRules) => {
       if (cancelled || !remoteRules) return;
@@ -473,7 +444,7 @@ export function WorkspaceShell({
     return () => {
       cancelled = true;
     };
-  }, [uid, isSandbox]);
+  }, [uid]);
 
   useEffect(() => {
     if (!calendarAccessToken) {
@@ -482,7 +453,7 @@ export function WorkspaceShell({
   }, [calendarAccessToken]);
 
   useEffect(() => {
-    const storageKey = `linx_favorites_${uid || 'sandbox'}`;
+    const storageKey = `linx_favorites_${uid || 'anon'}`;
     try {
       const raw = window.localStorage.getItem(storageKey);
       if (raw) {
@@ -500,7 +471,7 @@ export function WorkspaceShell({
 
   const persistFavorites = useCallback(
     (pinned: string[], dismissed: string[]) => {
-      const storageKey = `linx_favorites_${uid || 'sandbox'}`;
+      const storageKey = `linx_favorites_${uid || 'anon'}`;
       try {
         window.localStorage.setItem(storageKey, JSON.stringify({ pinned, dismissed }));
       } catch {
@@ -510,47 +481,23 @@ export function WorkspaceShell({
     [uid]
   );
 
-  // Unified datasets across Sandbox vs Signed-In Firestore
-  const openJobs = useMemo(
-    () => (isSandbox ? sandbox.jobs.filter((j) => j.status === 'open') : fsOpenJobs),
-    [isSandbox, sandbox.jobs, fsOpenJobs]
-  );
-  const hostJobs = useMemo(
-    () => (isSandbox ? sandbox.jobs.filter((j) => j.hostId === SANDBOX_UID) : fsHostJobs),
-    [isSandbox, sandbox.jobs, fsHostJobs]
-  );
-  const assignedJobs = useMemo(
-    () =>
-      isSandbox
-        ? sandbox.jobs.filter((j) => j.assignedCleanerId === SANDBOX_UID)
-        : fsAssignedJobs,
-    [isSandbox, sandbox.jobs, fsAssignedJobs]
-  );
+  const openJobs = useMemo(() => fsOpenJobs, [fsOpenJobs]);
+  const hostJobs = useMemo(() => fsHostJobs, [fsHostJobs]);
+  const assignedJobs = useMemo(() => fsAssignedJobs, [fsAssignedJobs]);
   const invitedJobs = useMemo(
     () =>
-      isSandbox
-        ? sandbox.jobs.filter(
-            (j) =>
-              j.invitedCleanerId === SANDBOX_UID &&
-              j.assignedCleanerId !== SANDBOX_UID &&
-              (j.status === 'pending_acceptance' ||
-                (j.status === 'open' && Boolean(j.selectedBidId)))
-          )
-        : fsInvitedJobs.filter(
-            (j) =>
-              j.assignedCleanerId !== uid &&
-              (j.status === 'pending_acceptance' ||
-                (j.status === 'open' && Boolean(j.selectedBidId)))
-          ),
-    [isSandbox, sandbox.jobs, fsInvitedJobs, uid]
+      fsInvitedJobs.filter(
+        (j) =>
+          j.assignedCleanerId !== uid &&
+          (j.status === 'pending_acceptance' ||
+            (j.status === 'open' && Boolean(j.selectedBidId)))
+      ),
+    [fsInvitedJobs, uid]
   );
-  const properties = useMemo(
-    () => (isSandbox ? sandbox.properties : fsProperties),
-    [isSandbox, sandbox.properties, fsProperties]
-  );
+  const properties = useMemo(() => fsProperties, [fsProperties]);
 
   const loadStaticCollections = async () => {
-    if (isSandbox || !uid) return;
+    if (!uid) return;
     const isCleaner = isCleanerAccountRole(accountRole);
     const [propsList, cleanersList] = await Promise.all([
       isCleaner ? Promise.resolve<Property[]>([]) : listHostProperties(uid),
@@ -561,10 +508,6 @@ export function WorkspaceShell({
   };
 
   useEffect(() => {
-    if (isSandbox) {
-      setLoadingData(false);
-      return;
-    }
     if (!authReady || !uid) return;
     setLoadingData(true);
     loadStaticCollections().finally(() => setLoadingData(false));
@@ -675,7 +618,7 @@ export function WorkspaceShell({
       unsubInvited();
       unsubReviews();
     };
-  }, [isSandbox, authReady, uid, accountRole]);
+  }, [authReady, uid, accountRole]);
 
   const handleUpdateSmsPrefs = useCallback((next: SmsPreferences) => {
     setSmsPrefs(next);
@@ -702,11 +645,6 @@ export function WorkspaceShell({
 
   // React to live Firestore status changes (e.g. cleaner taps On My Way / Arrived in another session)
   useEffect(() => {
-    if (isSandbox) {
-      seededFsSmsRef.current = false;
-      return;
-    }
-
     if (!seededFsSmsRef.current) {
       if (fsHostJobs.length > 0) {
         seededFsSmsRef.current = true;
@@ -735,7 +673,7 @@ export function WorkspaceShell({
     }
 
     prevHostStatusesRef.current = nextMap;
-  }, [isSandbox, fsHostJobs, smsPrefs, dispatchSimulatedSms]);
+  }, [fsHostJobs, smsPrefs, dispatchSimulatedSms]);
 
   const unreadSmsCount = useMemo(
     () => smsHistory.filter((item) => !item.read).length,
@@ -769,59 +707,29 @@ export function WorkspaceShell({
     [activeView]
   );
 
-  // Sandbox preview switches between Customer and Cleaner; signed-in accounts stay locked to their role
   const handleSelectPersona = (next: WorkspacePersona) => {
     setSelectedJobId(null);
-    if (isSandbox) {
-      if (next === 'cleaner') {
-        setSandboxView('cleaner');
-      } else {
-        setSandboxView('host');
-        setSandboxHostType(next);
-        setHostRadiusOriginTouched(false);
-      }
-      return;
-    }
     if (!isCleanerAccountRole(accountRole) && next !== 'cleaner') {
       void setHostType(next);
       setHostRadiusOriginTouched(false);
     }
   };
 
-  // Isolate sample cleaners strictly to unauthenticated sandbox preview mode
-  // and exclude archived/inactive cleaner profiles from public directory searches
   const allCleaners = useMemo(() => {
     const map = new Map<string, CleanerProfile>();
-    if (isSandbox) {
-      if (isCleanerActiveInMarketplace(sandbox.cleanerProfile)) {
-        map.set(sandbox.cleanerProfile.uid, sandbox.cleanerProfile);
-      }
-      for (const demo of FEATURED_MAINE_CLEANERS) {
-        if (!map.has(demo.uid) && isCleanerActiveInMarketplace(demo)) {
-          map.set(demo.uid, demo);
-        }
-      }
-      return Array.from(map.values());
-    }
     for (const fc of firestoreCleaners) {
       if (isCleanerActiveInMarketplace(fc)) {
         map.set(fc.uid, fc);
       }
     }
     return Array.from(map.values());
-  }, [isSandbox, sandbox.cleanerProfile, firestoreCleaners]);
+  }, [firestoreCleaners]);
 
-  // Isolate seeded reviews strictly to unauthenticated sandbox preview mode
   const allReviews = useMemo(() => {
     const map = new Map<string, CleanerReview>();
-    if (isSandbox) {
-      for (const r of SEEDED_VERIFIED_REVIEWS) map.set(r.id, r);
-      for (const r of sandbox.reviews) map.set(r.id, r);
-      return Array.from(map.values());
-    }
     for (const r of fsReviews) map.set(r.id, r);
     return Array.from(map.values());
-  }, [isSandbox, sandbox.reviews, fsReviews]);
+  }, [fsReviews]);
 
   const reviewsByCleaner = useMemo(() => groupReviewsByCleaner(allReviews), [allReviews]);
 
@@ -875,8 +783,8 @@ export function WorkspaceShell({
   const activeMessageJobIdsKey = activeMessageJobIds.join('|');
 
   useEffect(() => {
-    if (isSandbox || !authReady || !uid || !activeMessageJobIdsKey) {
-      if (isSandbox || !uid) {
+    if (!authReady || !uid || !activeMessageJobIdsKey) {
+      if (!uid) {
         setFsActiveMessagesByJobId({});
       }
       return;
@@ -906,9 +814,9 @@ export function WorkspaceShell({
     return () => {
       unsubs.forEach((unsub) => unsub());
     };
-  }, [isSandbox, authReady, uid, activeMessageJobIdsKey]);
+  }, [authReady, uid, activeMessageJobIdsKey]);
 
-  const drawerMessagesByJobId = isSandbox ? sandbox.messagesByJobId : fsActiveMessagesByJobId;
+  const drawerMessagesByJobId = fsActiveMessagesByJobId;
 
   const totalUnreadMessages = useMemo(() => {
     let total = 0;
@@ -1223,14 +1131,6 @@ export function WorkspaceShell({
       if (j.assignedCleanerId) addUid(j.assignedCleanerId);
     }
 
-    // 4. In preview sandbox, ensure a third trusted Southern Maine cleaner is ready if none dismissed
-    if (isSandbox && orderedUids.length < 3) {
-      for (const c of allCleaners.slice(0, 3)) {
-        addUid(c.uid);
-        if (orderedUids.length >= 3) break;
-      }
-    }
-
     const cleanerMap = new Map<string, CleanerProfile>();
     for (const c of allCleaners) cleanerMap.set(c.uid, c);
 
@@ -1250,7 +1150,6 @@ export function WorkspaceShell({
     allCleaners,
     dismissedFavoriteIds,
     hostJobs,
-    isSandbox,
     pinnedFavoriteIds,
     properties,
     propertiesForCurrentMode,
@@ -1276,620 +1175,6 @@ export function WorkspaceShell({
     },
     [dismissedFavoriteIds, persistFavorites, pinnedFavoriteIds, starredCleanerIds]
   );
-
-  // Interactive Sandbox Mutation Handlers (so every single workflow works before sign-in)
-  const sandboxPropertyActions: SandboxPropertyActions | undefined = isSandbox
-    ? {
-        createProperty: async (input) => {
-          const newProp: Property = {
-            id: makeLocalId('sb_prop'),
-            hostId: SANDBOX_UID,
-            name: input.name.trim(),
-            town: input.town,
-            streetAddress: input.streetAddress.trim(),
-            gateCode: input.gateCode.trim(),
-            accessNotes: input.accessNotes.trim(),
-            beds: input.beds,
-            baths: input.baths,
-            sqft: input.sqft,
-            propertyType: input.propertyType,
-            icalUrl: input.icalUrl || '',
-            icalConnected: Boolean(input.icalUrl),
-            lastSyncedAt: input.icalUrl ? todayIsoDate(0) : '',
-            defaultCleanerId: '',
-            defaultCleanerName: '',
-            defaultPrice: input.defaultPrice,
-          };
-          setSandbox((prev) => ({ ...prev, properties: [newProp, ...prev.properties] }));
-        },
-        syncTurnovers: async (prop: Property, icalUrl: string, events: ParsedTurnoverEvent[]) => {
-          const newJobs: Job[] = [];
-          const newAccess: Record<string, JobAccessDetails> = {};
-          for (const evt of events) {
-            const id = makeLocalId('sb_job_ical');
-            newJobs.push({
-              id,
-              hostId: SANDBOX_UID,
-              hostName: SANDBOX_USER_NAME,
-              propertyId: prop.id,
-              propertyName: prop.name,
-              town: prop.town,
-              beds: prop.beds,
-              baths: prop.baths,
-              sqft: prop.sqft,
-              cleanType: 'turnover',
-              scheduledDate: evt.checkoutDate,
-              timeWindow: evt.timeWindow,
-              urgency: evt.sameDayFlip ? 'same_day' : 'standard',
-              postedPrice: prop.defaultPrice,
-              agreedPrice: 0,
-              platformFeePct: FIELD_LIMITS.flatCleanerFeePct,
-              allowBids: true,
-              source: 'airbnb_ical',
-              guestCheckoutNote: evt.note,
-              notes: `Auto-created from Airbnb calendar (${evt.summary}). Strip beds, reset kitchen & baths.`,
-              status: 'open',
-              assignedCleanerId: '',
-              assignedCleanerName: '',
-              invitedCleanerId: prop.defaultCleanerId || '',
-              onTheWayAt: '',
-              arrivedAt: '',
-              completedAt: '',
-              paidAt: '',
-            });
-            newAccess[id] = {
-              hostId: SANDBOX_UID,
-              streetAddress: prop.streetAddress,
-              gateCode: prop.gateCode,
-              accessNotes: prop.accessNotes,
-            };
-          }
-          setSandbox((prev) => ({
-            ...prev,
-            properties: prev.properties.map((p) =>
-              p.id === prop.id
-                ? { ...p, icalUrl, icalConnected: true, lastSyncedAt: todayIsoDate(0) }
-                : p
-            ),
-            jobs: [...newJobs, ...prev.jobs],
-            accessByJobId: { ...prev.accessByJobId, ...newAccess },
-          }));
-        },
-        assignDefaultCleaner: async (propId, cleanerId, cleanerName) => {
-          setSandbox((prev) => ({
-            ...prev,
-            properties: prev.properties.map((p) =>
-              p.id === propId
-                ? { ...p, defaultCleanerId: cleanerId, defaultCleanerName: cleanerName }
-                : p
-            ),
-          }));
-        },
-        updateDefaultPrice: async (propId, defaultPrice) => {
-          setSandbox((prev) => ({
-            ...prev,
-            properties: prev.properties.map((p) =>
-              p.id === propId ? { ...p, defaultPrice } : p
-            ),
-          }));
-        },
-        deleteProperty: async (propId) => {
-          setSandbox((prev) => ({
-            ...prev,
-            properties: prev.properties.filter((p) => p.id !== propId),
-          }));
-        },
-      }
-    : undefined;
-
-  const handleSandboxCreateJob = async (input: PostJobInput): Promise<string> => {
-    const id = makeLocalId('sb_job');
-    const cleanPhotos = sanitizePhotoDrafts(input.photos || []);
-    const createdPhotos: JobPhoto[] = cleanPhotos.map((p, idx) => ({
-      id: makeLocalId('sb_photo'),
-      jobId: id,
-      hostId: SANDBOX_UID,
-      roomLabel: p.roomLabel,
-      focusArea: p.focusArea,
-      imageDataUrl: p.imageDataUrl,
-      sortOrder: idx,
-    }));
-
-    const bookingType =
-      input.bookingType || (input.invitedCleanerId ? 'direct_request' : 'open_job');
-    const targetCleaner = input.invitedCleanerId
-      ? allCleaners.find((c) => c.uid === input.invitedCleanerId)
-      : undefined;
-
-    let status: Job['status'] = 'open';
-    let assignedCleanerId = '';
-    let assignedCleanerName = '';
-    let agreedPrice = 0;
-    let acceptanceExpiresAt = '';
-    let confirmedAt = '';
-    let slotReservationIds: string[] = [];
-
-    if (bookingType === 'instant_book' && targetCleaner) {
-      const eligibility = evaluateInstantBookingEligibility({
-        cleaner: targetCleaner,
-        town: input.town,
-        cleanType: input.cleanType,
-        beds: input.beds,
-        baths: input.baths,
-        sqft: input.sqft,
-        scheduledDate: input.scheduledDate,
-        timeWindow: input.timeWindow,
-        existingConfirmedJobs: sandbox.jobs,
-      });
-      if (!eligibility.eligible) {
-        throw new Error(eligibility.reasons[0] || 'Instant booking is not available for this slot.');
-      }
-      const { slotIds } = buildSlotReservationPayloads({
-        cleanerId: targetCleaner.uid,
-        hostId: SANDBOX_UID,
-        jobId: id,
-        scheduledDate: input.scheduledDate,
-        timeWindow: input.timeWindow,
-        fallbackDurationMins: eligibility.estimatedMinutes,
-      });
-      status = 'hired';
-      assignedCleanerId = targetCleaner.uid;
-      assignedCleanerName = targetCleaner.displayName;
-      agreedPrice = input.postedPrice;
-      confirmedAt = new Date().toISOString();
-      slotReservationIds = slotIds;
-    } else if (bookingType === 'direct_request' && input.invitedCleanerId) {
-      status = 'pending_acceptance';
-      acceptanceExpiresAt = computeAcceptanceExpirationIso(input.scheduledDate, 24);
-    }
-
-    const newJob: Job = {
-      id,
-      hostId: SANDBOX_UID,
-      hostName: SANDBOX_USER_NAME,
-      propertyId: input.propertyId || '',
-      propertyName: input.propertyName,
-      town: input.town,
-      beds: input.beds,
-      baths: input.baths,
-      sqft: input.sqft,
-      cleanType: input.cleanType,
-      scheduledDate: input.scheduledDate,
-      timeWindow: input.timeWindow,
-      urgency: input.urgency,
-      postedPrice: input.postedPrice,
-      agreedPrice,
-      platformFeePct: FIELD_LIMITS.flatCleanerFeePct,
-      allowBids: bookingType === 'open_job' ? input.allowBids : false,
-      source: input.source,
-      guestCheckoutNote: input.guestCheckoutNote,
-      notes: input.notes,
-      status,
-      bookingType,
-      paymentStatus: 'unpaid',
-      recurrence: input.recurrence || 'one_time',
-      flexibility: input.flexibility || 'exact',
-      assignedCleanerId,
-      assignedCleanerName,
-      invitedCleanerId: input.invitedCleanerId,
-      ...(acceptanceExpiresAt ? { acceptanceExpiresAt } : {}),
-      ...(confirmedAt ? { confirmedAt } : {}),
-      ...(slotReservationIds.length > 0 ? { slotReservationIds } : {}),
-      onTheWayAt: '',
-      arrivedAt: '',
-      completedAt: '',
-      paidAt: '',
-      photoCount: createdPhotos.length,
-      stateCode: input.stateCode || getStateFromLocation(input.town),
-      externalBookingUid: input.externalBookingUid,
-      feedChannel: input.feedChannel,
-    };
-    setSandbox((prev) => ({
-      ...prev,
-      jobs: [newJob, ...prev.jobs],
-      accessByJobId: {
-        ...prev.accessByJobId,
-        [id]: {
-          hostId: SANDBOX_UID,
-          streetAddress: input.streetAddress,
-          gateCode: input.gateCode,
-          accessNotes: input.accessNotes,
-        },
-      },
-      photosByJobId:
-        createdPhotos.length > 0
-          ? { ...prev.photosByJobId, [id]: createdPhotos }
-          : prev.photosByJobId,
-    }));
-    return id;
-  };
-
-  const makeSandboxJobActions = (job: Job): SandboxJobActions | undefined => {
-    if (!isSandbox) return undefined;
-    return {
-      accessDetails: sandbox.accessByJobId[job.id] || null,
-      bids: sandbox.bidsByJobId[job.id] || [],
-      messages: sandbox.messagesByJobId[job.id] || [],
-      photos: sandbox.photosByJobId[job.id] || [],
-      submitBid: async (targetJob, bidAmount, bidType, message) => {
-        const newBid = {
-          id: makeLocalId('sb_bid'),
-          jobId: targetJob.id,
-          cleanerId: SANDBOX_UID,
-          cleanerName: sandbox.cleanerProfile.displayName,
-          hostId: targetJob.hostId,
-          bidAmount,
-          bidType,
-          message,
-          idVerified: sandbox.cleanerProfile.idVerified,
-          backgroundChecked: sandbox.cleanerProfile.backgroundCheckStatus === 'verified',
-          yearsExperience: sandbox.cleanerProfile.yearsExperience,
-          bringsSupplies: sandbox.cleanerProfile.bringsSupplies,
-          status: 'pending' as const,
-        };
-        setSandbox((prev) => ({
-          ...prev,
-          bidsByJobId: {
-            ...prev.bidsByJobId,
-            [targetJob.id]: [...(prev.bidsByJobId[targetJob.id] || []), newBid],
-          },
-        }));
-      },
-      sendOffer: async (jobId, bid) => {
-        const expiresAt = computeAcceptanceExpirationIso(job.scheduledDate, 24);
-        setSandbox((prev) => ({
-          ...prev,
-          jobs: prev.jobs.map((j) =>
-            j.id === jobId
-              ? {
-                  ...j,
-                  invitedCleanerId: bid.cleanerId,
-                  selectedBidId: bid.id,
-                  acceptanceExpiresAt: expiresAt,
-                }
-              : j
-          ),
-          bidsByJobId: {
-            ...prev.bidsByJobId,
-            [jobId]: (prev.bidsByJobId[jobId] || []).map((b) =>
-              b.id === bid.id ? { ...b, status: 'offer_sent' as const, offerExpiresAt: expiresAt } : b
-            ),
-          },
-        }));
-      },
-      cleanerAccept: async (targetJob, agreedPrice, bidId) => {
-        if (isTimestampExpired(targetJob.acceptanceExpiresAt)) {
-          throw new Error('This booking request or offer has expired and can no longer be accepted.');
-        }
-        const cleanerId = SANDBOX_UID;
-        const estimatedMins = estimateCleanMinutes(
-          targetJob.beds,
-          targetJob.baths,
-          targetJob.sqft,
-          targetJob.cleanType
-        );
-        const { slotIds } = buildSlotReservationPayloads({
-          cleanerId,
-          hostId: targetJob.hostId,
-          jobId: targetJob.id,
-          scheduledDate: targetJob.scheduledDate,
-          timeWindow: targetJob.timeWindow,
-          fallbackDurationMins: estimatedMins,
-        });
-        const existingSlotSet = new Set(
-          sandbox.jobs
-            .filter(
-              (j) =>
-                j.id !== targetJob.id &&
-                j.assignedCleanerId === cleanerId &&
-                ['hired', 'on_the_way', 'arrived'].includes(j.status)
-            )
-            .flatMap((j) => j.slotReservationIds || [])
-        );
-        if (slotIds.some((sid) => existingSlotSet.has(sid))) {
-          throw new Error(
-            `Schedule conflict: you already have a confirmed booking overlapping ${targetJob.scheduledDate} (${targetJob.timeWindow}).`
-          );
-        }
-        const nowIso = new Date().toISOString();
-        setSandbox((prev) => ({
-          ...prev,
-          jobs: prev.jobs.map((j) =>
-            j.id === targetJob.id
-              ? {
-                  ...j,
-                  assignedCleanerId: cleanerId,
-                  assignedCleanerName: prev.cleanerProfile.displayName,
-                  agreedPrice,
-                  status: 'hired',
-                  confirmedAt: nowIso,
-                  slotReservationIds: slotIds,
-                }
-              : j
-          ),
-          bidsByJobId: {
-            ...prev.bidsByJobId,
-            [targetJob.id]: (prev.bidsByJobId[targetJob.id] || []).map((b) =>
-              b.id === bidId
-                ? { ...b, status: 'accepted' as const }
-                : b.status === 'pending'
-                  ? { ...b, status: 'declined' as const }
-                  : b
-            ),
-          },
-        }));
-      },
-      cleanerDecline: async (targetJob, bidId) => {
-        setSandbox((prev) => ({
-          ...prev,
-          jobs: prev.jobs.map((j) => {
-            if (j.id !== targetJob.id) return j;
-            if (j.status === 'pending_acceptance') {
-              return { ...j, status: 'cancelled', declinedAt: new Date().toISOString() };
-            }
-            return {
-              ...j,
-              invitedCleanerId: '',
-              selectedBidId: '',
-              acceptanceExpiresAt: '',
-            };
-          }),
-          bidsByJobId: {
-            ...prev.bidsByJobId,
-            [targetJob.id]: (prev.bidsByJobId[targetJob.id] || []).map((b) =>
-              b.id === (bidId || targetJob.selectedBidId) ? { ...b, status: 'declined' as const } : b
-            ),
-          },
-        }));
-      },
-      markExpired: async (targetJob, bidId) => {
-        setSandbox((prev) => ({
-          ...prev,
-          jobs: prev.jobs.map((j) => {
-            if (j.id !== targetJob.id) return j;
-            if (j.status === 'pending_acceptance') {
-              return { ...j, status: 'expired', expiredAt: new Date().toISOString() };
-            }
-            return {
-              ...j,
-              invitedCleanerId: '',
-              selectedBidId: '',
-              acceptanceExpiresAt: '',
-            };
-          }),
-          bidsByJobId: {
-            ...prev.bidsByJobId,
-            [targetJob.id]: (prev.bidsByJobId[targetJob.id] || []).map((b) =>
-              b.id === (bidId || targetJob.selectedBidId) ? { ...b, status: 'expired' as const } : b
-            ),
-          },
-        }));
-      },
-      withdrawBid: async (jobId, bidId) => {
-        setSandbox((prev) => ({
-          ...prev,
-          bidsByJobId: {
-            ...prev.bidsByJobId,
-            [jobId]: (prev.bidsByJobId[jobId] || []).map((b) =>
-              b.id === bidId ? { ...b, status: 'withdrawn' as const } : b
-            ),
-          },
-        }));
-      },
-      updateStatus: async (jobId, next) => {
-        const nowLabel = new Date().toLocaleTimeString('en-US', {
-          hour: 'numeric',
-          minute: '2-digit',
-        });
-        const stamp = `${todayIsoDate(0)} ${nowLabel}`;
-        setSandbox((prev) => ({
-          ...prev,
-          jobs: prev.jobs.map((j) =>
-            j.id === jobId
-              ? {
-                  ...j,
-                  status: next,
-                  onTheWayAt: next === 'on_the_way' ? stamp : j.onTheWayAt,
-                  arrivedAt: next === 'arrived' ? stamp : j.arrivedAt,
-                  completedAt: next === 'completed' ? stamp : j.completedAt,
-                }
-              : j
-          ),
-        }));
-      },
-      releasePayment: async (jobId, tip) => {
-        const stamp = new Date().toISOString().slice(0, 16).replace('T', ' ');
-        const cleanTipAmount =
-          tip && Number.isFinite(tip.amount) && tip.amount >= FIELD_LIMITS.tipMin
-            ? Math.min(FIELD_LIMITS.tipMax, Math.round(tip.amount * 100) / 100)
-            : 0;
-        const cleanTipNote = (tip?.note || '').trim().slice(0, FIELD_LIMITS.tipNote);
-        setSandbox((prev) => ({
-          ...prev,
-          jobs: prev.jobs.map((j) =>
-            j.id === jobId
-              ? {
-                  ...j,
-                  status: 'paid',
-                  paidAt: stamp,
-                  ...(cleanTipAmount >= FIELD_LIMITS.tipMin
-                    ? {
-                        tipAmount: cleanTipAmount,
-                        tipNote: cleanTipNote,
-                        tippedAt: stamp,
-                      }
-                    : {}),
-                }
-              : j
-          ),
-        }));
-      },
-      sendTip: async (jobId, tipAmount, tipNote = '') => {
-        const cleanAmount = Math.min(
-          FIELD_LIMITS.tipMax,
-          Math.max(FIELD_LIMITS.tipMin, Math.round(tipAmount * 100) / 100)
-        );
-        const cleanNote = tipNote.trim().slice(0, FIELD_LIMITS.tipNote);
-        const stamp = new Date().toISOString().slice(0, 16).replace('T', ' ');
-        setSandbox((prev) => ({
-          ...prev,
-          jobs: prev.jobs.map((j) =>
-            j.id === jobId
-              ? {
-                  ...j,
-                  tipAmount: cleanAmount,
-                  tipNote: cleanNote,
-                  tippedAt: stamp,
-                }
-              : j
-          ),
-        }));
-      },
-      reschedule: async (jobId, input) => {
-        setSandbox((prev) => ({
-          ...prev,
-          jobs: prev.jobs.map((j) =>
-            j.id === jobId
-              ? {
-                  ...j,
-                  scheduledDate: input.scheduledDate,
-                  timeWindow: input.timeWindow,
-                  guestCheckoutNote: input.guestCheckoutNote,
-                  notes: input.notes,
-                  postedPrice: input.postedPrice,
-                }
-              : j
-          ),
-        }));
-      },
-      cancelJob: async (jobId) => {
-        setSandbox((prev) => ({
-          ...prev,
-          jobs: prev.jobs.map((j) =>
-            j.id === jobId ? { ...j, status: 'cancelled', slotReservationIds: [] } : j
-          ),
-        }));
-      },
-      sendMessage: async (jobId, senderRole, text) => {
-        const msg = {
-          id: makeLocalId('sb_msg'),
-          jobId,
-          senderId: SANDBOX_UID,
-          senderName:
-            senderRole === 'cleaner'
-              ? sandbox.cleanerProfile.displayName
-              : SANDBOX_USER_NAME,
-          senderRole,
-          text: text.trim(),
-          createdAt: new Date().toISOString(),
-        };
-        setSandbox((prev) => ({
-          ...prev,
-          messagesByJobId: {
-            ...prev.messagesByJobId,
-            [jobId]: [...(prev.messagesByJobId[jobId] || []), msg],
-          },
-        }));
-      },
-      addPhoto: async (jobId, draft) => {
-        setSandbox((prev) => {
-          const existingList = prev.photosByJobId[jobId] || [];
-          if (existingList.length >= FIELD_LIMITS.jobPhotosMax) return prev;
-          const nextPhoto: JobPhoto = {
-            id: makeLocalId('sb_photo'),
-            jobId,
-            hostId: SANDBOX_UID,
-            roomLabel: draft.roomLabel.trim().slice(0, FIELD_LIMITS.photoRoomLabel) || 'Room',
-            focusArea: draft.focusArea.trim().slice(0, FIELD_LIMITS.photoFocusArea),
-            imageDataUrl: draft.imageDataUrl.slice(0, FIELD_LIMITS.photoUrlMax),
-            sortOrder: existingList.reduce((max, p) => Math.max(max, p.sortOrder + 1), 0),
-          };
-          const nextList = [...existingList, nextPhoto];
-          return {
-            ...prev,
-            photosByJobId: { ...prev.photosByJobId, [jobId]: nextList },
-            jobs: prev.jobs.map((j) =>
-              j.id === jobId ? { ...j, photoCount: nextList.length } : j
-            ),
-          };
-        });
-      },
-      updatePhoto: async (jobId, photoId, patch) => {
-        setSandbox((prev) => ({
-          ...prev,
-          photosByJobId: {
-            ...prev.photosByJobId,
-            [jobId]: (prev.photosByJobId[jobId] || []).map((p) =>
-              p.id === photoId
-                ? {
-                    ...p,
-                    roomLabel: patch.roomLabel.trim().slice(0, FIELD_LIMITS.photoRoomLabel) || 'Room',
-                    focusArea: patch.focusArea.trim().slice(0, FIELD_LIMITS.photoFocusArea),
-                    sortOrder: patch.sortOrder,
-                  }
-                : p
-            ),
-          },
-        }));
-      },
-      deletePhoto: async (jobId, photoId) => {
-        setSandbox((prev) => {
-          const nextList = (prev.photosByJobId[jobId] || []).filter((p) => p.id !== photoId);
-          return {
-            ...prev,
-            photosByJobId: { ...prev.photosByJobId, [jobId]: nextList },
-            jobs: prev.jobs.map((j) =>
-              j.id === jobId ? { ...j, photoCount: nextList.length } : j
-            ),
-          };
-        });
-      },
-      submitReview: async (submission) => {
-        const newReview: CleanerReview = {
-          id: job.id,
-          jobId: job.id,
-          cleanerId: job.assignedCleanerId,
-          cleanerName: job.assignedCleanerName || 'Solo Cleaner',
-          hostId: SANDBOX_UID,
-          hostName: SANDBOX_USER_NAME,
-          hostType,
-          town: job.town,
-          cleanType: job.cleanType,
-          completedDate: job.scheduledDate,
-          rating: submission.rating,
-          thoroughnessRating: submission.thoroughnessRating,
-          punctualityRating: submission.punctualityRating,
-          communicationRating: submission.communicationRating,
-          wouldRebook: submission.wouldRebook,
-          comment: submission.comment.trim(),
-          isPublished: true,
-        };
-        setSandbox((prev) => ({
-          ...prev,
-          reviews: [newReview, ...prev.reviews.filter((r) => r.jobId !== job.id)],
-        }));
-        return newReview;
-      },
-      updateAccessDetails: async (jobId, details) => {
-        setSandbox((prev) => ({
-          ...prev,
-          accessByJobId: {
-            ...prev.accessByJobId,
-            [jobId]: {
-              ...(prev.accessByJobId[jobId] || {
-                hostId: SANDBOX_UID,
-                streetAddress: '',
-                gateCode: '',
-                accessNotes: '',
-              }),
-              ...details,
-              updatedAt: new Date().toISOString(),
-            },
-          },
-        }));
-      },
-    };
-  };
 
   const handleOpenRebook = (
     job: Job,
@@ -2032,9 +1317,7 @@ export function WorkspaceShell({
   };
 
   const handleTwoClickBook = async (input: PostJobInput): Promise<string> => {
-    const jobId = isSandbox
-      ? await handleSandboxCreateJob(input)
-      : await createJobWithAccess(uid, displayName, input);
+    const jobId = await createJobWithAccess(uid, displayName, input);
     setHostStatusFilter('active');
     return jobId;
   };
@@ -2055,7 +1338,7 @@ export function WorkspaceShell({
         saveGoogleCalendarSyncRules(uid, next);
         return next;
       });
-      if (!isSandbox && uid) {
+      if (uid) {
         void upsertUserCalendarRule(uid, rule);
       }
       const propLabel =
@@ -2066,7 +1349,7 @@ export function WorkspaceShell({
           : `Saved Google Calendar link for ${propLabel}.`
       );
     },
-    [uid, isSandbox, properties]
+    [uid, properties]
   );
 
   const handleRemoveGoogleSyncRule = useCallback(
@@ -2076,11 +1359,11 @@ export function WorkspaceShell({
         saveGoogleCalendarSyncRules(uid, next);
         return next;
       });
-      if (!isSandbox && uid) {
+      if (uid) {
         void deleteUserCalendarRule(uid, propertyId);
       }
     },
-    [uid, isSandbox]
+    [uid]
   );
 
   const openIcalSyncModal = (prop?: Property | null) => {
@@ -2094,26 +1377,6 @@ export function WorkspaceShell({
     icalConnected: boolean,
     rules: IcalSyncRuleConfig
   ) => {
-    if (isSandbox) {
-      setSandbox((prev) => ({
-        ...prev,
-        properties: prev.properties.map((p) =>
-          p.id === prop.id
-            ? {
-                ...p,
-                icalUrl,
-                icalConnected,
-                lastSyncedAt: todayIsoDate(0),
-                defaultPrice: rules.turnoverRate,
-                defaultCleanerId: rules.preferredCleanerId,
-                defaultCleanerName: rules.preferredCleanerName,
-              }
-            : p
-        ),
-      }));
-      return;
-    }
-
     await updatePropertyIcal(prop.id, icalUrl, icalConnected);
     if (rules.preferredCleanerId !== prop.defaultCleanerId) {
       await updatePropertyDefaultCleaner(
@@ -2135,76 +1398,6 @@ export function WorkspaceShell({
     events: ParsedTurnoverEvent[],
     rules: IcalSyncRuleConfig
   ) => {
-    if (isSandbox) {
-      const newJobs: Job[] = [];
-      const newAccess: Record<string, JobAccessDetails> = {};
-      for (const evt of events) {
-        const id = makeLocalId('sb_job_ical');
-        const pay = evt.sameDayFlip
-          ? rules.turnoverRate + rules.sameDayBonus
-          : rules.turnoverRate;
-        newJobs.push({
-          id,
-          hostId: SANDBOX_UID,
-          hostName: SANDBOX_USER_NAME,
-          propertyId: prop.id,
-          propertyName: prop.name,
-          town: prop.town,
-          beds: prop.beds,
-          baths: prop.baths,
-          sqft: prop.sqft,
-          cleanType: 'turnover',
-          scheduledDate: evt.checkoutDate,
-          timeWindow: evt.timeWindow || rules.defaultTimeWindow,
-          urgency: evt.sameDayFlip ? 'same_day' : 'standard',
-          postedPrice: pay,
-          agreedPrice: 0,
-          platformFeePct: FIELD_LIMITS.flatCleanerFeePct,
-          allowBids: rules.allowBids,
-          source: 'airbnb_ical',
-          guestCheckoutNote: evt.note,
-          notes: `Auto-imported from ${rules.platform.toUpperCase()} calendar (${evt.summary}).`,
-          status: 'open',
-          assignedCleanerId: '',
-          assignedCleanerName: '',
-          invitedCleanerId: rules.preferredCleanerId || '',
-          onTheWayAt: '',
-          arrivedAt: '',
-          completedAt: '',
-          paidAt: '',
-          stateCode: prop.stateCode || getStateFromLocation(prop.town),
-          externalBookingUid: evt.uid,
-          feedChannel: rules.platform === 'other' ? 'airbnb' : rules.platform,
-        });
-        newAccess[id] = {
-          hostId: SANDBOX_UID,
-          streetAddress: prop.streetAddress,
-          gateCode: prop.gateCode,
-          accessNotes: prop.accessNotes,
-        };
-      }
-      setSandbox((prev) => ({
-        ...prev,
-        properties: prev.properties.map((p) =>
-          p.id === prop.id
-            ? {
-                ...p,
-                icalUrl,
-                icalConnected,
-                lastSyncedAt: todayIsoDate(0),
-                defaultCleanerId: rules.preferredCleanerId,
-                defaultCleanerName: rules.preferredCleanerName,
-              }
-            : p
-        ),
-        jobs: [...newJobs, ...prev.jobs],
-        accessByJobId: { ...prev.accessByJobId, ...newAccess },
-      }));
-      setHostTab('jobs');
-      setHostStatusFilter('active');
-      if (newJobs[0]) setSelectedJobId(newJobs[0].id);
-      return;
-    }
 
     await updatePropertyIcal(prop.id, icalUrl, icalConnected);
     if (rules.preferredCleanerId !== prop.defaultCleanerId) {
@@ -2256,14 +1449,10 @@ export function WorkspaceShell({
   ): Promise<number> => {
     let firstJobId: string | null = null;
     for (const input of inputs) {
-      const jobId = isSandbox
-        ? await handleSandboxCreateJob(input)
-        : await createJobWithAccess(uid, displayName, input);
+      const jobId = await createJobWithAccess(uid, displayName, input);
       if (!firstJobId) firstJobId = jobId;
     }
-    if (!isSandbox) {
-      await loadStaticCollections();
-    }
+    await loadStaticCollections();
     setHostTab('jobs');
     setHostStatusFilter('active');
     if (firstJobId) setSelectedJobId(firstJobId);
@@ -2358,9 +1547,7 @@ export function WorkspaceShell({
               feedChannel: 'google_calendar',
             };
 
-            const jobId = isSandbox
-              ? await handleSandboxCreateJob(input)
-              : await createJobWithAccess(uid, displayName, input);
+            const jobId = await createJobWithAccess(uid, displayName, input);
             totalImported += 1;
             if (!firstImportedJobId) firstImportedJobId = jobId;
           }
@@ -2381,7 +1568,7 @@ export function WorkspaceShell({
                 lastSyncedAt: stat.syncedAt,
                 lastImportedCount: stat.count,
               };
-              if (!isSandbox && uid) {
+              if (uid) {
                 void upsertUserCalendarRule(uid, updatedRule);
               }
               return updatedRule;
@@ -2391,7 +1578,7 @@ export function WorkspaceShell({
           });
         }
 
-        if (!isSandbox && totalImported > 0) {
+        if (totalImported > 0) {
           await loadStaticCollections();
         }
 
@@ -2424,7 +1611,7 @@ export function WorkspaceShell({
       }
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [calendarAccessToken, activeView, hostType, gcalSyncRules, hostJobs, properties, isSandbox, uid, displayName]
+    [calendarAccessToken, activeView, hostType, gcalSyncRules, hostJobs, properties, uid, displayName]
   );
 
   useEffect(() => {
@@ -2490,17 +1677,6 @@ export function WorkspaceShell({
   const handleApplyBackgroundCheckVerification = async (patch: {
     backgroundCheckStatus: 'none' | 'pending';
   }) => {
-    if (isSandbox) {
-      setSandbox((prev) => ({
-        ...prev,
-        cleanerProfile: {
-          ...prev.cleanerProfile,
-          backgroundCheckStatus: patch.backgroundCheckStatus,
-        },
-      }));
-      return;
-    }
-
     await updateCleanerVerificationStatus(
       uid,
       Boolean(firestoreCleanerProfile),
@@ -2524,25 +1700,6 @@ export function WorkspaceShell({
     insuranceCertificateUrl: string;
     insuranceVerifiedAt: '';
   }) => {
-    if (isSandbox) {
-      setSandbox((prev) => ({
-        ...prev,
-        cleanerProfile: {
-          ...prev.cleanerProfile,
-          insuranceStatus: patch.insuranceStatus,
-          insuranceCarrier: patch.insuranceCarrier,
-          insurancePolicyNumber: patch.insurancePolicyNumber,
-          insuranceCoverageLimit: patch.insuranceCoverageLimit,
-          insuranceBonded: patch.insuranceBonded,
-          insuranceBondAmount: patch.insuranceBondAmount,
-          insuranceExpiresAt: patch.insuranceExpiresAt,
-          insuranceCertificateUrl: patch.insuranceCertificateUrl,
-          insuranceVerifiedAt: '',
-        },
-      }));
-      return;
-    }
-
     await updateCleanerInsuranceVerification(
       uid,
       Boolean(firestoreCleanerProfile),
@@ -2578,38 +1735,14 @@ export function WorkspaceShell({
     async (job: Job, senderRole: 'host' | 'cleaner', text: string) => {
       const trimmed = text.trim();
       if (!trimmed) return;
-      if (isSandbox) {
-        const msg: JobMessage = {
-          id: makeLocalId('sb_msg'),
-          jobId: job.id,
-          senderId: SANDBOX_UID,
-          senderName:
-            senderRole === 'cleaner'
-              ? sandbox.cleanerProfile.displayName
-              : SANDBOX_USER_NAME,
-          senderRole,
-          text: trimmed,
-          createdAt: new Date().toISOString(),
-        };
-        setSandbox((prev) => ({
-          ...prev,
-          messagesByJobId: {
-            ...prev.messagesByJobId,
-            [job.id]: [...(prev.messagesByJobId[job.id] || []), msg],
-          },
-        }));
-      } else {
-        const senderDisplay =
-          senderRole === 'cleaner'
-            ? cleanerProfile?.displayName || displayName
-            : displayName;
-        await sendJobMessage(job.id, uid, senderDisplay, senderRole, trimmed);
-      }
+      const senderDisplay =
+        senderRole === 'cleaner'
+          ? cleanerProfile?.displayName || displayName
+          : displayName;
+      await sendJobMessage(job.id, uid, senderDisplay, senderRole, trimmed);
       handleMarkThreadRead(job.id);
     },
     [
-      isSandbox,
-      sandbox.cleanerProfile.displayName,
       cleanerProfile?.displayName,
       displayName,
       uid,
@@ -2619,47 +1752,18 @@ export function WorkspaceShell({
 
   const handleDrawerAdvanceStatus = useCallback(
     async (job: Job, next: 'on_the_way' | 'arrived' | 'completed') => {
-      if (isSandbox) {
-        const nowLabel = new Date().toLocaleTimeString('en-US', {
-          hour: 'numeric',
-          minute: '2-digit',
-        });
-        const stamp = `${todayIsoDate(0)} ${nowLabel}`;
-        setSandbox((prev) => ({
-          ...prev,
-          jobs: prev.jobs.map((j) =>
-            j.id === job.id
-              ? {
-                  ...j,
-                  status: next,
-                  onTheWayAt: next === 'on_the_way' ? stamp : j.onTheWayAt,
-                  arrivedAt: next === 'arrived' ? stamp : j.arrivedAt,
-                  completedAt: next === 'completed' ? stamp : j.completedAt,
-                }
-              : j
-          ),
-        }));
-      } else {
-        await updateJobExecutionStatus(job.id, next);
-      }
+      await updateJobExecutionStatus(job.id, next);
 
       if (next === 'on_the_way' || next === 'arrived') {
         dispatchSimulatedSms({ ...job, status: next }, next);
       }
     },
-    [isSandbox, dispatchSimulatedSms]
+    [dispatchSimulatedSms]
   );
 
   const handleOpenJobFromDrawer = useCallback(
     (job: Job) => {
-      if (isSandbox && job.hostId === uid && job.assignedCleanerId !== uid) {
-        setSandboxView('host');
-        setHostTab('jobs');
-        setHostStatusFilter('all');
-      } else if (isSandbox && job.assignedCleanerId === uid && job.hostId !== uid) {
-        setSandboxView('cleaner');
-        setCleanerTab('my_jobs');
-      } else if (activeView === 'host') {
+      if (activeView === 'host') {
         setHostTab('jobs');
         setHostStatusFilter('all');
       } else {
@@ -2668,7 +1772,7 @@ export function WorkspaceShell({
       setSelectedJobId(job.id);
       setShowMessagingDrawer(false);
     },
-    [uid, isSandbox, activeView]
+    [uid, activeView]
   );
 
   const hasStrProperties =
@@ -2680,6 +1784,106 @@ export function WorkspaceShell({
     setCleanerWeekdayFilter(null);
     handleSelectPersona(next);
   };
+
+  const onboardingStep = useMemo(() => {
+    if (!userAccount || loadingData) return null;
+    return getOnboardingStep({
+      role: isCleanerAccountRole(accountRole) ? 'cleaner' : 'customer',
+      propertyCount: properties.length,
+      jobCount: activeView === 'cleaner' ? assignedJobs.length : hostJobs.length,
+      cleanerActive: Boolean(cleanerProfile?.marketplaceActive),
+      cleanerHasRate: Boolean(cleanerProfile?.hourlyGuide && cleanerProfile.hourlyGuide > 0),
+    });
+  }, [userAccount, loadingData, accountRole, properties.length, activeView, assignedJobs.length, hostJobs.length, cleanerProfile]);
+
+  if (onboardingStep === 'host_setup' && user && userAccount) {
+    return (
+      <HostSetupScreen
+        hostId={user.uid}
+        hostName={userAccount.displayName || user.displayName || 'Host'}
+        setHostType={setHostType}
+        onDone={() => {
+          setLoadingData(true);
+          listHostProperties(user.uid).then((props) => {
+            setFsProperties(props);
+            setLoadingData(false);
+          });
+        }}
+      />
+    );
+  }
+
+  if (onboardingStep === 'cleaner_setup' && user && userAccount) {
+    return (
+      <CleanerSetupScreen
+        uid={user.uid}
+        displayName={userAccount.displayName || user.displayName || 'Cleaner'}
+        photoUrl={user.photoURL || ''}
+        existsAlready={Boolean(cleanerProfile)}
+        onDone={() => {
+          refreshCleanerProfile();
+        }}
+      />
+    );
+  }
+
+  if (onboardingStep === 'checklist' && user && userAccount) {
+    const isCleaner = isCleanerAccountRole(accountRole);
+    const checklistItems = isCleaner
+      ? [
+          {
+            id: 'profile',
+            label: 'Finish your profile',
+            done: Boolean(cleanerProfile?.marketplaceActive && cleanerProfile?.hourlyGuide && cleanerProfile.hourlyGuide > 0),
+            action: () => setCleanerTab('profile'),
+          },
+          {
+            id: 'verify',
+            label: 'Verify your ID',
+            done: cleanerProfile?.backgroundCheckStatus === 'verified',
+            action: () => setShowBgCheckModal(true),
+          },
+          {
+            id: 'browse',
+            label: 'Browse open jobs',
+            done: assignedJobs.length > 0,
+            action: () => setCleanerTab('board'),
+          },
+        ]
+      : [
+          {
+            id: 'property',
+            label: 'Add a property',
+            done: properties.length > 0,
+            action: () => setHostTab('properties'),
+          },
+          {
+            id: 'post',
+            label: 'Post your first clean',
+            done: hostJobs.length > 0,
+            action: () => {
+              setPostPreset(undefined);
+              setShowPostModal(true);
+            },
+          },
+          ...(hostType === 'str_host'
+            ? [
+                {
+                  id: 'calendar',
+                  label: 'Connect Airbnb calendar',
+                  done: properties.some((p) => Boolean(p.icalUrl)),
+                  action: () => openIcalSyncModal(null),
+                },
+              ]
+            : []),
+        ];
+    return (
+      <GettingStartedChecklist
+        persona={isCleaner ? 'cleaner' : 'host'}
+        items={checklistItems}
+      />
+    );
+  }
 
   return (
     <div className="min-h-screen bg-canvas text-ink flex flex-col">
@@ -2701,36 +1905,7 @@ export function WorkspaceShell({
               </span>
             </button>
 
-            {isSandbox && (
-              <div
-                role="group"
-                aria-label="Switch preview workspace"
-                className="inline-flex items-center gap-0.5 p-1 bg-surface-muted/85 border border-line rounded-full"
-              >
-                <button
-                  type="button"
-                  onClick={() => selectPersonaAndClose(hostType)}
-                  className={`px-2.5 sm:px-3 py-1 text-xs font-semibold rounded-full transition-all whitespace-nowrap cursor-pointer ${
-                    activeView === 'host'
-                      ? 'bg-surface-solid text-ink shadow-xs'
-                      : 'text-ink-muted hover:text-ink'
-                  }`}
-                >
-                  Customer
-                </button>
-                <button
-                  type="button"
-                  onClick={() => selectPersonaAndClose('cleaner')}
-                  className={`px-2.5 sm:px-3 py-1 text-xs font-semibold rounded-full transition-all whitespace-nowrap cursor-pointer ${
-                    activeView === 'cleaner'
-                      ? 'bg-surface-solid text-ink shadow-xs'
-                      : 'text-ink-muted hover:text-ink'
-                  }`}
-                >
-                  Cleaner
-                </button>
-              </div>
-            )}
+
           </div>
 
           {/* Center Zone: Floating Glass Pill Workspace Navigation (Desktop) */}
@@ -2834,7 +2009,7 @@ export function WorkspaceShell({
               )}
             </button>
 
-            {activeView === 'cleaner' && !isSandbox && (
+            {activeView === 'cleaner' && (
               <button
                 type="button"
                 onClick={() => setShowBgCheckModal(true)}
@@ -2873,17 +2048,6 @@ export function WorkspaceShell({
               </button>
             )}
 
-            {isSandbox ? (
-              <button
-                type="button"
-                disabled={signingIn}
-                onClick={() => onOpenAuthModal('signup', currentPersona)}
-                className="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-ink bg-surface/85 backdrop-blur-md border border-line hover:border-accent-line rounded-full transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-              >
-                <LogIn className="w-3.5 h-3.5 text-accent" aria-hidden="true" />
-                <span>Sign In</span>
-              </button>
-            ) : (
               <div className="flex items-center gap-1.5 shrink-0">
                 {isPlatformAdmin && (
                   <button
@@ -2907,7 +2071,7 @@ export function WorkspaceShell({
                 </button>
                 <button
                   type="button"
-                  onClick={() => void logout()}
+                  onClick={() => { void logout().then(() => onReturnHome()); }}
                   title="Sign out"
                   aria-label="Sign out"
                   className="hidden sm:inline-flex p-2 text-ink-secondary hover:text-[#DC2626] dark:hover:text-red-400 rounded-full hover:bg-[#FEF2F2] dark:hover:bg-red-950/50 cursor-pointer"
@@ -2915,54 +2079,10 @@ export function WorkspaceShell({
                   <LogOut className="w-4 h-4" />
                 </button>
               </div>
-            )}
           </div>
         </div>
       </header>
 
-      {/* Demo Preview Strip (Only when exploring before sign-in) */}
-      {isSandbox && (
-        <div className="bg-amber-50/80 dark:bg-amber-950/30 backdrop-blur-md border-b border-amber-200/60 dark:border-amber-800/40">
-          <div className="max-w-[1320px] mx-auto px-4 sm:px-6 py-2 flex items-center justify-between gap-3 text-xs">
-            <div className="flex items-center gap-3">
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 bg-amber-100 dark:bg-amber-900/50 text-amber-800 dark:text-amber-300 font-bold rounded-full text-[11px] uppercase tracking-wide shrink-0">
-                Demo
-              </span>
-              <span className="text-ink-secondary">
-                Sample data · Sign in to save real bookings
-              </span>
-            </div>
-            <div className="flex items-center gap-3 shrink-0">
-              <button
-                type="button"
-                onClick={() => {
-                  const fresh = createInitialSandboxState();
-                  setSandbox(fresh);
-                  setSelectedJobId(null);
-                  setHostDateFilter(null);
-                  setCleanerWeekdayFilter(null);
-                  firedSmsKeysRef.current.clear();
-                  setActiveToastSms(null);
-                  setSmsHistory(buildInitialSmsHistoryFromJobs(fresh.jobs, smsPrefs));
-                  clearBackgroundCheckRecord(SANDBOX_UID);
-                  setBgCheckRecord(null);
-                }}
-                className="text-ink-muted hover:text-ink font-medium whitespace-nowrap cursor-pointer"
-              >
-                Reset
-              </button>
-              <button
-                type="button"
-                disabled={signingIn}
-                onClick={() => onOpenAuthModal('signup', currentPersona)}
-                className="font-semibold text-accent hover:underline whitespace-nowrap cursor-pointer"
-              >
-                Create account →
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
 
       {/* Centered Full-Bleed Bento Workspace Canvas */}
       <main className="flex-1 w-full max-w-[1320px] mx-auto px-4 sm:px-6 py-6 sm:py-8 pb-28 lg:pb-12">
@@ -3166,7 +2286,7 @@ export function WorkspaceShell({
                       {!loadingData && filteredOpenJobs.length === 0 && (
                         <div className="glass-panel rounded-2xl px-5 py-3.5 flex flex-wrap items-center justify-between gap-3 text-xs text-ink-muted">
                           <span>
-                            No open jobs match your current filters
+                            No open jobs near you yet
                             {stateFilter !== 'ALL' ? ` in ${getStateLabel(stateFilter)}` : ''}
                             {radiusMiles > 0
                               ? ` within ${radiusMiles} mi of ${radiusOriginTown}`
@@ -3230,7 +2350,7 @@ export function WorkspaceShell({
                   ) : filteredOpenJobs.length === 0 ? (
                     <div className="glass-panel rounded-3xl p-10 text-center space-y-3">
                       <p className="text-base font-semibold text-ink">
-                        No open jobs match your current filter
+                        No open jobs near you yet
                       </p>
                       <p className="text-sm text-ink-muted max-w-md mx-auto">
                         Widen your state, city, or distance filters to see more jobs.
@@ -3388,7 +2508,7 @@ export function WorkspaceShell({
                                   (~${estHourlyNetUsd}/hr)
                                 </span>
                               </p>
-                              <p className="text-[11px] font-semibold text-accent pt-0.5">
+                              <p className="text-xs font-semibold text-accent pt-0.5">
                                 {job.allowBids
                                   ? 'Open to quotes · Apply or Quote'
                                   : 'Fixed price · Claim Job'}
@@ -3425,7 +2545,7 @@ export function WorkspaceShell({
                       }
                       onOpenGoogleCalendarForJob={(jobId) => openGoogleCalendarModal(jobId)}
                       onOpenMessagingDrawer={(jobId) => openMessagingDrawer(jobId)}
-                      sandboxActions={makeSandboxJobActions(selectedJob)}
+
                       onClose={() => setSelectedJobId(null)}
                       onRebookJob={handleOpenRebook}
                       onJobUpdated={() => void loadStaticCollections()}
@@ -3555,7 +2675,7 @@ export function WorkspaceShell({
                       }
                       onOpenGoogleCalendarForJob={(jobId) => openGoogleCalendarModal(jobId)}
                       onOpenMessagingDrawer={(jobId) => openMessagingDrawer(jobId)}
-                      sandboxActions={makeSandboxJobActions(selectedJob)}
+
                       onClose={() => setSelectedJobId(null)}
                       onRebookJob={handleOpenRebook}
                       onJobUpdated={() => void loadStaticCollections()}
@@ -3574,30 +2694,6 @@ export function WorkspaceShell({
               profile={cleanerProfile}
               completedJobsCount={completedCountForMe}
               reviews={reviewsByCleaner[uid] || []}
-              onSandboxSaveProfile={
-                isSandbox
-                  ? async (updated) => {
-                      setSandbox((prev) => ({
-                        ...prev,
-                        cleanerProfile: { ...prev.cleanerProfile, ...updated },
-                      }));
-                    }
-                  : undefined
-              }
-              onSandboxConfirmHours={
-                isSandbox
-                  ? async (availability: WeeklyAvailability, updatedAt: string) => {
-                      setSandbox((prev) => ({
-                        ...prev,
-                        cleanerProfile: {
-                          ...prev.cleanerProfile,
-                          availability,
-                          availabilityUpdatedAt: updatedAt,
-                        },
-                      }));
-                    }
-                  : undefined
-              }
               bgCheckPending={bgCheckRecord?.status === 'pending'}
               bgCheckReferenceId={bgCheckRecord?.referenceId}
               googleCalendarConnected={calendarConnected}
@@ -3615,7 +2711,7 @@ export function WorkspaceShell({
             <LedgerView
               activeView="cleaner"
               hostType={hostType}
-              isSignedIn={!isSandbox}
+              isSignedIn={true}
               userAccount={userAccount}
               jobs={assignedJobs}
               properties={properties}
@@ -3716,7 +2812,8 @@ export function WorkspaceShell({
                 onOpenAutoSchedule={() => {
                   const target =
                     propertiesForCurrentMode[0] || properties[0];
-                  setAutoSchedulePropId(target?.id || '__first__');
+                  if (!target) return;
+                  setAutoSchedulePropId(target.id);
                   setHostTab('properties');
                   setSelectedJobId(null);
                 }}
@@ -3904,11 +3001,7 @@ export function WorkspaceShell({
                                 {' · '}
                                 {job.assignedCleanerName
                                   ? job.assignedCleanerName
-                                  : isSandbox && (sandbox.bidsByJobId[job.id]?.length || 0) > 0
-                                    ? `${sandbox.bidsByJobId[job.id].length} ${
-                                        sandbox.bidsByJobId[job.id].length === 1 ? 'bid' : 'bids'
-                                      }`
-                                    : 'Open'}
+                                  : 'Open'}
                                 {(job.photoCount || 0) > 0 && (
                                   <>
                                     {' · '}
@@ -3973,7 +3066,7 @@ export function WorkspaceShell({
                       }
                       onOpenGoogleCalendarForJob={(jobId) => openGoogleCalendarModal(jobId)}
                       onOpenMessagingDrawer={(jobId) => openMessagingDrawer(jobId)}
-                      sandboxActions={makeSandboxJobActions(selectedJob)}
+
                       onClose={() => setSelectedJobId(null)}
                       onRebookJob={handleOpenRebook}
                       onJobUpdated={() => void loadStaticCollections()}
@@ -3992,7 +3085,7 @@ export function WorkspaceShell({
               hostType={hostType}
               properties={properties}
               cleaners={allCleaners}
-              sandboxActions={sandboxPropertyActions}
+
               googleCalendarConnected={calendarConnected}
               googleSyncRules={isStrHost ? gcalSyncRules : []}
               syncingGoogleNow={isStrHost && gcalAutoSyncing}
@@ -4407,7 +3500,7 @@ export function WorkspaceShell({
                               </p>
                             )}
 
-                            <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 font-mono tabular-nums text-[11px] text-ink-muted">
+                            <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 font-mono tabular-nums text-xs text-ink-muted">
                               {cleaner.serviceRadiusMiles ? (
                                 <span>Radius: up to {cleaner.serviceRadiusMiles} mi</span>
                               ) : null}
@@ -4472,10 +3565,10 @@ export function WorkspaceShell({
 
                         <div className="pt-3 border-t border-line-soft flex items-center justify-between gap-3">
                           <div className="min-w-0 space-y-0.5">
-                            <p className="text-[11px] font-semibold text-accent truncate">
+                            <p className="text-xs font-semibold text-accent truncate">
                               {CLEANER_BOOKING_MODE_LABELS[getEffectiveCleanerBookingMode(cleaner)]}
                             </p>
-                            <span className="text-[11px] font-mono tabular-nums text-ink-muted block">
+                            <span className="text-xs font-mono tabular-nums text-ink-muted block">
                               Confirmed {cleaner.availabilityUpdatedAt}
                             </span>
                           </div>
@@ -4500,7 +3593,7 @@ export function WorkspaceShell({
             <LedgerView
               activeView="host"
               hostType={hasStrProperties ? 'str_host' : 'residential'}
-              isSignedIn={!isSandbox}
+              isSignedIn={true}
               userAccount={userAccount}
               jobs={hostJobsForCurrentMode}
               properties={properties}
@@ -4518,7 +3611,6 @@ export function WorkspaceShell({
           cleaners={allCleaners}
           existingJobs={Array.from(allKnownJobsMap.values())}
           initialPreset={postPreset}
-          onSandboxCreateJob={isSandbox ? handleSandboxCreateJob : undefined}
           onClose={() => {
             setShowPostModal(false);
             setPostPreset(undefined);
@@ -4533,29 +3625,31 @@ export function WorkspaceShell({
         />
       )}
 
-      {/* Simulated Homeowner SMS Live Notification Banner */}
-      <SmsSimulationToast
-        sms={activeToastSms}
-        onDismiss={() => setActiveToastSms(null)}
-        onOpenJob={handleInspectJobFromSms}
-        onOpenInbox={handleOpenSmsInbox}
-      />
-
-      {/* Homeowner SMS Alerts Inbox & Settings Modal */}
-      {showSmsInbox && (
-        <SmsInboxModal
-          isSignedIn={!isSandbox}
-          prefs={smsPrefs}
-          history={smsHistory}
-          sampleJob={sampleSmsJob}
-          onUpdatePrefs={handleUpdateSmsPrefs}
-          onSendPreviewSms={(evt) => {
-            if (!sampleSmsJob) return;
-            dispatchSimulatedSms(sampleSmsJob, evt, { isPreviewTest: true });
-          }}
-          onInspectJob={handleInspectJobFromSms}
-          onClose={() => setShowSmsInbox(false)}
-        />
+      {/* Simulated SMS – dev only; production texting is via Twilio */}
+      {import.meta.env.DEV && (
+        <>
+          <SmsSimulationToast
+            sms={activeToastSms}
+            onDismiss={() => setActiveToastSms(null)}
+            onOpenJob={handleInspectJobFromSms}
+            onOpenInbox={handleOpenSmsInbox}
+          />
+          {showSmsInbox && (
+            <SmsInboxModal
+              isSignedIn={true}
+              prefs={smsPrefs}
+              history={smsHistory}
+              sampleJob={sampleSmsJob}
+              onUpdatePrefs={handleUpdateSmsPrefs}
+              onSendPreviewSms={(evt) => {
+                if (!sampleSmsJob) return;
+                dispatchSimulatedSms(sampleSmsJob, evt, { isPreviewTest: true });
+              }}
+              onInspectJob={handleInspectJobFromSms}
+              onClose={() => setShowSmsInbox(false)}
+            />
+          )}
+        </>
       )}
 
       {/* Role-Gated Platform Operations Admin Console */}
@@ -4569,7 +3663,7 @@ export function WorkspaceShell({
           account={userAccount}
           email={user?.email || ''}
           onSave={updateAccountSettings}
-          onSignOut={logout}
+          onSignOut={() => logout().then(() => onReturnHome())}
           onClose={() => setShowAccountModal(false)}
         />
       )}
@@ -4618,7 +3712,6 @@ export function WorkspaceShell({
       {showGoogleCalendarModal && (
         <GoogleCalendarModal
           uid={uid}
-          isSandbox={isSandbox}
           activeView={activeView}
           hostType={hasStrProperties ? 'str_host' : 'residential'}
           calendarAccessToken={calendarAccessToken}
@@ -4656,7 +3749,7 @@ export function WorkspaceShell({
       {/* Dedicated Airbnb & iCal Turnover Sync Configuration Modal */}
       {showIcalSyncModal && (
         <AirbnbIcalSyncModal
-          isSignedIn={!isSandbox}
+          isSignedIn={true}
           properties={properties}
           initialPropertyId={icalSyncPropId}
           cleaners={allCleaners}
@@ -4681,13 +3774,11 @@ export function WorkspaceShell({
         uid={uid}
         userName={displayName}
         activeView={activeView}
-        isSandbox={isSandbox}
         jobs={authorizedMessageJobs}
         initialJobId={messagingFocusJobId}
         messagesByJobId={drawerMessagesByJobId}
         readMap={chatReadMap}
         pendingJobIds={pendingJobIds}
-        sandboxAccessByJobId={isSandbox ? sandbox.accessByJobId : undefined}
         onMarkThreadRead={handleMarkThreadRead}
         onSendMessage={handleSendDrawerMessage}
         onCleanerAdvanceStatus={handleDrawerAdvanceStatus}
@@ -4811,7 +3902,7 @@ function TopNavPill({
       <span>{label}</span>
       {typeof count === 'number' && count > 0 && (
         <span
-          className={`font-mono tabular-nums text-[11px] font-semibold ${
+          className={`font-mono tabular-nums text-xs font-semibold ${
             active ? 'text-accent' : 'text-ink-muted'
           }`}
         >
@@ -4842,7 +3933,7 @@ function MobileTabButton({
       }`}
     >
       {icon}
-      <span className="text-[10px] leading-none">{label}</span>
+      <span className="text-xs leading-none">{label}</span>
     </button>
   );
 }

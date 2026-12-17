@@ -252,7 +252,7 @@ export function LedgerView({
                 ${totalNet.toFixed(2)}
               </p>
               {totalTips > 0 && (
-                <p className="text-[11px] text-ink-muted mt-0.5">
+                <p className="text-xs text-ink-muted mt-0.5">
                   Includes ${totalTips.toFixed(2)} in 0%-fee direct tips
                 </p>
               )}
@@ -270,7 +270,7 @@ export function LedgerView({
               <p className="font-mono tabular-nums text-2xl font-bold text-ink mt-1">
                 ${totalFee.toFixed(2)}
               </p>
-              <p className="text-[11px] text-ink-muted mt-0.5">$0 fee on direct tips</p>
+              <p className="text-xs text-ink-muted mt-0.5">$0 fee on direct tips</p>
             </div>
             <div className="glass-panel-glow rounded-2xl p-5">
               <p className="text-xs font-medium text-ink-muted">Awaiting host release</p>
@@ -287,7 +287,7 @@ export function LedgerView({
                 ${totalHostPaid.toFixed(2)}
               </p>
               {totalTips > 0 && (
-                <p className="text-[11px] text-ink-muted mt-0.5">
+                <p className="text-xs text-ink-muted mt-0.5">
                   Includes ${totalTips.toFixed(2)} direct tips
                 </p>
               )}
@@ -297,7 +297,7 @@ export function LedgerView({
               <p className="font-mono tabular-nums text-2xl font-bold text-ink mt-1">
                 {settledJobs.length}
               </p>
-              <p className="text-[11px] text-ink-muted mt-0.5">
+              <p className="text-xs text-ink-muted mt-0.5">
                 {paidJobs.length} paid{completedJobs.length > 0 ? ` · ${completedJobs.length} pending` : ''}
               </p>
             </div>
@@ -312,7 +312,7 @@ export function LedgerView({
               <p className="font-mono tabular-nums text-2xl font-bold text-accent mt-1">
                 ${strPropertiesCount * FIELD_LIMITS.strMonthlyFeePerProperty}/mo
               </p>
-              <p className="text-[11px] text-ink-muted mt-0.5">
+              <p className="text-xs text-ink-muted mt-0.5">
                 {strPropertiesCount} synced {strPropertiesCount === 1 ? 'rental' : 'rentals'} × $
                 {FIELD_LIMITS.strMonthlyFeePerProperty} (residential excluded)
               </p>
@@ -326,7 +326,7 @@ export function LedgerView({
                 ${totalHostPaid.toFixed(2)}
               </p>
               {totalTips > 0 && (
-                <p className="text-[11px] text-ink-muted mt-0.5">
+                <p className="text-xs text-ink-muted mt-0.5">
                   Includes ${totalTips.toFixed(2)} direct tips
                 </p>
               )}
@@ -350,7 +350,7 @@ export function LedgerView({
                   ? `$${FIELD_LIMITS.residentialPerJobFee}/clean`
                   : `$${FIELD_LIMITS.residentialHomePassMonthly}/mo`}
               </p>
-              <p className="text-[11px] text-ink-muted mt-0.5">
+              <p className="text-xs text-ink-muted mt-0.5">
                 {residentialPlan === 'per_clean'
                   ? '$0/mo · Pay only when cleaned'
                   : 'Home Pass · Unlimited $0-fee cleans'}

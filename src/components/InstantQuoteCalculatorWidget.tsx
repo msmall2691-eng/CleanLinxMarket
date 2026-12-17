@@ -204,7 +204,7 @@ export function InstantQuoteCalculatorWidget({
               <h2 className="font-display text-base font-semibold text-ink">
                 {title}
               </h2>
-              <span className="font-mono text-[11px] font-medium text-accent">
+              <span className="font-mono text-xs font-medium text-accent">
                 Sq.Ft · Bed/Bath
               </span>
             </div>
@@ -311,9 +311,9 @@ export function InstantQuoteCalculatorWidget({
                   htmlFor="quote-sqft-input"
                   className="text-xs font-semibold text-ink flex items-center gap-1.5"
                 >
-                  <span className="font-mono text-[11px] text-accent">01</span>
+                  <span className="font-mono text-xs text-accent">01</span>
                   <span className="font-display font-bold">Square footage</span>
-                  <span className="text-[11px] font-normal text-ink-muted">
+                  <span className="text-xs font-normal text-ink-muted">
                     (living space)
                   </span>
                 </label>
@@ -343,7 +343,7 @@ export function InstantQuoteCalculatorWidget({
                   onChange={(e) => setSqft(Number(e.target.value))}
                   className="w-full h-2 bg-line rounded-lg appearance-none cursor-pointer accent-accent"
                 />
-                <div className="flex justify-between text-[11px] text-ink-muted font-mono pt-1">
+                <div className="flex justify-between text-xs text-ink-muted font-mono pt-1">
                   <span>350 sq ft</span>
                   <span>1,800 sq ft</span>
                   <span>3,200 sq ft</span>
@@ -367,7 +367,7 @@ export function InstantQuoteCalculatorWidget({
                       }`}
                     >
                       <span>{preset.label}</span>
-                      <span className="text-[10px] opacity-75 ml-1">({preset.hint})</span>
+                      <span className="text-xs opacity-75 ml-1">({preset.hint})</span>
                     </button>
                   );
                 })}
@@ -380,7 +380,7 @@ export function InstantQuoteCalculatorWidget({
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between text-xs">
                   <span className="inline-flex items-center gap-1.5 font-display font-bold text-ink">
-                    <span className="font-mono text-[11px] font-medium text-accent">02</span>
+                    <span className="font-mono text-xs font-medium text-accent">02</span>
                     Bedrooms
                   </span>
                   <span className="font-mono tabular-nums text-xs font-semibold text-ink">
@@ -414,7 +414,7 @@ export function InstantQuoteCalculatorWidget({
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between text-xs">
                   <span className="inline-flex items-center gap-1.5 font-display font-bold text-ink">
-                    <span className="font-mono text-[11px] font-medium text-accent">03</span>
+                    <span className="font-mono text-xs font-medium text-accent">03</span>
                     Bathrooms
                   </span>
                   <span className="font-mono tabular-nums text-xs font-semibold text-ink">
@@ -448,7 +448,7 @@ export function InstantQuoteCalculatorWidget({
             {/* 3. Cleaning Scope & Service Type */}
             <div className="space-y-2 pt-2">
               <span className="inline-flex items-center gap-1.5 font-display text-xs font-bold text-ink">
-                <span className="font-mono text-[11px] font-medium text-accent">04</span>
+                <span className="font-mono text-xs font-medium text-accent">04</span>
                 Service level &amp; scope
               </span>
 
@@ -473,7 +473,7 @@ export function InstantQuoteCalculatorWidget({
                       }`}
                     >
                       <span className="text-xs font-bold leading-tight text-ink">{type.label}</span>
-                      <span className="text-[11px] text-ink-muted mt-0.5">{type.hint}</span>
+                      <span className="text-xs text-ink-muted mt-0.5">{type.hint}</span>
                     </button>
                   );
                 })}
@@ -483,7 +483,7 @@ export function InstantQuoteCalculatorWidget({
             {/* 4. Add-ons & Modifiers */}
             <div className="pt-2 border-t border-line space-y-2">
               <span className="inline-flex items-center gap-1.5 font-display text-xs font-bold text-ink">
-                <span className="font-mono text-[11px] font-medium text-accent">05</span>
+                <span className="font-mono text-xs font-medium text-accent">05</span>
                 Turnaround &amp; linens add-ons
               </span>
 
@@ -497,7 +497,7 @@ export function InstantQuoteCalculatorWidget({
                   />
                   <div>
                     <p className="font-semibold text-xs leading-none">Same-Day Flip</p>
-                    <p className="text-[11px] text-ink-muted mt-0.5">+$25 rush bonus</p>
+                    <p className="text-xs text-ink-muted mt-0.5">+$25 rush bonus</p>
                   </div>
                 </label>
 
@@ -510,7 +510,7 @@ export function InstantQuoteCalculatorWidget({
                   />
                   <div>
                     <p className="font-semibold text-xs leading-none">Linen Laundering</p>
-                    <p className="text-[11px] text-ink-muted mt-0.5">+$25 beds &amp; towels</p>
+                    <p className="text-xs text-ink-muted mt-0.5">+$25 beds &amp; towels</p>
                   </div>
                 </label>
 
@@ -523,7 +523,7 @@ export function InstantQuoteCalculatorWidget({
                   />
                   <div>
                     <p className="font-semibold text-xs leading-none">Pets / Heavy Soil</p>
-                    <p className="text-[11px] text-ink-muted mt-0.5">+$25 extra time</p>
+                    <p className="text-xs text-ink-muted mt-0.5">+$25 extra time</p>
                   </div>
                 </label>
               </div>
@@ -599,7 +599,7 @@ export function InstantQuoteCalculatorWidget({
                   <p className="font-display font-bold text-lg text-ink tabular-nums leading-none">
                     ~{cleanTimeLabel}
                   </p>
-                  <p className="text-[11px] text-ink-muted mt-1">Solo professional</p>
+                  <p className="text-xs text-ink-muted mt-1">Solo professional</p>
                 </div>
 
                 <div className="p-3 bg-surface-solid border border-line rounded-xl">
@@ -610,7 +610,7 @@ export function InstantQuoteCalculatorWidget({
                   <p className="font-display font-semibold text-lg text-emerald-700 dark:text-emerald-400 tabular-nums leading-none">
                     ${quoteResult.cleanerNetUsd.toFixed(2).replace(/\.00$/, '')}
                   </p>
-                  <p className="text-[11px] text-ink-muted mt-1">
+                  <p className="text-xs text-ink-muted mt-1">
                     ~${quoteResult.estimatedHourlyNetUsd}/hr net ({cleanerKeepPct}%)
                   </p>
                 </div>
@@ -669,7 +669,7 @@ export function InstantQuoteCalculatorWidget({
                         ${quoteResult.cleanerNetUsd.toFixed(2)}
                       </span>
                     </div>
-                    <p className="text-[11px] text-ink-muted pt-1 leading-relaxed">
+                    <p className="text-xs text-ink-muted pt-1 leading-relaxed">
                       Cleaners keep {cleanerKeepPct}% of the job rate plus 100% of direct tips.
                     </p>
                   </div>

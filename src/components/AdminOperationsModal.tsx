@@ -349,7 +349,7 @@ export function AdminOperationsModal({ onClose }: AdminOperationsModalProps) {
                                 {item.homeTown || 'New England'} · UID: {item.cleanerId}
                               </p>
                             </div>
-                            <div className="flex flex-wrap gap-2 text-[11px] font-semibold">
+                            <div className="flex flex-wrap gap-2 text-xs font-semibold">
                               <span className="px-2.5 py-1 rounded-lg bg-surface-solid border border-line">
                                 ID: {item.idVerified ? 'verified' : 'unverified'}
                               </span>

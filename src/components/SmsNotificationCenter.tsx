@@ -62,7 +62,7 @@ export function SmsSimulationToast({
                 <p className="text-xs font-bold tracking-wide text-white truncate">
                   Messages · Linx Alerts
                 </p>
-                <p className="text-[11px] text-ink-muted truncate font-mono tabular-nums">
+                <p className="text-xs text-ink-muted truncate font-mono tabular-nums">
                   Simulated SMS to {sms.recipientPhone} · {sms.sentAtLabel}
                 </p>
               </div>
@@ -79,7 +79,7 @@ export function SmsSimulationToast({
 
           {/* Text Message Bubble */}
           <div className="p-4 space-y-3">
-            <div className="flex items-center justify-between gap-2 text-[11px] text-ink-muted">
+            <div className="flex items-center justify-between gap-2 text-xs text-ink-muted">
               <span>
                 {formatSmsEventLabel(sms.event)} · {sms.town}
               </span>
@@ -262,7 +262,7 @@ export function SmsInboxModal({
                   </p>
                 </div>
                 {liveProviders && (
-                  <span className="text-[11px] font-mono text-ink-muted">
+                  <span className="text-xs font-mono text-ink-muted">
                     SMS: {liveProviders.smsConfigured ? 'Active' : 'Server env needed'} · Email:{' '}
                     {liveProviders.emailConfigured ? 'Active' : 'Server env needed'}
                   </span>
@@ -313,7 +313,7 @@ export function SmsInboxModal({
                 </label>
               </div>
 
-              <p className="text-[11px] text-ink-muted leading-relaxed">
+              <p className="text-xs text-ink-muted leading-relaxed">
                 By opting in, you agree to receive automated job status SMS updates from Linx. Msg
                 &amp; data rates may apply. Reply <strong>STOP</strong> at any time to unsubscribe.
                 {livePrefs?.smsOptedOutViaStop ? ' (Currently opted out via STOP.)' : ''}
@@ -409,7 +409,7 @@ export function SmsInboxModal({
                 Test live SMS simulation
               </p>
               {sampleJob && (
-                <span className="text-[11px] text-ink-muted truncate max-w-[260px]">
+                <span className="text-xs text-ink-muted truncate max-w-[260px]">
                   Using {sampleJob.propertyName} ({sampleJob.town})
                 </span>
               )}
@@ -441,7 +441,7 @@ export function SmsInboxModal({
                 <MessageSquare className="w-3.5 h-3.5 text-accent" aria-hidden="true" />
                 Recent Homeowner SMS Thread ({history.length})
               </p>
-              <span className="text-[11px] font-mono tabular-nums text-ink-muted">
+              <span className="text-xs font-mono tabular-nums text-ink-muted">
                 To {prefs.phoneNumber}
               </span>
             </div>
@@ -461,7 +461,7 @@ export function SmsInboxModal({
                     key={item.id}
                     className="bg-surface-subtle/80 border border-line rounded-2xl p-3.5 space-y-2"
                   >
-                    <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-ink-muted">
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-ink-muted">
                       <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
                         <span className="font-semibold text-ink">
                           {formatSmsEventLabel(item.event)}
@@ -484,7 +484,7 @@ export function SmsInboxModal({
                       {item.body}
                     </p>
 
-                    <div className="flex items-center justify-between gap-2 text-[11px]">
+                    <div className="flex items-center justify-between gap-2 text-xs">
                       <span className="inline-flex items-center gap-1 text-[#059669] dark:text-emerald-400 font-semibold">
                         <Check className="w-3 h-3" aria-hidden="true" />
                         Delivered to {item.recipientPhone}

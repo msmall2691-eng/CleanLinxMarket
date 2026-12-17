@@ -51,7 +51,7 @@ export function IdVerificationCard({ idVerified, idReviewPending, idRejectionNot
     <div className="bg-surface-subtle/75 border border-line rounded-2xl p-4 flex flex-col justify-between gap-3">
       <div>
         <p className="text-sm font-bold text-ink">
-          Government ID <span className="text-[11px] font-semibold text-accent">Required</span>
+          Government ID <span className="text-xs font-semibold text-accent">Required</span>
         </p>
         <p className="text-xs text-ink-secondary mt-0.5">
           {idVerified

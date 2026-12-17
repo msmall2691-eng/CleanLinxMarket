@@ -35,7 +35,7 @@ interface InsuranceBondingModalProps {
 }
 
 function getStorageKey(uid: string): string {
-  return `linx_insurance_record_${uid || 'sandbox'}`;
+  return `linx_insurance_record_${uid || 'anon'}`;
 }
 
 export function loadInsuranceRecord(uid: string): CleanerInsuranceRecord | null {
@@ -68,7 +68,7 @@ export function InsuranceBondingModal({
   isOpen,
   onClose,
   cleanerName,
-  cleanerUid = 'sandbox',
+  cleanerUid = '',
   isOwnerCleaner,
   profile,
   onSaveInsurance,
@@ -270,7 +270,7 @@ export function InsuranceBondingModal({
                 )}
               </span>
               <span
-                className={`text-[11px] font-mono font-semibold uppercase tracking-wider ${
+                className={`text-xs font-mono font-semibold uppercase tracking-wider ${
                   isVerified
                     ? 'text-[#059669] dark:text-emerald-400'
                     : isPending
@@ -337,7 +337,7 @@ export function InsuranceBondingModal({
               </button>
             </div>
 
-            <span className="text-[11px] font-mono text-ink-muted hidden sm:inline">
+            <span className="text-xs font-mono text-ink-muted hidden sm:inline">
               Status: <strong className="text-ink">{currentStatus.toUpperCase()}</strong>
             </span>
           </div>
@@ -382,7 +382,7 @@ export function InsuranceBondingModal({
                     <div className="flex flex-wrap items-center justify-between gap-3">
                       <div>
                         <span
-                          className={`text-[10px] font-mono uppercase tracking-wider font-bold ${
+                          className={`text-xs font-mono uppercase tracking-wider font-bold ${
                             isVerified
                               ? 'text-emerald-600 dark:text-emerald-400'
                               : 'text-[#EA580C] dark:text-[#FB923C]'
@@ -421,19 +421,19 @@ export function InsuranceBondingModal({
 
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1 border-t border-line-soft">
                       <div>
-                        <p className="text-[11px] text-ink-muted">General Liability</p>
+                        <p className="text-xs text-ink-muted">General Liability</p>
                         <p className="text-sm font-semibold text-ink font-mono tabular-nums mt-0.5">
                           {coverageLimit || 'Not specified'}
                         </p>
                       </div>
                       <div>
-                        <p className="text-[11px] text-ink-muted">Surety Bond</p>
+                        <p className="text-xs text-ink-muted">Surety Bond</p>
                         <p className="text-sm font-semibold text-ink font-mono tabular-nums mt-0.5">
                           {isBonded ? bondAmount || 'Reported bonded' : 'None on file'}
                         </p>
                       </div>
                       <div>
-                        <p className="text-[11px] text-ink-muted">Reported Expiration</p>
+                        <p className="text-xs text-ink-muted">Reported Expiration</p>
                         <p className="text-sm font-semibold text-ink font-mono tabular-nums mt-0.5">
                           {expiresAt || 'Not listed'}
                         </p>
@@ -476,7 +476,7 @@ export function InsuranceBondingModal({
                           <ShieldCheck className="w-4 h-4 text-accent" />
                           <span>Accidental Property Damage</span>
                         </div>
-                        <p className="text-ink-secondary text-[11px] leading-relaxed">
+                        <p className="text-ink-secondary text-xs leading-relaxed">
                           Commercial general liability policies generally cover accidental damage
                           to surfaces, fixtures, or flooring up to the carrier&apos;s policy limits.
                         </p>
@@ -487,7 +487,7 @@ export function InsuranceBondingModal({
                           <Lock className="w-4 h-4 text-accent" />
                           <span>Surety Bonding</span>
                         </div>
-                        <p className="text-ink-secondary text-[11px] leading-relaxed">
+                        <p className="text-ink-secondary text-xs leading-relaxed">
                           Janitorial surety bonds are issued by third-party bonding agencies subject
                           to the bond&apos;s terms and active coverage dates.
                         </p>
@@ -502,7 +502,7 @@ export function InsuranceBondingModal({
                         <span className="font-semibold text-ink">
                           Uploaded Certificate of Insurance (COI)
                         </span>
-                        <span className="text-[11px] text-ink-muted">
+                        <span className="text-xs text-ink-muted">
                           {isVerified ? 'Verified Copy' : 'Cleaner Upload · Pending Review'}
                         </span>
                       </div>
@@ -553,7 +553,7 @@ export function InsuranceBondingModal({
                           ? 'Certificate image attached'
                           : 'Upload a photo or scan of your ACORD 25 Certificate')}
                     </p>
-                    <p className="text-[11px] text-ink-muted mt-0.5">
+                    <p className="text-xs text-ink-muted mt-0.5">
                       JPG or PNG up to 200 KB. Never upload fake or placeholder documents.
                     </p>
                   </div>
@@ -644,7 +644,7 @@ export function InsuranceBondingModal({
 
                 {isBonded && (
                   <div className="pt-2 border-t border-line-soft">
-                    <label className="block text-[11px] text-ink-muted mb-1">
+                    <label className="block text-xs text-ink-muted mb-1">
                       Bonding Amount / Description
                     </label>
                     <input

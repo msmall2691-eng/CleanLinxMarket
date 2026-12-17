@@ -9,7 +9,7 @@ import {
   ShieldCheck,
   Zap,
 } from 'lucide-react';
-import { ASSETS } from '../data/maineSeed';
+import { ASSETS } from '../data/assets';
 import {
   FIELD_LIMITS,
   isCleanerAccountRole,
@@ -110,17 +110,25 @@ export function LandingOverview({
           >
             <button
               type="button"
-              onClick={() => onOpenPersona('residential', 'cleaners')}
+              onClick={() =>
+                isSignedIn
+                  ? onOpenPersona('residential', 'cleaners')
+                  : onOpenAuthModal('signup', 'residential')
+              }
               className="hover:text-ink transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
-              Find a Cleaner
+              {isSignedIn ? 'Find a Cleaner' : 'I need a cleaner'}
             </button>
             <button
               type="button"
-              onClick={() => onOpenPersona('cleaner')}
+              onClick={() =>
+                isSignedIn
+                  ? onOpenPersona('cleaner')
+                  : onOpenAuthModal('signup', 'cleaner')
+              }
               className="hover:text-ink transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
-              Browse Jobs
+              {isSignedIn ? 'Browse Jobs' : "I'm a cleaner"}
             </button>
             <a
               href="#how-it-works"
@@ -186,7 +194,7 @@ export function LandingOverview({
                   {authErrorDetails?.title || 'Authentication Alert'}
                 </span>
                 {authErrorDetails?.code && (
-                  <span className="font-mono text-[11px] px-1.5 py-0.5 rounded bg-black/5 dark:bg-white/10">
+                  <span className="font-mono text-xs px-1.5 py-0.5 rounded bg-black/5 dark:bg-white/10">
                     {authErrorDetails.code}
                   </span>
                 )}
@@ -266,11 +274,11 @@ export function LandingOverview({
               connected.
             </h1>
 
-            <p className="font-display text-base sm:text-[1.15rem] font-medium text-ink leading-snug pt-1">
+            <p className="font-display text-base sm:text-xl font-medium text-ink leading-snug pt-1">
               Find cleaning. Find work. Connect directly.
             </p>
 
-            <p className="text-sm sm:text-[15px] text-ink-secondary leading-relaxed max-w-[46ch]">
+            <p className="text-sm sm:text-base text-ink-secondary leading-relaxed max-w-[46ch]">
               A modern marketplace connecting homeowners, property managers, and independent cleaners through direct bookings, flexible work opportunities, and smarter cleaning management.
             </p>
 
@@ -288,18 +296,18 @@ export function LandingOverview({
                 <>
                   <button
                     type="button"
-                    onClick={() => onOpenPersona('residential', 'cleaners')}
+                    onClick={() => onOpenAuthModal('signup', 'residential')}
                     className="inline-flex items-center gap-2.5 px-6 py-3.5 text-sm font-semibold text-cta-ink bg-cta hover:bg-cta-hover rounded-full shadow-[0_12px_30px_-10px_rgba(11,18,32,0.4)] active:scale-[0.98] transition-all whitespace-nowrap cursor-pointer"
                   >
-                    <span>Find a Cleaner</span>
+                    <span>I need a cleaner</span>
                     <ArrowRight className="w-4 h-4" aria-hidden="true" />
                   </button>
                   <button
                     type="button"
-                    onClick={() => onOpenPersona('cleaner')}
+                    onClick={() => onOpenAuthModal('signup', 'cleaner')}
                     className="inline-flex items-center gap-2 px-5 py-3.5 text-sm font-semibold text-ink bg-surface-solid/95 hover:bg-surface-subtle border border-line rounded-full active:scale-[0.98] transition-all whitespace-nowrap cursor-pointer"
                   >
-                    <span>Find Cleaning Jobs</span>
+                    <span>I'm a cleaner</span>
                   </button>
                 </>
               )}
@@ -327,12 +335,12 @@ export function LandingOverview({
           <div className="text-center space-y-1">
             <h2
               id="choose-path-heading"
-              className="font-display text-2xl sm:text-[1.75rem] font-semibold text-ink"
+              className="font-display text-2xl sm:text-3xl font-semibold text-ink"
             >
               What brings you to Linx?
             </h2>
             <p className="text-xs text-ink-muted">
-              Explore interactive sample workspaces right away—no sign-in required.
+              {isSignedIn ? 'Switch to a different workspace.' : 'Create an account to get started.'}
             </p>
           </div>
 
@@ -340,7 +348,11 @@ export function LandingOverview({
             {/* Option 1: Customers (Homeowners & Property Managers) */}
             <button
               type="button"
-              onClick={() => onOpenPersona('residential')}
+              onClick={() =>
+                isSignedIn
+                  ? onOpenPersona('residential')
+                  : onOpenAuthModal('signup', 'residential')
+              }
               className="group relative rounded-2xl bg-accent-soft/55 hover:bg-accent-soft border border-accent-line/65 hover:border-accent px-6 py-7 text-center transition-all duration-200 cursor-pointer flex flex-col items-center justify-center gap-2.5"
             >
               <span className="w-12 h-12 rounded-2xl bg-surface-solid text-accent border border-accent-line/60 flex items-center justify-center shadow-2xs group-hover:scale-105 transition-transform">
@@ -350,7 +362,7 @@ export function LandingOverview({
                 <p className="font-display text-lg font-semibold text-ink">
                   I need cleaning
                 </p>
-                <p className="text-xs sm:text-[13px] text-ink-secondary leading-snug">
+                <p className="text-xs sm:text-sm text-ink-secondary leading-snug">
                   Homeowners &amp; property managers — book home cleans, deep cleans, or Airbnb turnovers.
                 </p>
               </div>
@@ -365,7 +377,11 @@ export function LandingOverview({
             {/* Option 2: Cleaners */}
             <button
               type="button"
-              onClick={() => onOpenPersona('cleaner')}
+              onClick={() =>
+                isSignedIn
+                  ? onOpenPersona('cleaner')
+                  : onOpenAuthModal('signup', 'cleaner')
+              }
               className="group relative rounded-2xl bg-accent-soft/55 hover:bg-accent-soft border border-accent-line/65 hover:border-accent px-6 py-7 text-center transition-all duration-200 cursor-pointer flex flex-col items-center justify-center gap-2.5"
             >
               <span className="w-12 h-12 rounded-2xl bg-surface-solid text-accent border border-accent-line/60 flex items-center justify-center shadow-2xs group-hover:scale-105 transition-transform">
@@ -375,7 +391,7 @@ export function LandingOverview({
                 <p className="font-display text-lg font-semibold text-ink">
                   I’m a cleaner
                 </p>
-                <p className="text-xs sm:text-[13px] text-ink-secondary leading-snug">
+                <p className="text-xs sm:text-sm text-ink-secondary leading-snug">
                   Browse open local jobs, set your own schedule, and keep {cleanerKeepPct}% + 100% of direct tips.
                 </p>
               </div>
@@ -397,7 +413,7 @@ export function LandingOverview({
             <span className="w-12 h-12 rounded-full bg-accent-soft text-accent flex items-center justify-center">
               <ShieldCheck className="w-5 h-5" aria-hidden="true" />
             </span>
-            <h3 className="font-display text-sm sm:text-[15px] font-semibold text-ink">
+            <h3 className="font-display text-sm sm:text-base font-semibold text-ink">
               Clear Verification
             </h3>
             <p className="text-xs text-ink-secondary max-w-[22ch]">
@@ -409,7 +425,7 @@ export function LandingOverview({
             <span className="w-12 h-12 rounded-full bg-accent-soft text-accent flex items-center justify-center">
               <Zap className="w-5 h-5" aria-hidden="true" />
             </span>
-            <h3 className="font-display text-sm sm:text-[15px] font-semibold text-ink">
+            <h3 className="font-display text-sm sm:text-base font-semibold text-ink">
               Direct Connections
             </h3>
             <p className="text-xs text-ink-secondary max-w-[22ch]">
@@ -421,7 +437,7 @@ export function LandingOverview({
             <span className="w-12 h-12 rounded-full bg-accent-soft text-accent flex items-center justify-center">
               <Calendar className="w-5 h-5" aria-hidden="true" />
             </span>
-            <h3 className="font-display text-sm sm:text-[15px] font-semibold text-ink">
+            <h3 className="font-display text-sm sm:text-base font-semibold text-ink">
               Smarter Scheduling
             </h3>
             <p className="text-xs text-ink-secondary max-w-[22ch]">
@@ -433,7 +449,7 @@ export function LandingOverview({
             <span className="w-12 h-12 rounded-full bg-accent-soft text-accent flex items-center justify-center">
               <MapPin className="w-5 h-5" aria-hidden="true" />
             </span>
-            <h3 className="font-display text-sm sm:text-[15px] font-semibold text-ink">
+            <h3 className="font-display text-sm sm:text-base font-semibold text-ink">
               Built for Local Work
             </h3>
             <p className="text-xs text-ink-secondary max-w-[22ch]">
@@ -462,7 +478,7 @@ export function LandingOverview({
           <div className="glass-panel rounded-3xl p-6 sm:p-7 space-y-5">
             <div className="flex items-center justify-between gap-3 pb-3 border-b border-line-soft">
               <div>
-                <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.12em] text-accent">
+                <p className="font-mono text-xs font-semibold uppercase tracking-[0.12em] text-accent">
                   For Homeowners &amp; Hosts
                 </p>
                 <h3 className="font-display text-lg font-semibold text-ink mt-0.5">
@@ -471,10 +487,14 @@ export function LandingOverview({
               </div>
               <button
                 type="button"
-                onClick={() => onOpenPersona('residential', 'post_job')}
+                onClick={() =>
+                  isSignedIn
+                    ? onOpenPersona('residential', 'post_job')
+                    : onOpenAuthModal('signup', 'residential')
+                }
                 className="text-xs font-semibold text-accent hover:underline whitespace-nowrap cursor-pointer"
               >
-                Get a quote →
+                {isSignedIn ? 'Get a quote →' : 'Get started →'}
               </button>
             </div>
             <div className="space-y-4">
@@ -496,7 +516,7 @@ export function LandingOverview({
           <div className="glass-panel rounded-3xl p-6 sm:p-7 space-y-5">
             <div className="flex items-center justify-between gap-3 pb-3 border-b border-line-soft">
               <div>
-                <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.12em] text-emerald-600 dark:text-emerald-400">
+                <p className="font-mono text-xs font-semibold uppercase tracking-[0.12em] text-emerald-600 dark:text-emerald-400">
                   For Independent Cleaners
                 </p>
                 <h3 className="font-display text-lg font-semibold text-ink mt-0.5">
@@ -505,10 +525,14 @@ export function LandingOverview({
               </div>
               <button
                 type="button"
-                onClick={() => onOpenPersona('cleaner')}
+                onClick={() =>
+                  isSignedIn
+                    ? onOpenPersona('cleaner')
+                    : onOpenAuthModal('signup', 'cleaner')
+                }
                 className="text-xs font-semibold text-accent hover:underline whitespace-nowrap cursor-pointer"
               >
-                Open board →
+                {isSignedIn ? 'Open board →' : 'Get started →'}
               </button>
             </div>
             <div className="space-y-4">
@@ -556,19 +580,36 @@ export function LandingOverview({
               />
             </div>
 
-            <h2 className="linx-hero-title text-[clamp(2.15rem,4vw,3.25rem)] leading-[1.04] font-semibold text-ink">
+            <h2 className="linx-hero-title text-3xl sm:text-4xl leading-[1.04] font-semibold text-ink">
               A marketplace built for you.
             </h2>
 
-            <p className="text-sm sm:text-[15px] text-ink-secondary leading-relaxed max-w-[46ch]">
+            <p className="text-sm sm:text-base text-ink-secondary leading-relaxed max-w-[46ch]">
               Whether you’re booking regular home care, automating short-term rental turnovers with Airbnb &amp; iCal sync, or running your own independent cleaning business, Linx keeps schedules, access codes, and payouts in one place.
             </p>
 
             <div className="pt-2 flex flex-wrap items-center gap-3">
               <button
                 type="button"
-                onClick={() => onOpenPersona('str_host', 'ical_sync')}
-                className="inline-flex items-center gap-2 px-5 py-3 text-sm font-semibold text-cta-ink bg-cta hover:bg-cta-hover rounded-full active:scale-[0.98] transition-all cursor-pointer whitespace-nowrap"
+                onClick={() =>
+                  isSignedIn
+                    ? onOpenPersona(defaultSignedInPersona)
+                    : onOpenAuthModal('signup', 'residential')
+                }
+                className="inline-flex items-center gap-2.5 px-6 py-3 text-sm font-semibold text-cta-ink bg-cta hover:bg-cta-hover rounded-full active:scale-[0.98] transition-all cursor-pointer whitespace-nowrap"
+              >
+                <span>{isSignedIn ? 'Open Workspace' : 'Get Started'}</span>
+                <ArrowRight className="w-4 h-4" aria-hidden="true" />
+              </button>
+
+              <button
+                type="button"
+                onClick={() =>
+                  isSignedIn
+                    ? onOpenPersona('str_host', 'ical_sync')
+                    : onOpenAuthModal('signup', 'str_host')
+                }
+                className="inline-flex items-center gap-2 px-5 py-3 text-xs font-semibold text-ink bg-surface-solid hover:bg-surface-subtle border border-line rounded-full transition-colors cursor-pointer whitespace-nowrap"
               >
                 <Calendar className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>See Airbnb &amp; iCal Sync</span>
@@ -618,7 +659,7 @@ export function LandingOverview({
             <div className="space-y-4">
               <div>
                 <p className="text-xs font-semibold text-accent">Homeowners</p>
-                <p className="font-mono text-[11px] text-ink-muted mt-0.5">
+                <p className="font-mono text-xs text-ink-muted mt-0.5">
                   Per-booking fee · $0/mo subscription
                 </p>
               </div>
@@ -641,10 +682,14 @@ export function LandingOverview({
             </div>
             <button
               type="button"
-              onClick={() => onOpenPersona('residential', 'post_job')}
+              onClick={() =>
+                isSignedIn
+                  ? onOpenPersona('residential', 'post_job')
+                  : onOpenAuthModal('signup', 'residential')
+              }
               className="w-full py-2.5 text-xs font-semibold text-ink bg-surface-muted hover:bg-cta hover:text-cta-ink rounded-full transition-colors cursor-pointer"
             >
-              Book a Home Clean
+              {isSignedIn ? 'Book a Home Clean' : 'Get Started'}
             </button>
           </div>
 
@@ -658,7 +703,7 @@ export function LandingOverview({
             <div className="relative space-y-4">
               <div>
                 <p className="text-xs font-semibold text-[#7DD3FC]">Short-Term Rental Add-On</p>
-                <p className="font-mono text-[11px] text-slate-300 mt-0.5">
+                <p className="font-mono text-xs text-slate-300 mt-0.5">
                   Host software subscription · $0 booking fees
                 </p>
               </div>
@@ -681,10 +726,14 @@ export function LandingOverview({
             </div>
             <button
               type="button"
-              onClick={() => onOpenPersona('str_host', 'ical_sync')}
+              onClick={() =>
+                isSignedIn
+                  ? onOpenPersona('str_host', 'ical_sync')
+                  : onOpenAuthModal('signup', 'str_host')
+              }
               className="relative w-full py-2.5 text-xs font-semibold text-[#0B1220] bg-white hover:bg-slate-100 rounded-full transition-colors cursor-pointer"
             >
-              Set Up Rental Sync
+              {isSignedIn ? 'Set Up Rental Sync' : 'Get Started'}
             </button>
           </div>
 
@@ -695,7 +744,7 @@ export function LandingOverview({
                 <p className="text-xs font-semibold text-emerald-600 dark:text-emerald-400">
                   Independent Cleaners
                 </p>
-                <p className="font-mono text-[11px] text-ink-muted mt-0.5">
+                <p className="font-mono text-xs text-ink-muted mt-0.5">
                   $0/mo to join · transaction fee only when paid
                 </p>
               </div>
@@ -718,10 +767,14 @@ export function LandingOverview({
             </div>
             <button
               type="button"
-              onClick={() => onOpenPersona('cleaner')}
+              onClick={() =>
+                isSignedIn
+                  ? onOpenPersona('cleaner')
+                  : onOpenAuthModal('signup', 'cleaner')
+              }
               className="w-full py-2.5 text-xs font-semibold text-ink bg-surface-muted hover:bg-cta hover:text-cta-ink rounded-full transition-colors cursor-pointer"
             >
-              Browse Open Jobs
+              {isSignedIn ? 'Browse Open Jobs' : 'Get Started'}
             </button>
           </div>
         </div>
@@ -739,21 +792,33 @@ export function LandingOverview({
           <div className="flex flex-wrap items-center gap-6 font-medium">
             <button
               type="button"
-              onClick={() => onOpenPersona('residential')}
+              onClick={() =>
+                isSignedIn
+                  ? onOpenPersona('residential')
+                  : onOpenAuthModal('signup', 'residential')
+              }
               className="hover:text-ink transition-colors cursor-pointer whitespace-nowrap"
             >
-              Need Cleaning
+              {isSignedIn ? 'Need Cleaning' : 'Find a Cleaner'}
             </button>
             <button
               type="button"
-              onClick={() => onOpenPersona('str_host')}
+              onClick={() =>
+                isSignedIn
+                  ? onOpenPersona('str_host')
+                  : onOpenAuthModal('signup', 'str_host')
+              }
               className="hover:text-ink transition-colors cursor-pointer whitespace-nowrap"
             >
               Short-Term Rentals
             </button>
             <button
               type="button"
-              onClick={() => onOpenPersona('cleaner')}
+              onClick={() =>
+                isSignedIn
+                  ? onOpenPersona('cleaner')
+                  : onOpenAuthModal('signup', 'cleaner')
+              }
               className="hover:text-ink transition-colors cursor-pointer whitespace-nowrap"
             >
               Cleaners

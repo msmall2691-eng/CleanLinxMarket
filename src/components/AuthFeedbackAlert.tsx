@@ -112,11 +112,11 @@ export function AuthFeedbackAlert({
 
           <div className="min-w-0 space-y-1">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.08em] opacity-90">
+              <span className="font-mono text-xs font-semibold uppercase tracking-[0.08em] opacity-90">
                 {categoryBadgeLabel}
               </span>
               {error.httpStatus && (
-                <span className="font-mono text-[10px] font-medium px-1.5 py-0.5 rounded bg-black/5 dark:bg-white/10">
+                <span className="font-mono text-xs font-medium px-1.5 py-0.5 rounded bg-black/5 dark:bg-white/10">
                   HTTP {error.httpStatus}
                 </span>
               )}
@@ -150,12 +150,12 @@ export function AuthFeedbackAlert({
           className={`rounded-xl border px-3 py-2.5 flex flex-wrap items-center justify-between gap-2 ${detailSurfaceClasses}`}
         >
           <div className="space-y-0.5">
-            <p className="text-[11px] font-semibold text-current">
+            <p className="text-xs font-semibold text-current">
               {isCooldownActive
                 ? 'Temporary cooldown active'
                 : 'Cooldown complete'}
             </p>
-            <p className={`text-[11px] ${mutedTextClasses}`}>
+            <p className={`text-xs ${mutedTextClasses}`}>
               {isCooldownActive
                 ? 'Sign-in buttons will unlock automatically once the window resets.'
                 : 'You can safely try signing in again now.'}
@@ -182,7 +182,7 @@ export function AuthFeedbackAlert({
         <div
           className={`rounded-xl border px-3 py-2.5 space-y-1 ${detailSurfaceClasses}`}
         >
-          <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.06em] opacity-80">
+          <p className="font-mono text-xs font-semibold uppercase tracking-[0.06em] opacity-80">
             {isTokenError ? 'Verification failure reason' : 'Alert details'}
           </p>
           <p className="text-xs leading-relaxed text-current">
@@ -198,7 +198,7 @@ export function AuthFeedbackAlert({
             type="button"
             onClick={() => setDetailsExpanded((prev) => !prev)}
             aria-expanded={detailsExpanded}
-            className="inline-flex items-center gap-1.5 text-[11px] font-semibold opacity-85 hover:opacity-100 transition-opacity cursor-pointer"
+            className="inline-flex items-center gap-1.5 text-xs font-semibold opacity-85 hover:opacity-100 transition-opacity cursor-pointer"
           >
             {detailsExpanded ? (
               <ChevronUp className="w-3.5 h-3.5" aria-hidden="true" />
@@ -212,11 +212,11 @@ export function AuthFeedbackAlert({
 
           {detailsExpanded && (
             <div
-              className={`mt-2 rounded-xl border px-3 py-2.5 space-y-2 text-[11px] ${detailSurfaceClasses}`}
+              className={`mt-2 rounded-xl border px-3 py-2.5 space-y-2 text-xs ${detailSurfaceClasses}`}
             >
               <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-1.5">
                 <div>
-                  <dt className="font-mono text-[10px] uppercase tracking-[0.06em] opacity-70">
+                  <dt className="font-mono text-xs uppercase tracking-[0.06em] opacity-70">
                     Error Code
                   </dt>
                   <dd className="font-mono font-semibold break-all text-current">
@@ -226,7 +226,7 @@ export function AuthFeedbackAlert({
 
                 {error.verificationStage && (
                   <div>
-                    <dt className="font-mono text-[10px] uppercase tracking-[0.06em] opacity-70">
+                    <dt className="font-mono text-xs uppercase tracking-[0.06em] opacity-70">
                       Stage
                     </dt>
                     <dd className="font-medium text-current">
@@ -237,7 +237,7 @@ export function AuthFeedbackAlert({
 
                 {isRateLimit && error.rateLimitLimit !== undefined && (
                   <div>
-                    <dt className="font-mono text-[10px] uppercase tracking-[0.06em] opacity-70">
+                    <dt className="font-mono text-xs uppercase tracking-[0.06em] opacity-70">
                       Request Quota
                     </dt>
                     <dd className="font-mono tabular-nums font-medium text-current">
@@ -248,7 +248,7 @@ export function AuthFeedbackAlert({
 
                 {isRateLimit && error.retryAfterSeconds !== undefined && (
                   <div>
-                    <dt className="font-mono text-[10px] uppercase tracking-[0.06em] opacity-70">
+                    <dt className="font-mono text-xs uppercase tracking-[0.06em] opacity-70">
                       Retry Window
                     </dt>
                     <dd className="font-mono tabular-nums font-medium text-current">
@@ -260,7 +260,7 @@ export function AuthFeedbackAlert({
 
               {error.reasons && error.reasons.length > 0 && (
                 <div className="pt-1.5 border-t border-black/10 dark:border-white/10 space-y-1">
-                  <p className="font-mono text-[10px] uppercase tracking-[0.06em] opacity-70">
+                  <p className="font-mono text-xs uppercase tracking-[0.06em] opacity-70">
                     Server Response
                   </p>
                   <ul className="space-y-0.5 list-disc pl-4">
@@ -280,10 +280,10 @@ export function AuthFeedbackAlert({
       {/* Actionable Guidance */}
       {error.guidance.length > 0 && (
         <div className="space-y-1">
-          <p className="text-[11px] font-semibold text-current">
+          <p className="text-xs font-semibold text-current">
             Recommended next steps
           </p>
-          <ul className={`space-y-1 text-[11px] leading-snug list-disc pl-4 ${mutedTextClasses}`}>
+          <ul className={`space-y-1 text-xs leading-snug list-disc pl-4 ${mutedTextClasses}`}>
             {error.guidance.map((step, idx) => (
               <li key={idx}>{step}</li>
             ))}
