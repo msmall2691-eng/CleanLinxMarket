@@ -2510,7 +2510,7 @@ export function WorkspaceShell({
                                   (~${estHourlyNetUsd}/hr)
                                 </span>
                               </p>
-                              <p className="text-[11px] font-semibold text-accent pt-0.5">
+                              <p className="text-xs font-semibold text-accent pt-0.5">
                                 {job.allowBids
                                   ? 'Open to quotes · Apply or Quote'
                                   : 'Fixed price · Claim Job'}
@@ -3502,7 +3502,7 @@ export function WorkspaceShell({
                               </p>
                             )}
 
-                            <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 font-mono tabular-nums text-[11px] text-ink-muted">
+                            <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 font-mono tabular-nums text-xs text-ink-muted">
                               {cleaner.serviceRadiusMiles ? (
                                 <span>Radius: up to {cleaner.serviceRadiusMiles} mi</span>
                               ) : null}
@@ -3567,10 +3567,10 @@ export function WorkspaceShell({
 
                         <div className="pt-3 border-t border-line-soft flex items-center justify-between gap-3">
                           <div className="min-w-0 space-y-0.5">
-                            <p className="text-[11px] font-semibold text-accent truncate">
+                            <p className="text-xs font-semibold text-accent truncate">
                               {CLEANER_BOOKING_MODE_LABELS[getEffectiveCleanerBookingMode(cleaner)]}
                             </p>
-                            <span className="text-[11px] font-mono tabular-nums text-ink-muted block">
+                            <span className="text-xs font-mono tabular-nums text-ink-muted block">
                               Confirmed {cleaner.availabilityUpdatedAt}
                             </span>
                           </div>
@@ -3904,7 +3904,7 @@ function TopNavPill({
       <span>{label}</span>
       {typeof count === 'number' && count > 0 && (
         <span
-          className={`font-mono tabular-nums text-[11px] font-semibold ${
+          className={`font-mono tabular-nums text-xs font-semibold ${
             active ? 'text-accent' : 'text-ink-muted'
           }`}
         >
@@ -3935,7 +3935,7 @@ function MobileTabButton({
       }`}
     >
       {icon}
-      <span className="text-[10px] leading-none">{label}</span>
+      <span className="text-xs leading-none">{label}</span>
     </button>
   );
 }

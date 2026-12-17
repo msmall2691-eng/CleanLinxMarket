@@ -418,3 +418,42 @@ describe('Task 6 – getting-started checklist and calmer dashboard', () => {
     );
   });
 });
+
+// ─── Task 7: Two fonts, one type scale, calmer homepage ───
+
+const INDEX_HTML = fs.readFileSync('index.html', 'utf8');
+const THEME_CTX_SRC = fs.readFileSync('src/context/ThemeContext.tsx', 'utf8');
+
+describe('Task 7 – two fonts, one type scale, calmer homepage', () => {
+  it('only two font families load', () => {
+    assert.ok(INDEX_HTML.includes('Urbanist'), 'index.html should load Urbanist');
+    assert.ok(INDEX_HTML.includes('Plus+Jakarta+Sans'), 'index.html should load Plus Jakarta Sans');
+    assert.ok(!INDEX_HTML.includes('DM+Sans'), 'index.html should not load DM Sans');
+    assert.ok(!INDEX_HTML.includes('IBM+Plex'), 'index.html should not load IBM Plex');
+  });
+
+  it('no one-off font sizes in tsx files', () => {
+    const tsxFiles = fs.readdirSync('src/components', { recursive: true })
+      .filter((f: string) => f.endsWith('.tsx'))
+      .map((f: string) => `src/components/${f}`);
+    tsxFiles.push(
+      ...fs.readdirSync('src/context').filter((f: string) => f.endsWith('.tsx')).map((f: string) => `src/context/${f}`)
+    );
+    const oneOffPattern = /text-\[(\d+px|[\d.]+rem)\]/g;
+    const clampPattern = /text-\[clamp\(/g;
+    let oneOffCount = 0;
+    let clampCount = 0;
+    for (const file of tsxFiles) {
+      const src = fs.readFileSync(file, 'utf8');
+      oneOffCount += (src.match(oneOffPattern) || []).length;
+      clampCount += (src.match(clampPattern) || []).length;
+    }
+    assert.strictEqual(oneOffCount, 0, `Found ${oneOffCount} one-off font sizes in tsx files`);
+    assert.ok(clampCount <= 1, `Expected at most 1 clamp() font size, found ${clampCount}`);
+  });
+
+  it('theme picker has no font option', () => {
+    assert.ok(!THEME_CTX_SRC.includes('DM Sans'), 'ThemeContext should not reference DM Sans');
+    assert.ok(!THEME_CTX_SRC.includes('IBM Plex'), 'ThemeContext should not reference IBM Plex');
+  });
+});
