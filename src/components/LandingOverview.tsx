@@ -453,18 +453,20 @@ export function LandingOverview({
           ].map((pillar, i) => (
             <div
               key={pillar.title}
-              className={`soft-card soft-card-hover rounded-3xl p-5 sm:p-6 flex flex-col gap-3 ${i % 2 === 0 ? 'reveal-left' : 'reveal-right'} ${valuePillars.isVisible ? 'reveal-visible' : ''}`}
+              className={`soft-card soft-card-hover rounded-3xl p-5 sm:p-6 flex flex-row sm:flex-col items-start gap-4 sm:gap-3 ${i % 2 === 0 ? 'reveal-left' : 'reveal-right'} ${valuePillars.isVisible ? 'reveal-visible' : ''}`}
               style={{ transitionDelay: `${valuePillars.delays[i]}ms` }}
             >
-              <span className="w-11 h-11 rounded-2xl bg-accent-soft text-accent flex items-center justify-center">
+              <span className="w-11 h-11 rounded-2xl bg-accent-soft text-accent flex items-center justify-center shrink-0">
                 <pillar.icon className="w-5 h-5" aria-hidden="true" />
               </span>
-              <h3 className="font-display text-lg font-semibold text-ink">
-                {pillar.title}
-              </h3>
-              <p className="text-sm text-ink-secondary leading-relaxed">
-                {pillar.desc}
-              </p>
+              <div className="space-y-1.5 sm:space-y-2">
+                <h3 className="font-display text-lg font-semibold text-ink">
+                  {pillar.title}
+                </h3>
+                <p className="text-sm text-ink-secondary leading-relaxed">
+                  {pillar.desc}
+                </p>
+              </div>
             </div>
           ))}
         </div>
