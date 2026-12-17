@@ -1172,6 +1172,220 @@ export function WorkspaceShell({
     [dismissedFavoriteIds, persistFavorites, pinnedFavoriteIds, starredCleanerIds]
   );
 
+  const handleOpenRebook = (
+    job: Job,
+    access: JobAccessDetails | null,
+    photos?: JobPhoto[]
+  ) => {
+    setPostPreset({
+      propertyId: job.propertyId,
+      propertyName: job.propertyName,
+      town: job.town,
+      beds: job.beds,
+      baths: job.baths,
+      sqft: job.sqft,
+      cleanType: job.cleanType,
+      postedPrice: job.agreedPrice > 0 ? job.agreedPrice : job.postedPrice,
+      notes: job.notes,
+      invitedCleanerId: job.assignedCleanerId || '',
+      access,
+      photos: (photos || []).map((p) => ({
+        roomLabel: p.roomLabel,
+        focusArea: p.focusArea,
+        imageDataUrl: p.imageDataUrl,
+      })),
+    });
+    setShowPostModal(true);
+  };
+
+  const handleQuickBookProperty = (prop: Property) => {
+    setPostPreset({
+      propertyId: prop.id,
+      propertyName: prop.name,
+      town: prop.town,
+      beds: prop.beds,
+      baths: prop.baths,
+      sqft: prop.sqft,
+      cleanType: prop.propertyType === 'airbnb_str' ? 'turnover' : 'standard',
+      postedPrice: prop.defaultPrice,
+      notes: prop.accessNotes,
+      invitedCleanerId: prop.defaultCleanerId || '',
+      access: {
+        hostId: prop.hostId,
+        streetAddress: prop.streetAddress,
+        gateCode: prop.gateCode,
+        accessNotes: prop.accessNotes,
+      },
+    });
+    setShowPostModal(true);
+  };
+
+  const handleCustomizeAutoSchedule = (preset: AutoScheduleCustomizePreset) => {
+    const prop = preset.property;
+    setPostPreset({
+      propertyId: prop.id,
+      propertyName: prop.name,
+      town: prop.town,
+      beds: prop.beds,
+      baths: prop.baths,
+      sqft: prop.sqft,
+      cleanType: prop.propertyType === 'airbnb_str' ? 'turnover' : 'standard',
+      scheduledDate: preset.scheduledDate,
+      timeWindow: preset.timeWindow,
+      urgency: preset.urgency,
+      guestCheckoutNote: preset.guestCheckoutNote,
+      postedPrice: preset.postedPrice,
+      notes: prop.accessNotes,
+      invitedCleanerId: prop.defaultCleanerId || '',
+      access: {
+        hostId: prop.hostId,
+        streetAddress: prop.streetAddress,
+        gateCode: prop.gateCode,
+        accessNotes: prop.accessNotes,
+      },
+    });
+    setShowPostModal(true);
+  };
+
+  const handleInviteCleaner = (cleaner: CleanerProfile) => {
+    const defaultProp = propertiesForCurrentMode[0];
+    setPostPreset({
+      propertyId: defaultProp?.id,
+      propertyName: defaultProp?.name,
+      town: defaultProp?.town || cleaner.homeTown,
+      beds: defaultProp?.beds,
+      baths: defaultProp?.baths,
+      sqft: defaultProp?.sqft,
+      postedPrice: defaultProp?.defaultPrice,
+      invitedCleanerId: cleaner.uid,
+      access: defaultProp
+        ? {
+            hostId: defaultProp.hostId,
+            streetAddress: defaultProp.streetAddress,
+            gateCode: defaultProp.gateCode,
+            accessNotes: defaultProp.accessNotes,
+          }
+        : undefined,
+    });
+    setShowPostModal(true);
+  };
+
+  const handlePostJobWithQuote = (quotePreset: {
+    propertyId?: string;
+    propertyName?: string;
+    town?: string;
+    beds: number;
+    baths: number;
+    sqft: number;
+    cleanType: CleanType;
+    postedPrice: number;
+    urgency?: JobUrgency;
+    notes?: string;
+  }) => {
+    const matchedProp = properties.find((p) => p.id === quotePreset.propertyId);
+    setPostPreset({
+      propertyId: quotePreset.propertyId,
+      propertyName:
+        quotePreset.propertyName ||
+        matchedProp?.name ||
+        `${quotePreset.beds} Bed / ${quotePreset.baths} Bath Clean`,
+      town:
+        quotePreset.town ||
+        matchedProp?.town ||
+        (isStrHost ? 'Kennebunkport, ME' : 'Boston, MA'),
+      beds: quotePreset.beds,
+      baths: quotePreset.baths,
+      sqft: quotePreset.sqft,
+      cleanType: quotePreset.cleanType,
+      postedPrice: quotePreset.postedPrice,
+      urgency: quotePreset.urgency || (isStrHost ? 'same_day' : 'standard'),
+      notes: quotePreset.notes || '',
+      access: matchedProp
+        ? {
+            hostId: matchedProp.hostId,
+            streetAddress: matchedProp.streetAddress,
+            gateCode: matchedProp.gateCode,
+            accessNotes: matchedProp.accessNotes,
+          }
+        : undefined,
+    });
+    setShowPostModal(true);
+  };
+
+  const handleTwoClickBook = async (input: PostJobInput): Promise<string> => {
+    const jobId = await createJobWithAccess(uid, displayName, input);
+    setHostStatusFilter('active');
+    return jobId;
+  };
+
+  const openGoogleCalendarModal = (
+    focusJobId: string | null = null,
+    propertyId: string | null = null
+  ) => {
+    setGoogleCalendarFocusJobId(focusJobId);
+    setGoogleCalendarPropId(propertyId);
+    setShowGoogleCalendarModal(true);
+  };
+
+  const handleSaveGoogleSyncRule = useCallback(
+    (rule: GoogleCalendarSyncRule) => {
+      setGcalSyncRules((prev) => {
+        const next = [...prev.filter((r) => r.propertyId !== rule.propertyId), rule];
+        saveGoogleCalendarSyncRules(uid, next);
+        return next;
+      });
+      if (uid) {
+        void upsertUserCalendarRule(uid, rule);
+      }
+      const propLabel =
+        properties.find((p) => p.id === rule.propertyId)?.name || 'your rental';
+      setGcalAutoSyncBanner(
+        rule.autoSyncEnabled
+          ? `Auto-sync saved for ${propLabel} (${rule.googleCalendarSummary}). New checkouts will import automatically.`
+          : `Saved Google Calendar link for ${propLabel}.`
+      );
+    },
+    [uid, properties]
+  );
+
+  const handleRemoveGoogleSyncRule = useCallback(
+    (propertyId: string) => {
+      setGcalSyncRules((prev) => {
+        const next = prev.filter((r) => r.propertyId !== propertyId);
+        saveGoogleCalendarSyncRules(uid, next);
+        return next;
+      });
+      if (uid) {
+        void deleteUserCalendarRule(uid, propertyId);
+      }
+    },
+    [uid]
+  );
+
+  const openIcalSyncModal = (prop?: Property | null) => {
+    setIcalSyncPropId(prop?.id || null);
+    setShowIcalSyncModal(true);
+  };
+
+  const handleSaveIcalSettings = async (
+    prop: Property,
+    icalUrl: string,
+    icalConnected: boolean,
+    rules: IcalSyncRuleConfig
+  ) => {
+    await updatePropertyIcal(prop.id, icalUrl, icalConnected);
+    if (rules.preferredCleanerId !== prop.defaultCleanerId) {
+      await updatePropertyDefaultCleaner(
+        prop.id,
+        rules.preferredCleanerId,
+        rules.preferredCleanerName
+      );
+    }
+    if (rules.turnoverRate !== prop.defaultPrice) {
+      await updatePropertyDefaultPrice(prop.id, rules.turnoverRate);
+    }
+    await loadStaticCollections();
+  };
 
   const handleImportIcalTurnovers = async (
     prop: Property,
