@@ -6,7 +6,6 @@ import {
   Download,
   FileUp,
   RefreshCw,
-  Sparkles,
   X,
 } from 'lucide-react';
 import {
@@ -18,7 +17,6 @@ import {
 } from '../types/linx';
 import {
   formatReadableDate,
-  generateSampleAirbnbIcs,
   parseAirbnbIcs,
   todayIsoDate,
 } from '../lib/ical';
@@ -99,8 +97,7 @@ export function AirbnbIcalSyncModal({
     selectedProp?.icalConnected ?? true
   );
   const [icalUrl, setIcalUrl] = useState<string>(
-    selectedProp?.icalUrl ||
-      (selectedProp ? `https://www.airbnb.com/calendar/ical/${selectedProp.id}.ics` : '')
+    selectedProp?.icalUrl || ''
   );
   const [defaultTimeWindow, setDefaultTimeWindow] = useState<string>('10:30 AM – 3:30 PM');
   const [turnoverRate, setTurnoverRate] = useState<string>(
@@ -112,9 +109,7 @@ export function AirbnbIcalSyncModal({
     selectedProp?.defaultCleanerId || ''
   );
 
-  const [rawIcsInput, setRawIcsInput] = useState<string>(() =>
-    selectedProp ? generateSampleAirbnbIcs(selectedProp.name) : ''
-  );
+  const [rawIcsInput, setRawIcsInput] = useState<string>('');
   const [showRawEditor, setShowRawEditor] = useState(false);
   const [showPastEvents, setShowPastEvents] = useState(false);
   const [selectedUids, setSelectedUids] = useState<string[]>([]);
@@ -125,17 +120,15 @@ export function AirbnbIcalSyncModal({
 
   useEffect(() => {
     if (!selectedProp) return;
-    setAutoSyncEnabled(selectedProp.icalConnected || true);
-    const defaultUrl =
-      selectedProp.icalUrl ||
-      `https://www.airbnb.com/calendar/ical/${selectedProp.id}.ics`;
-    setIcalUrl(defaultUrl);
-    if (defaultUrl.toLowerCase().includes('vrbo')) setPlatform('vrbo');
-    else if (defaultUrl.toLowerCase().includes('airbnb')) setPlatform('airbnb');
+    setAutoSyncEnabled(selectedProp.icalConnected ?? false);
+    const savedUrl = selectedProp.icalUrl || '';
+    setIcalUrl(savedUrl);
+    if (savedUrl.toLowerCase().includes('vrbo')) setPlatform('vrbo');
+    else if (savedUrl.toLowerCase().includes('airbnb')) setPlatform('airbnb');
     else setPlatform('other');
     setTurnoverRate(String(selectedProp.defaultPrice || 210));
     setPreferredCleanerId(selectedProp.defaultCleanerId || '');
-    setRawIcsInput(generateSampleAirbnbIcs(selectedProp.name));
+    setRawIcsInput('');
     setFetchNote(null);
     setErrorMsg(null);
   }, [selectedProp]);
@@ -199,13 +192,7 @@ export function AirbnbIcalSyncModal({
     setPlatform(nextPlatform);
     if (!selectedProp) return;
     if (!selectedProp.icalUrl) {
-      if (nextPlatform === 'airbnb') {
-        setIcalUrl(`https://www.airbnb.com/calendar/ical/${selectedProp.id}.ics`);
-      } else if (nextPlatform === 'vrbo') {
-        setIcalUrl(`https://www.vrbo.com/icalendar/${selectedProp.id}.ics`);
-      } else {
-        setIcalUrl(`https://calendar.example.com/${selectedProp.id}.ics`);
-      }
+      setIcalUrl('');
     }
   };
 
@@ -453,7 +440,7 @@ export function AirbnbIcalSyncModal({
                         maxLength={FIELD_LIMITS.icalUrl}
                         value={icalUrl}
                         onChange={(e) => setIcalUrl(e.target.value)}
-                        placeholder="https://www.airbnb.com/calendar/ical/..."
+                        placeholder="Paste your iCal feed URL here"
                         className="flex-1 min-w-0 px-3 py-2 text-xs font-mono bg-surface-solid border border-line-strong rounded-xl text-ink"
                       />
                       <button
@@ -468,18 +455,6 @@ export function AirbnbIcalSyncModal({
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2 pt-1">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setRawIcsInput(generateSampleAirbnbIcs(selectedProp.name));
-                        setFetchNote('Loaded sample upcoming reservations for preview.');
-                      }}
-                      className="inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-semibold text-accent bg-accent-soft border border-accent-line rounded-lg cursor-pointer"
-                    >
-                      <Sparkles className="w-3 h-3" aria-hidden="true" />
-                      <span>Load Sample Feed</span>
-                    </button>
-
                     <label className="inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-semibold text-ink bg-surface-solid border border-line-strong rounded-lg hover:bg-surface-muted cursor-pointer">
                       <FileUp className="w-3 h-3" aria-hidden="true" />
                       <span>Upload .ics File</span>

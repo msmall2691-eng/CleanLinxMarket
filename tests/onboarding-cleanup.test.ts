@@ -6,6 +6,8 @@ const APP_SRC = fs.readFileSync('src/App.tsx', 'utf8');
 const LANDING_SRC = fs.readFileSync('src/components/LandingOverview.tsx', 'utf8');
 const AUTH_MODAL_SRC = fs.readFileSync('src/components/AuthModal.tsx', 'utf8');
 const WORKSPACE_SRC = fs.readFileSync('src/components/WorkspaceShell.tsx', 'utf8');
+const AIRBNB_SRC = fs.readFileSync('src/components/AirbnbIcalSyncModal.tsx', 'utf8');
+const PROPERTIES_CAL_SRC = fs.readFileSync('src/components/PropertiesCalendarView.tsx', 'utf8');
 
 // ─── Task 1: Close every path into the demo ───
 
@@ -94,6 +96,61 @@ describe('Task 1 – demo is unreachable', () => {
     assert.ok(
       !handleBody.includes('setHostType'),
       'handleOpenPersona should not call setHostType'
+    );
+  });
+});
+
+// ─── Task 3: Airbnb import starts empty ───
+
+describe('Task 3 – airbnb import starts empty', () => {
+  it('no hardcoded airbnb.com/calendar/ical URL used as default value', () => {
+    const lines = AIRBNB_SRC.split('\n');
+    const nonPlaceholderHits = lines.filter(
+      (l) => l.includes('airbnb.com/calendar/ical/') && !l.includes('placeholder')
+    );
+    assert.equal(
+      nonPlaceholderHits.length,
+      0,
+      'AirbnbIcalSyncModal should not use hardcoded airbnb ical URL as a value (placeholder text is OK)'
+    );
+  });
+
+  it('no hardcoded vrbo/example ical URLs in modal', () => {
+    assert.ok(
+      !AIRBNB_SRC.includes('vrbo.com/icalendar/'),
+      'AirbnbIcalSyncModal should not contain hardcoded vrbo ical URL'
+    );
+    assert.ok(
+      !AIRBNB_SRC.includes('calendar.example.com/'),
+      'AirbnbIcalSyncModal should not contain hardcoded example ical URL'
+    );
+  });
+
+  it('no sample ICS data pre-filled', () => {
+    assert.ok(
+      !AIRBNB_SRC.includes('generateSampleAirbnbIcs'),
+      'AirbnbIcalSyncModal should not call generateSampleAirbnbIcs'
+    );
+  });
+
+  it('auto-sync defaults to saved value not always true', () => {
+    assert.ok(
+      !AIRBNB_SRC.includes('|| true'),
+      'AirbnbIcalSyncModal should not force auto-sync to true'
+    );
+  });
+
+  it('PropertiesCalendarView does not pre-fill sample ICS', () => {
+    assert.ok(
+      !PROPERTIES_CAL_SRC.includes('generateSampleAirbnbIcs'),
+      'PropertiesCalendarView should not call generateSampleAirbnbIcs'
+    );
+  });
+
+  it('PropertiesCalendarView does not use hardcoded ical URL', () => {
+    assert.ok(
+      !PROPERTIES_CAL_SRC.includes('airbnb.com/calendar/ical/'),
+      'PropertiesCalendarView should not contain hardcoded airbnb ical URL'
     );
   });
 });

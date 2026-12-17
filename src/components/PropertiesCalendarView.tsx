@@ -37,7 +37,6 @@ import {
 } from '../types/linx';
 import {
   formatReadableDate,
-  generateSampleAirbnbIcs,
   parseAirbnbIcs,
   todayIsoDate,
 } from '../lib/ical';
@@ -412,12 +411,9 @@ export function PropertiesCalendarView({
     setActiveSyncPropId(prop.id);
     setAutoSchedulePropId(null);
     setPricingPropId(null);
-    setSyncIcalUrl(
-      prop.icalUrl || `https://www.airbnb.com/calendar/ical/${prop.id}.ics`
-    );
-    const sampleIcs = generateSampleAirbnbIcs(prop.name);
-    setRawIcsInput(sampleIcs);
-    setParsedEvents(parseAirbnbIcs(sampleIcs));
+    setSyncIcalUrl(prop.icalUrl || '');
+    setRawIcsInput('');
+    setParsedEvents([]);
     setNotice(null);
   };
 

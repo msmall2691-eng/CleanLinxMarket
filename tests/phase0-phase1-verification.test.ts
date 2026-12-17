@@ -940,7 +940,8 @@ describe('9. Closing or abandoning the migration prompt', () => {
   test('production signed-in WorkspaceShell never injects sample cleaners, sample reviews, or sample load buttons', () => {
     assert.equal(WORKSPACE_SRC.includes('seedSouthernMaineSampleData'), false);
     assert.equal(WORKSPACE_SRC.includes('Load Sample'), false);
-    assert.match(WORKSPACE_SRC, /if \(isSandbox\) \{[\s\S]{0,180}FEATURED_MAINE_CLEANERS[\s\S]{0,160}return Array\.from\(map\.values\(\)\);/);
-    assert.match(WORKSPACE_SRC, /if \(isSandbox\) \{[\s\S]{0,180}SEEDED_VERIFIED_REVIEWS[\s\S]{0,160}return Array\.from\(map\.values\(\)\);/);
+    assert.equal(WORKSPACE_SRC.includes('FEATURED_MAINE_CLEANERS'), false);
+    assert.equal(WORKSPACE_SRC.includes('SEEDED_VERIFIED_REVIEWS'), false);
+    assert.equal(WORKSPACE_SRC.includes('isSandbox'), false);
   });
 });
