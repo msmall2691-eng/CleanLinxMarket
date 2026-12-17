@@ -45,8 +45,8 @@ export function InsuranceBondingBadge({
       : `Insured (${shortLimit})`;
 
   const sizeClasses = {
-    xs: 'text-[10px] px-1.5 py-0.5 gap-1',
-    sm: 'text-[11px] px-2 py-0.5 gap-1.5',
+    xs: 'text-xs px-1.5 py-0.5 gap-1',
+    sm: 'text-xs px-2 py-0.5 gap-1.5',
     md: 'text-xs px-2.5 py-1 gap-1.5',
   };
 
@@ -80,7 +80,7 @@ export function InsuranceBondingBadge({
       <span className="font-semibold tracking-tight whitespace-nowrap">{badgeText}</span>
       {isBonded && isVerified && (
         <span
-          className="text-[9px] font-mono uppercase tracking-wider text-emerald-600/80 dark:text-emerald-400/80 hidden sm:inline"
+          className="text-xs font-mono uppercase tracking-wider text-emerald-600/80 dark:text-emerald-400/80 hidden sm:inline"
           aria-hidden="true"
         >
           · COI

@@ -400,7 +400,7 @@ export function BackgroundCheckModal({
 
               {/* Authorizations */}
               <div className="space-y-2.5 pt-2 border-t border-line-soft">
-                <p className="text-[11px] text-ink-muted">
+                <p className="text-xs text-ink-muted">
                   Government ID status:{' '}
                   <strong className="font-semibold text-ink">
                     {idVerified ? 'Verified' : 'Not yet verified. Upload your ID on your profile.'}

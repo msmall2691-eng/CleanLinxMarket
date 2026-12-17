@@ -433,9 +433,9 @@ describe('Task 7 – two fonts, one type scale, calmer homepage', () => {
   });
 
   it('no one-off font sizes in tsx files', () => {
-    const tsxFiles = fs.readdirSync('src/components', { recursive: true })
-      .filter((f: string) => f.endsWith('.tsx'))
-      .map((f: string) => `src/components/${f}`);
+    const tsxFiles = (fs.readdirSync('src/components', { recursive: true }) as string[])
+      .filter((f) => f.endsWith('.tsx'))
+      .map((f) => `src/components/${f}`);
     tsxFiles.push(
       ...fs.readdirSync('src/context').filter((f: string) => f.endsWith('.tsx')).map((f: string) => `src/context/${f}`)
     );

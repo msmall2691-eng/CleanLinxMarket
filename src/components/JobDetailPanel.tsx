@@ -908,7 +908,7 @@ export function JobDetailPanel({
                       }`}
                     />
                     <p
-                      className={`text-[11px] leading-tight ${
+                      className={`text-xs leading-tight ${
                         done ? 'text-ink font-medium' : 'text-ink-muted'
                       }`}
                     >
@@ -919,7 +919,7 @@ export function JobDetailPanel({
               })}
             </div>
             {(job.onTheWayAt || job.arrivedAt || job.completedAt || job.paidAt) && (
-              <div className="flex flex-wrap gap-x-4 gap-y-1 text-[11px] font-mono tabular-nums text-ink-muted">
+              <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs font-mono tabular-nums text-ink-muted">
                 {job.onTheWayAt && <span>En route: {job.onTheWayAt}</span>}
                 {job.arrivedAt && <span>Arrived: {job.arrivedAt}</span>}
                 {job.completedAt && <span>Finished: {job.completedAt}</span>}
@@ -979,7 +979,7 @@ export function JobDetailPanel({
               </p>
               {acceptanceCountdown && (
                 <span
-                  className={`inline-flex items-center gap-1 text-[11px] font-mono tabular-nums font-semibold ${
+                  className={`inline-flex items-center gap-1 text-xs font-mono tabular-nums font-semibold ${
                     acceptanceExpired
                       ? 'text-[#DC2626] dark:text-red-400'
                       : 'text-accent'
@@ -1063,7 +1063,7 @@ export function JobDetailPanel({
                     <p className="text-xs font-semibold text-ink">
                       {job.allowBids ? 'Open to Quotes or Posted Rate' : 'Fixed-Price Job'}
                     </p>
-                    <p className="text-[11px] text-ink-muted">
+                    <p className="text-xs text-ink-muted">
                       {job.allowBids
                         ? 'Accept the posted rate or submit your custom quote for customer review.'
                         : 'Fixed price set by the customer—apply directly at the posted rate.'}
@@ -1119,7 +1119,7 @@ export function JobDetailPanel({
                         : job.postedPrice) *
                       (1 - job.platformFeePct / 100)
                     ).toFixed(2)}{' '}
-                    <span className="text-[11px] font-normal text-ink-muted">
+                    <span className="text-xs font-normal text-ink-muted">
                       (~${estHourlyNet}/hr)
                     </span>
                   </div>
@@ -1185,7 +1185,7 @@ export function JobDetailPanel({
                   <div className="pt-2.5 border-t border-accent-line/60 space-y-2.5">
                     <div className="flex items-center justify-between gap-2 text-xs">
                       <span className="font-semibold text-ink">Add tip (optional)</span>
-                      <span className="text-[11px] text-[#059669] dark:text-emerald-400 font-medium">
+                      <span className="text-xs text-[#059669] dark:text-emerald-400 font-medium">
                         100% to cleaner · $0 fee
                       </span>
                     </div>
@@ -1389,7 +1389,7 @@ export function JobDetailPanel({
                     Applicants &amp; Quotes ({bids.length})
                   </p>
                   {job.selectedBidId && (
-                    <span className="text-[11px] font-medium text-accent">
+                    <span className="text-xs font-medium text-accent">
                       Offer pending cleaner confirmation · Job stays open
                     </span>
                   )}
@@ -1407,7 +1407,7 @@ export function JobDetailPanel({
                         type="button"
                         disabled={submittingAction}
                         onClick={() => handleMarkExpired(job.selectedBidId)}
-                        className="px-3 py-1 text-[11px] font-semibold text-ink bg-surface border border-line-strong rounded-full hover:bg-surface-muted cursor-pointer"
+                        className="px-3 py-1 text-xs font-semibold text-ink bg-surface border border-line-strong rounded-full hover:bg-surface-muted cursor-pointer"
                       >
                         Clear Expired Offer
                       </button>
@@ -1636,7 +1636,7 @@ export function JobDetailPanel({
               ${existingTip > 0 ? hostTotalPaid.toFixed(2).replace(/\.00$/, '') : finalPrice}
             </p>
             {existingTip > 0 && (
-              <p className="text-[11px] font-mono tabular-nums text-ink-muted">
+              <p className="text-xs font-mono tabular-nums text-ink-muted">
                 ${finalPrice} + ${existingTip.toFixed(2).replace(/\.00$/, '')} tip
               </p>
             )}
@@ -1668,7 +1668,7 @@ export function JobDetailPanel({
               )}
               Address &amp; Door Code
             </span>
-            <span className="text-[11px] text-ink-muted">
+            <span className="text-xs text-ink-muted">
               {canSeeAccess ? 'Unlocked' : 'Locked until hire'}
             </span>
           </div>
@@ -1777,7 +1777,7 @@ export function JobDetailPanel({
                 <Smartphone className="w-3.5 h-3.5 text-accent" aria-hidden="true" />
                 SMS Alerts
               </span>
-              <div className="flex items-center gap-3 text-[11px]">
+              <div className="flex items-center gap-3 text-xs">
                 <span className="font-mono tabular-nums text-ink-muted">
                   {smsPrefs.enabled ? smsPrefs.phoneNumber : 'Paused'}
                 </span>
@@ -1818,7 +1818,7 @@ export function JobDetailPanel({
                     key={sms.id}
                     className="bg-surface-subtle border border-line rounded-lg px-3 py-2 space-y-1"
                   >
-                    <div className="flex items-center justify-between gap-2 text-[11px]">
+                    <div className="flex items-center justify-between gap-2 text-xs">
                       <span className="font-medium text-[#059669] dark:text-emerald-400">
                         {formatSmsEventLabel(sms.event)}
                       </span>
@@ -1826,7 +1826,7 @@ export function JobDetailPanel({
                         {sms.sentAtLabel}
                       </span>
                     </div>
-                    <p className="text-[11px] text-ink-secondary leading-snug">{sms.body}</p>
+                    <p className="text-xs text-ink-secondary leading-snug">{sms.body}</p>
                   </div>
                 ))}
               </div>
@@ -1873,7 +1873,7 @@ export function JobDetailPanel({
                 <button
                   type="button"
                   onClick={() => onOpenMessagingDrawer(job.id)}
-                  className="text-[11px] font-semibold text-accent hover:underline cursor-pointer whitespace-nowrap"
+                  className="text-xs font-semibold text-accent hover:underline cursor-pointer whitespace-nowrap"
                 >
                   Full Drawer →
                 </button>
@@ -1889,7 +1889,7 @@ export function JobDetailPanel({
                       key={m.id}
                       className={`flex flex-col ${mine ? 'items-end' : 'items-start'}`}
                     >
-                      <span className="text-[10px] text-ink-muted mb-0.5">
+                      <span className="text-xs text-ink-muted mb-0.5">
                         {m.senderName} ·{' '}
                         <span className="font-mono tabular-nums">{formatMessageTime(m)}</span>
                       </span>

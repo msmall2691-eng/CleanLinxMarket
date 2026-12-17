@@ -29,33 +29,15 @@
   --color-glass: var(--linx-glass);
 }
 
-/* Clean, Neat Modern Futuristic Typography Presets (2+1 font system) */
-:root,
-[data-typography="clean-spatial"] {
+/* Typography – two fonts only: Urbanist (headings) + Plus Jakarta Sans (body) */
+:root {
   --linx-font-display: "Urbanist", ui-sans-serif, system-ui, sans-serif;
   --linx-font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
-  --linx-font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
+  --linx-font-mono: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
   --linx-display-tracking: -0.02em;
   --linx-hero-tracking: -0.03em;
   --linx-wordmark-tracking: -0.015em;
-}
-
-[data-typography="swiss-future"] {
-  --linx-font-display: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
-  --linx-font-sans: "DM Sans", ui-sans-serif, system-ui, sans-serif;
-  --linx-font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
-  --linx-display-tracking: -0.025em;
-  --linx-hero-tracking: -0.035em;
-  --linx-wordmark-tracking: -0.02em;
-}
-
-[data-typography="precision-tech"] {
-  --linx-font-display: "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
-  --linx-font-sans: "DM Sans", ui-sans-serif, system-ui, sans-serif;
-  --linx-font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
-  --linx-display-tracking: -0.02em;
-  --linx-hero-tracking: -0.028em;
-  --linx-wordmark-tracking: -0.01em;
+  font-variant-numeric: tabular-nums;
 }
 
 /* Default: Nordic Frost (Airy Futuristic Glass + Glacier Cobalt) */

@@ -23,10 +23,7 @@ export type AccentOverrideId =
   | 'emerald'
   | 'coral';
 
-export type TypographyId =
-  | 'clean-spatial'
-  | 'swiss-future'
-  | 'precision-tech';
+export type TypographyId = 'clean-spatial';
 
 export interface TypographyPreset {
   id: TypographyId;
@@ -41,18 +38,6 @@ export const TYPOGRAPHY_PRESETS: TypographyPreset[] = [
     name: 'Spatial Clean',
     pairing: 'Urbanist · Jakarta',
     sampleFontFamily: '"Urbanist", ui-sans-serif, system-ui, sans-serif',
-  },
-  {
-    id: 'swiss-future',
-    name: 'Swiss Minimal',
-    pairing: 'Jakarta · DM Sans',
-    sampleFontFamily: '"Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif',
-  },
-  {
-    id: 'precision-tech',
-    name: 'Precision Mono',
-    pairing: 'IBM Plex · DM Sans',
-    sampleFontFamily: '"IBM Plex Sans", ui-sans-serif, system-ui, sans-serif',
   },
 ];
 

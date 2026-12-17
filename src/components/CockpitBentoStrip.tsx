@@ -166,7 +166,7 @@ export function HostCockpitBento({
 
           <div className="flex items-baseline justify-between gap-4">
             <div className="flex items-baseline gap-2.5">
-              <span className="linx-kpi font-semibold text-[44px] leading-none">
+              <span className="linx-kpi font-semibold text-3xl leading-none">
                 {activeCount}
               </span>
               <span className="font-sans text-sm font-normal text-zinc-300">
@@ -357,7 +357,7 @@ export function HostCockpitBento({
                 }`}
               >
                 <span
-                  className={`text-[11px] font-medium ${
+                  className={`text-xs font-medium ${
                     active
                       ? 'opacity-80'
                       : day.isToday
@@ -371,7 +371,7 @@ export function HostCockpitBento({
                   {day.dayNum}
                 </span>
                 <span
-                  className={`font-mono tabular-nums text-[11px] font-semibold ${
+                  className={`font-mono tabular-nums text-xs font-semibold ${
                     active
                       ? 'text-cta-ink'
                       : info?.hasSameDay
@@ -422,11 +422,11 @@ export function HostCockpitBento({
             ) : hasCalendarSync ? (
               <>
                 <span aria-hidden="true" className="text-ink-muted">·</span>
-                <span className="font-mono tabular-nums text-[11px] text-ink-muted">
+                <span className="font-mono tabular-nums text-xs text-ink-muted">
                   Last synced: <strong className="text-ink font-medium">{calendarLastSyncedAt || 'Today'}</strong>
                 </span>
                 <span aria-hidden="true" className="text-ink-muted">·</span>
-                <span className="font-mono tabular-nums text-[11px] text-ink-muted">
+                <span className="font-mono tabular-nums text-xs text-ink-muted">
                   Next sync: <strong className="text-ink font-medium">Auto (every 30m)</strong>
                 </span>
               </>
@@ -514,7 +514,7 @@ export function CleanerCockpitBento({
           </div>
 
           <div className="flex items-baseline justify-between gap-4">
-            <p className="linx-kpi font-semibold text-[38px] leading-none">
+            <p className="linx-kpi font-semibold text-3xl leading-none">
               ${netYtd.toFixed(2)}
             </p>
             <button
@@ -663,7 +663,7 @@ export function CleanerCockpitBento({
                 }`}
               >
                 <span
-                  className={`text-[11px] font-medium ${
+                  className={`text-xs font-medium ${
                     active ? 'opacity-80' : 'text-ink-muted'
                   }`}
                 >
@@ -673,7 +673,7 @@ export function CleanerCockpitBento({
                   {count}
                 </span>
                 <span
-                  className={`text-[10px] font-semibold ${
+                  className={`text-xs font-semibold ${
                     active
                       ? 'text-cta-ink'
                       : isOff

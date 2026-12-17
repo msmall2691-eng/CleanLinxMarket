@@ -153,12 +153,12 @@ export function StripeBillingPanel({
                   Direct Bank Payouts (Stripe Connect)
                 </h2>
                 {ready ? (
-                  <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#059669] dark:text-emerald-400">
+                  <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#059669] dark:text-emerald-400">
                     <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
                     Payouts Active
                   </span>
                 ) : (
-                  <span className="text-[11px] font-semibold text-[#EA580C] dark:text-[#FB923C]">
+                  <span className="text-xs font-semibold text-[#EA580C] dark:text-[#FB923C]">
                     {configured ? 'Setup Required' : 'Stripe Keys Pending on Server'}
                   </span>
                 )}
@@ -253,7 +253,7 @@ export function StripeBillingPanel({
                 Stripe Subscription &amp; Billing
               </h2>
               <span
-                className={`text-[11px] font-semibold ${
+                className={`text-xs font-semibold ${
                   hasActiveSub
                     ? 'text-[#059669] dark:text-emerald-400'
                     : 'text-ink-muted'

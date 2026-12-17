@@ -360,7 +360,7 @@ export function AuthModal({
                   </span>
                 </label>
                 {termsError && (
-                  <p className="text-[11px] font-medium text-[#DC2626] dark:text-red-400 pl-6">
+                  <p className="text-xs font-medium text-[#DC2626] dark:text-red-400 pl-6">
                     Please accept the Terms of Service and Privacy Policy to create your account.
                   </p>
                 )}
@@ -390,7 +390,7 @@ export function AuthModal({
                 )}
               </button>
 
-              <p className="text-[11px] text-ink-muted text-center leading-relaxed">
+              <p className="text-xs text-ink-muted text-center leading-relaxed">
                 Uses verified Google Sign-In. Customer and Cleaner accounts are kept separate to
                 protect property access codes and marketplace permissions.
               </p>

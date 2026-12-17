@@ -504,7 +504,7 @@ export function CleanerProfileView({
               <p className="text-xs font-semibold text-ink-secondary">
                 Services offered
               </p>
-              <span className="font-mono text-[11px] font-medium text-accent tabular-nums">
+              <span className="font-mono text-xs font-medium text-accent tabular-nums">
                 {servicesOffered.length}{' '}
                 {servicesOffered.length === 1 ? 'service' : 'services'} selected
               </span>
@@ -559,7 +559,7 @@ export function CleanerProfileView({
                   key={group.code}
                   className="bg-surface-subtle/75 border border-line rounded-2xl p-3 space-y-2"
                 >
-                  <p className="text-[11px] font-semibold text-ink-muted">{group.label}</p>
+                  <p className="text-xs font-semibold text-ink-muted">{group.label}</p>
                   <div className="flex flex-wrap gap-1.5">
                     {group.locations.map((town) => {
                       const active = serviceTowns.includes(town);

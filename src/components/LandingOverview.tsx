@@ -195,7 +195,7 @@ export function LandingOverview({
                   {authErrorDetails?.title || 'Authentication Alert'}
                 </span>
                 {authErrorDetails?.code && (
-                  <span className="font-mono text-[11px] px-1.5 py-0.5 rounded bg-black/5 dark:bg-white/10">
+                  <span className="font-mono text-xs px-1.5 py-0.5 rounded bg-black/5 dark:bg-white/10">
                     {authErrorDetails.code}
                   </span>
                 )}
@@ -275,11 +275,11 @@ export function LandingOverview({
               connected.
             </h1>
 
-            <p className="font-display text-base sm:text-[1.15rem] font-medium text-ink leading-snug pt-1">
+            <p className="font-display text-base sm:text-xl font-medium text-ink leading-snug pt-1">
               Find cleaning. Find work. Connect directly.
             </p>
 
-            <p className="text-sm sm:text-[15px] text-ink-secondary leading-relaxed max-w-[46ch]">
+            <p className="text-sm sm:text-base text-ink-secondary leading-relaxed max-w-[46ch]">
               A modern marketplace connecting homeowners, property managers, and independent cleaners through direct bookings, flexible work opportunities, and smarter cleaning management.
             </p>
 
@@ -336,7 +336,7 @@ export function LandingOverview({
           <div className="text-center space-y-1">
             <h2
               id="choose-path-heading"
-              className="font-display text-2xl sm:text-[1.75rem] font-semibold text-ink"
+              className="font-display text-2xl sm:text-3xl font-semibold text-ink"
             >
               What brings you to Linx?
             </h2>
@@ -363,7 +363,7 @@ export function LandingOverview({
                 <p className="font-display text-lg font-semibold text-ink">
                   I need cleaning
                 </p>
-                <p className="text-xs sm:text-[13px] text-ink-secondary leading-snug">
+                <p className="text-xs sm:text-sm text-ink-secondary leading-snug">
                   Homeowners &amp; property managers — book home cleans, deep cleans, or Airbnb turnovers.
                 </p>
               </div>
@@ -392,7 +392,7 @@ export function LandingOverview({
                 <p className="font-display text-lg font-semibold text-ink">
                   I’m a cleaner
                 </p>
-                <p className="text-xs sm:text-[13px] text-ink-secondary leading-snug">
+                <p className="text-xs sm:text-sm text-ink-secondary leading-snug">
                   Browse open local jobs, set your own schedule, and keep {cleanerKeepPct}% + 100% of direct tips.
                 </p>
               </div>
@@ -414,7 +414,7 @@ export function LandingOverview({
             <span className="w-12 h-12 rounded-full bg-accent-soft text-accent flex items-center justify-center">
               <ShieldCheck className="w-5 h-5" aria-hidden="true" />
             </span>
-            <h3 className="font-display text-sm sm:text-[15px] font-semibold text-ink">
+            <h3 className="font-display text-sm sm:text-base font-semibold text-ink">
               Clear Verification
             </h3>
             <p className="text-xs text-ink-secondary max-w-[22ch]">
@@ -426,7 +426,7 @@ export function LandingOverview({
             <span className="w-12 h-12 rounded-full bg-accent-soft text-accent flex items-center justify-center">
               <Zap className="w-5 h-5" aria-hidden="true" />
             </span>
-            <h3 className="font-display text-sm sm:text-[15px] font-semibold text-ink">
+            <h3 className="font-display text-sm sm:text-base font-semibold text-ink">
               Direct Connections
             </h3>
             <p className="text-xs text-ink-secondary max-w-[22ch]">
@@ -438,7 +438,7 @@ export function LandingOverview({
             <span className="w-12 h-12 rounded-full bg-accent-soft text-accent flex items-center justify-center">
               <Calendar className="w-5 h-5" aria-hidden="true" />
             </span>
-            <h3 className="font-display text-sm sm:text-[15px] font-semibold text-ink">
+            <h3 className="font-display text-sm sm:text-base font-semibold text-ink">
               Smarter Scheduling
             </h3>
             <p className="text-xs text-ink-secondary max-w-[22ch]">
@@ -450,7 +450,7 @@ export function LandingOverview({
             <span className="w-12 h-12 rounded-full bg-accent-soft text-accent flex items-center justify-center">
               <MapPin className="w-5 h-5" aria-hidden="true" />
             </span>
-            <h3 className="font-display text-sm sm:text-[15px] font-semibold text-ink">
+            <h3 className="font-display text-sm sm:text-base font-semibold text-ink">
               Built for Local Work
             </h3>
             <p className="text-xs text-ink-secondary max-w-[22ch]">
@@ -479,7 +479,7 @@ export function LandingOverview({
           <div className="glass-panel rounded-3xl p-6 sm:p-7 space-y-5">
             <div className="flex items-center justify-between gap-3 pb-3 border-b border-line-soft">
               <div>
-                <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.12em] text-accent">
+                <p className="font-mono text-xs font-semibold uppercase tracking-[0.12em] text-accent">
                   For Homeowners &amp; Hosts
                 </p>
                 <h3 className="font-display text-lg font-semibold text-ink mt-0.5">
@@ -517,7 +517,7 @@ export function LandingOverview({
           <div className="glass-panel rounded-3xl p-6 sm:p-7 space-y-5">
             <div className="flex items-center justify-between gap-3 pb-3 border-b border-line-soft">
               <div>
-                <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.12em] text-emerald-600 dark:text-emerald-400">
+                <p className="font-mono text-xs font-semibold uppercase tracking-[0.12em] text-emerald-600 dark:text-emerald-400">
                   For Independent Cleaners
                 </p>
                 <h3 className="font-display text-lg font-semibold text-ink mt-0.5">
@@ -581,11 +581,11 @@ export function LandingOverview({
               />
             </div>
 
-            <h2 className="linx-hero-title text-[clamp(2.15rem,4vw,3.25rem)] leading-[1.04] font-semibold text-ink">
+            <h2 className="linx-hero-title text-3xl sm:text-4xl leading-[1.04] font-semibold text-ink">
               A marketplace built for you.
             </h2>
 
-            <p className="text-sm sm:text-[15px] text-ink-secondary leading-relaxed max-w-[46ch]">
+            <p className="text-sm sm:text-base text-ink-secondary leading-relaxed max-w-[46ch]">
               Whether you’re booking regular home care, automating short-term rental turnovers with Airbnb &amp; iCal sync, or running your own independent cleaning business, Linx keeps schedules, access codes, and payouts in one place.
             </p>
 
@@ -660,7 +660,7 @@ export function LandingOverview({
             <div className="space-y-4">
               <div>
                 <p className="text-xs font-semibold text-accent">Homeowners</p>
-                <p className="font-mono text-[11px] text-ink-muted mt-0.5">
+                <p className="font-mono text-xs text-ink-muted mt-0.5">
                   Per-booking fee · $0/mo subscription
                 </p>
               </div>
@@ -704,7 +704,7 @@ export function LandingOverview({
             <div className="relative space-y-4">
               <div>
                 <p className="text-xs font-semibold text-[#7DD3FC]">Short-Term Rental Add-On</p>
-                <p className="font-mono text-[11px] text-slate-300 mt-0.5">
+                <p className="font-mono text-xs text-slate-300 mt-0.5">
                   Host software subscription · $0 booking fees
                 </p>
               </div>
@@ -745,7 +745,7 @@ export function LandingOverview({
                 <p className="text-xs font-semibold text-emerald-600 dark:text-emerald-400">
                   Independent Cleaners
                 </p>
-                <p className="font-mono text-[11px] text-ink-muted mt-0.5">
+                <p className="font-mono text-xs text-ink-muted mt-0.5">
                   $0/mo to join · transaction fee only when paid
                 </p>
               </div>

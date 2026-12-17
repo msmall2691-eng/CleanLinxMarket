@@ -397,7 +397,7 @@ export function AirbnbIcalSyncModal({
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
-                      <label className="block text-[11px] font-medium text-ink-secondary mb-1">
+                      <label className="block text-xs font-medium text-ink-secondary mb-1">
                         Rental property
                       </label>
                       <select
@@ -413,7 +413,7 @@ export function AirbnbIcalSyncModal({
                       </select>
                     </div>
                     <div>
-                      <label className="block text-[11px] font-medium text-ink-secondary mb-1">
+                      <label className="block text-xs font-medium text-ink-secondary mb-1">
                         Booking platform
                       </label>
                       <select
@@ -431,7 +431,7 @@ export function AirbnbIcalSyncModal({
                   </div>
 
                   <div>
-                    <label className="block text-[11px] font-medium text-ink-secondary mb-1">
+                    <label className="block text-xs font-medium text-ink-secondary mb-1">
                       iCal / .ics export URL
                     </label>
                     <div className="flex items-center gap-2">
@@ -455,7 +455,7 @@ export function AirbnbIcalSyncModal({
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2 pt-1">
-                    <label className="inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-semibold text-ink bg-surface-solid border border-line-strong rounded-lg hover:bg-surface-muted cursor-pointer">
+                    <label className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold text-ink bg-surface-solid border border-line-strong rounded-lg hover:bg-surface-muted cursor-pointer">
                       <FileUp className="w-3 h-3" aria-hidden="true" />
                       <span>Upload .ics File</span>
                       <input
@@ -469,14 +469,14 @@ export function AirbnbIcalSyncModal({
                     <button
                       type="button"
                       onClick={() => setShowRawEditor((v) => !v)}
-                      className="px-2.5 py-1.5 text-[11px] font-medium text-ink-secondary hover:text-ink cursor-pointer"
+                      className="px-2.5 py-1.5 text-xs font-medium text-ink-secondary hover:text-ink cursor-pointer"
                     >
                       {showRawEditor ? 'Hide .ics Text' : 'Edit .ics Text'}
                     </button>
                   </div>
 
                   {fetchNote && (
-                    <p className="text-[11px] text-ink-secondary bg-surface-solid border border-line rounded-xl px-3 py-2">
+                    <p className="text-xs text-ink-secondary bg-surface-solid border border-line rounded-xl px-3 py-2">
                       {fetchNote}
                     </p>
                   )}
@@ -486,7 +486,7 @@ export function AirbnbIcalSyncModal({
                       rows={5}
                       value={rawIcsInput}
                       onChange={(e) => setRawIcsInput(e.target.value)}
-                      className="w-full px-3 py-2 text-[11px] font-mono bg-surface-solid border border-line-strong rounded-xl text-ink resize-none"
+                      className="w-full px-3 py-2 text-xs font-mono bg-surface-solid border border-line-strong rounded-xl text-ink resize-none"
                     />
                   )}
                 </div>
@@ -497,7 +497,7 @@ export function AirbnbIcalSyncModal({
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
-                      <label className="block text-[11px] font-medium text-ink-secondary mb-1">
+                      <label className="block text-xs font-medium text-ink-secondary mb-1">
                         Default clean window
                       </label>
                       <select
@@ -522,7 +522,7 @@ export function AirbnbIcalSyncModal({
                     </div>
 
                     <div>
-                      <label className="block text-[11px] font-medium text-ink-secondary mb-1">
+                      <label className="block text-xs font-medium text-ink-secondary mb-1">
                         Preferred solo cleaner auto-invite
                       </label>
                       <select
@@ -542,7 +542,7 @@ export function AirbnbIcalSyncModal({
 
                   <div className="grid grid-cols-2 gap-3">
                     <div>
-                      <label className="block text-[11px] font-medium text-ink-secondary mb-1">
+                      <label className="block text-xs font-medium text-ink-secondary mb-1">
                         Standard turnover pay ($)
                       </label>
                       <input
@@ -555,7 +555,7 @@ export function AirbnbIcalSyncModal({
                       />
                     </div>
                     <div>
-                      <label className="block text-[11px] font-medium text-ink-secondary mb-1">
+                      <label className="block text-xs font-medium text-ink-secondary mb-1">
                         Same-day rush bonus (+$)
                       </label>
                       <input
@@ -589,11 +589,11 @@ export function AirbnbIcalSyncModal({
                       <p className="text-xs font-bold text-ink">
                         3. Detected Guest Checkouts ({parsedEvents.length})
                       </p>
-                      <p className="text-[11px] text-ink-muted">
+                      <p className="text-xs text-ink-muted">
                         Duplicates already on your schedule are locked automatically.
                       </p>
                     </div>
-                    <label className="inline-flex items-center gap-1.5 text-[11px] text-ink-muted cursor-pointer whitespace-nowrap">
+                    <label className="inline-flex items-center gap-1.5 text-xs text-ink-muted cursor-pointer whitespace-nowrap">
                       <input
                         type="checkbox"
                         checked={showPastEvents}
@@ -605,7 +605,7 @@ export function AirbnbIcalSyncModal({
                   </div>
 
                   {removedBookingJobs.length > 0 && (
-                    <div className="bg-[#FFF7ED] dark:bg-orange-950/35 border border-[#FED7AA] dark:border-orange-800/50 rounded-xl px-3 py-2.5 text-[11px] text-[#9A3412] dark:text-orange-200 flex items-start gap-2">
+                    <div className="bg-[#FFF7ED] dark:bg-orange-950/35 border border-[#FED7AA] dark:border-orange-800/50 rounded-xl px-3 py-2.5 text-xs text-[#9A3412] dark:text-orange-200 flex items-start gap-2">
                       <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5" aria-hidden="true" />
                       <span>
                         <strong>Feed change detected:</strong> {removedBookingJobs.length} upcoming synced{' '}
@@ -655,7 +655,7 @@ export function AirbnbIcalSyncModal({
                                 <span className="font-mono tabular-nums text-xs font-bold text-ink">
                                   {formatReadableDate(evt.checkoutDate)}
                                 </span>
-                                <div className="flex items-center gap-2 text-[11px]">
+                                <div className="flex items-center gap-2 text-xs">
                                   {alreadyScheduled ? (
                                     <span className="inline-flex items-center gap-1 font-semibold text-[#059669] dark:text-emerald-400">
                                       <Check className="w-3 h-3" aria-hidden="true" />
@@ -677,7 +677,7 @@ export function AirbnbIcalSyncModal({
                                   </span>
                                 </div>
                               </div>
-                              <p className="text-[11px] text-ink-secondary">{evt.note}</p>
+                              <p className="text-xs text-ink-secondary">{evt.note}</p>
                             </div>
                           </label>
                         );
@@ -714,7 +714,7 @@ export function AirbnbIcalSyncModal({
                   </div>
 
                   {onOpenGoogleCalendarModal && (
-                    <div className="flex items-center justify-between gap-2 text-[11px] text-ink-muted pt-1">
+                    <div className="flex items-center justify-between gap-2 text-xs text-ink-muted pt-1">
                       <span>Also want events synced with Google Calendar?</span>
                       <button
                         type="button"

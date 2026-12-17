@@ -396,7 +396,7 @@ export function BookAgainQuickCard({
                     <p className="text-xs font-semibold text-ink truncate">
                       {cleaner.displayName}
                     </p>
-                    <div className="flex items-center gap-x-1.5 text-[11px] text-ink-muted">
+                    <div className="flex items-center gap-x-1.5 text-xs text-ink-muted">
                       {summary && summary.reviewCount > 0 ? (
                         <span className="inline-flex items-center gap-0.5 font-mono tabular-nums font-medium text-ink">
                           <Star
@@ -511,7 +511,7 @@ export function BookAgainQuickCard({
             <div className="lg:col-span-3 space-y-1">
               <label
                 htmlFor="quick-book-property"
-                className="block text-[11px] font-medium text-ink-muted"
+                className="block text-xs font-medium text-ink-muted"
               >
                 {properties.length > 0 ? (isStr ? 'Rental property' : 'Home') : 'City'}
               </label>
@@ -545,7 +545,7 @@ export function BookAgainQuickCard({
               <div className="flex items-center justify-between gap-2">
                 <label
                   htmlFor="quick-book-date"
-                  className="text-[11px] font-medium text-ink-muted inline-flex items-center gap-1"
+                  className="text-xs font-medium text-ink-muted inline-flex items-center gap-1"
                 >
                   <Calendar className="w-3 h-3" aria-hidden="true" />
                   <span>Date</span>
@@ -556,7 +556,7 @@ export function BookAgainQuickCard({
                       key={preset.label}
                       type="button"
                       onClick={() => setScheduledDate(preset.iso)}
-                      className={`text-[11px] font-medium px-1.5 py-0.5 rounded transition-colors cursor-pointer whitespace-nowrap ${
+                      className={`text-xs font-medium px-1.5 py-0.5 rounded transition-colors cursor-pointer whitespace-nowrap ${
                         scheduledDate === preset.iso
                           ? 'bg-accent-soft text-accent'
                           : 'text-ink-muted hover:text-ink'
@@ -581,7 +581,7 @@ export function BookAgainQuickCard({
             <div className="lg:col-span-2 space-y-1">
               <label
                 htmlFor="quick-book-window"
-                className="block text-[11px] font-medium text-ink-muted"
+                className="block text-xs font-medium text-ink-muted"
               >
                 Window
               </label>
@@ -607,7 +607,7 @@ export function BookAgainQuickCard({
               <div className="w-24 shrink-0 space-y-1">
                 <label
                   htmlFor="quick-book-price"
-                  className="block text-[11px] font-medium text-ink-muted"
+                  className="block text-xs font-medium text-ink-muted"
                 >
                   Pay ($)
                 </label>
@@ -636,7 +636,7 @@ export function BookAgainQuickCard({
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-ink-muted">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-ink-muted">
             <span className="inline-flex items-center gap-1.5">
               <Lock className="w-3 h-3 text-accent shrink-0" aria-hidden="true" />
               <span>Address &amp; door code unlock after acceptance</span>
