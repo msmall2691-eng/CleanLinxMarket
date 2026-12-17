@@ -22,7 +22,7 @@ import { ThemeCustomizer } from './ThemeCustomizer';
 import type { WorkspaceLaunchAction, WorkspacePersona } from './WorkspaceShell';
 import type { AuthModalMode } from './AuthModal';
 import type { AuthErrorFeedback } from '../lib/authErrors';
-import { useScrollReveal, useStaggerReveal } from '../hooks/useScrollReveal';
+import { useScrollReveal, useStaggerReveal, useCountUp, useParallax } from '../hooks/useScrollReveal';
 
 interface LandingOverviewProps {
   isSignedIn: boolean;
@@ -234,15 +234,20 @@ export function LandingOverview({
 
       {/* Full-Bleed Sunlit Hero Section */}
       <section id="top" className="relative overflow-hidden">
-        {/* Background Living Room Photo anchored right with Ken Burns */}
+        {/* Animated Room Carousel — cycles through real product shots */}
         <div aria-hidden="true" className="pointer-events-none absolute inset-0">
           <div className="absolute inset-y-0 right-0 w-full lg:w-[72%]">
-            <SafeImage
-              src={ASSETS.heroCottage}
-              alt="Bright sunlit New England coastal living room freshly cleaned"
-              fallbackLabel="Freshly Cleaned Home"
-              className="w-full h-full object-cover object-center hero-image-animate"
-            />
+            {[ASSETS.roomKitchen, ASSETS.roomLiving, ASSETS.roomBathroom, ASSETS.roomMudroom].map(
+              (src, i) => (
+                <SafeImage
+                  key={i}
+                  src={src}
+                  alt=""
+                  fallbackLabel=""
+                  className="hero-carousel-item w-full h-full object-cover object-center"
+                />
+              ),
+            )}
           </div>
 
           {/* Floating ambient accent blobs */}
@@ -281,14 +286,14 @@ export function LandingOverview({
               </p>
               <span
                 aria-hidden="true"
-                className="h-px flex-1 max-w-[120px] bg-accent-line"
+                className="h-px flex-1 max-w-[120px] bg-accent-line line-shimmer"
               />
             </div>
 
             <h1 className="linx-hero-title text-[clamp(2.85rem,5.5vw,4.5rem)] leading-[0.98] font-semibold text-ink">
-              Cleaning,
+              <span className="hero-word inline-block" style={{ animationDelay: '0.1s' }}>Cleaning,</span>
               <br />
-              connected.
+              <span className="hero-word inline-block" style={{ animationDelay: '0.35s' }}>connected.</span>
             </h1>
 
             <p className="font-display text-base sm:text-xl font-medium text-ink leading-snug pt-1">
@@ -347,7 +352,7 @@ export function LandingOverview({
         ref={decisionCard.ref}
         id="choose-path"
         aria-labelledby="choose-path-heading"
-        className={`relative z-20 max-w-[1040px] mx-auto px-6 -mt-14 sm:-mt-16 scroll-mt-24 reveal-scale ${decisionCard.isVisible ? 'reveal-visible' : ''}`}
+        className={`relative z-20 max-w-[1040px] mx-auto px-6 -mt-14 sm:-mt-16 scroll-mt-24 reveal-blur ${decisionCard.isVisible ? 'reveal-visible' : ''}`}
       >
         <div className="bg-surface-solid border border-line rounded-[28px] p-6 sm:p-9 shadow-[0_24px_64px_-24px_rgba(15,23,42,0.16)] dark:shadow-[0_24px_64px_-20px_rgba(0,0,0,0.65)] space-y-6">
           <div className="text-center space-y-1">
@@ -435,7 +440,7 @@ export function LandingOverview({
           ].map((pillar, i) => (
             <div
               key={pillar.title}
-              className={`px-4 flex flex-col items-center text-center gap-2.5 reveal-base ${valuePillars.isVisible ? 'reveal-visible' : ''}`}
+              className={`px-4 flex flex-col items-center text-center gap-2.5 ${i % 2 === 0 ? 'reveal-left' : 'reveal-right'} ${valuePillars.isVisible ? 'reveal-visible' : ''}`}
               style={{ transitionDelay: `${valuePillars.delays[i]}ms` }}
             >
               <span className="w-12 h-12 rounded-full bg-accent-soft text-accent flex items-center justify-center group-hover:scale-110 transition-transform">
@@ -456,7 +461,7 @@ export function LandingOverview({
       <section
         ref={howItWorks.ref}
         id="how-it-works"
-        className={`max-w-[1120px] mx-auto px-6 pb-16 sm:pb-20 space-y-8 scroll-mt-20 reveal-base ${howItWorks.isVisible ? 'reveal-visible' : ''}`}
+        className="max-w-[1120px] mx-auto px-6 pb-16 sm:pb-20 space-y-8 scroll-mt-20"
       >
         <div className="text-center max-w-xl mx-auto space-y-2">
           <p className="font-mono text-xs font-semibold uppercase tracking-[0.16em] text-accent">
@@ -469,7 +474,7 @@ export function LandingOverview({
 
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
           {/* Customer Journey */}
-          <div className="glass-panel rounded-3xl p-6 sm:p-7 space-y-5">
+          <div className={`glass-panel rounded-3xl p-6 sm:p-7 space-y-5 reveal-left ${howItWorks.isVisible ? 'reveal-visible' : ''}`}>
             <div className="flex items-center justify-between gap-3 pb-3 border-b border-line-soft">
               <div>
                 <p className="font-mono text-xs font-semibold uppercase tracking-[0.12em] text-accent">
@@ -492,9 +497,12 @@ export function LandingOverview({
               </button>
             </div>
             <div className="space-y-4">
-              {CUSTOMER_STEPS.map((step) => (
+              {CUSTOMER_STEPS.map((step, i) => (
                 <div key={step.num} className="flex items-start gap-3.5">
-                  <span className="font-mono text-xs font-semibold text-accent pt-0.5 shrink-0">
+                  <span
+                    className={`font-mono text-xs font-semibold text-accent pt-0.5 shrink-0 ${howItWorks.isVisible ? 'step-pop' : ''}`}
+                    style={{ animationDelay: `${0.3 + i * 0.15}s` }}
+                  >
                     {step.num}
                   </span>
                   <div className="space-y-0.5">
@@ -507,7 +515,7 @@ export function LandingOverview({
           </div>
 
           {/* Cleaner Journey */}
-          <div className="glass-panel rounded-3xl p-6 sm:p-7 space-y-5">
+          <div className={`glass-panel rounded-3xl p-6 sm:p-7 space-y-5 reveal-right ${howItWorks.isVisible ? 'reveal-visible' : ''}`}>
             <div className="flex items-center justify-between gap-3 pb-3 border-b border-line-soft">
               <div>
                 <p className="font-mono text-xs font-semibold uppercase tracking-[0.12em] text-emerald-600 dark:text-emerald-400">
@@ -530,9 +538,12 @@ export function LandingOverview({
               </button>
             </div>
             <div className="space-y-4">
-              {CLEANER_STEPS.map((step) => (
+              {CLEANER_STEPS.map((step, i) => (
                 <div key={step.num} className="flex items-start gap-3.5">
-                  <span className="font-mono text-xs font-semibold text-emerald-600 dark:text-emerald-400 pt-0.5 shrink-0">
+                  <span
+                    className={`font-mono text-xs font-semibold text-emerald-600 dark:text-emerald-400 pt-0.5 shrink-0 ${howItWorks.isVisible ? 'step-pop' : ''}`}
+                    style={{ animationDelay: `${0.3 + i * 0.15}s` }}
+                  >
                     {step.num}
                   </span>
                   <div className="space-y-0.5">
@@ -551,8 +562,8 @@ export function LandingOverview({
         id="community"
         className="relative overflow-hidden pt-4 pb-20 sm:pb-24 scroll-mt-20"
       >
-        <div ref={community.ref} className={`max-w-[1120px] mx-auto px-6 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-center reveal-base ${community.isVisible ? 'reveal-visible' : ''}`}>
-          <div className="lg:col-span-6">
+        <div ref={community.ref} className="max-w-[1120px] mx-auto px-6 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-center">
+          <div className={`lg:col-span-6 reveal-left ${community.isVisible ? 'reveal-visible' : ''}`}>
             <div className="rounded-3xl overflow-hidden border border-line shadow-[0_24px_60px_-22px_rgba(11,18,32,0.22)] aspect-[4/3]">
               <SafeImage
                 src={ASSETS.coastalLighthouse}
@@ -563,7 +574,7 @@ export function LandingOverview({
             </div>
           </div>
 
-          <div className="lg:col-span-6 space-y-5">
+          <div className={`lg:col-span-6 space-y-5 reveal-right ${community.isVisible ? 'reveal-visible' : ''}`}>
             <div className="flex items-center gap-4">
               <p className="font-mono text-xs font-semibold uppercase tracking-[0.16em] text-accent whitespace-nowrap">
                 A Stronger Cleaning Community
@@ -692,7 +703,7 @@ export function LandingOverview({
 
           {/* Short-Term Rental Subscription Add-On */}
           <div
-            className={`relative overflow-hidden glass-focal text-white rounded-3xl p-6 flex flex-col justify-between gap-6 reveal-base hover:scale-[1.02] transition-transform duration-300 ${pricing.isVisible ? 'reveal-visible' : ''}`}
+            className={`relative overflow-hidden glass-focal text-white rounded-3xl p-6 flex flex-col justify-between gap-6 reveal-base hover:scale-[1.02] transition-transform duration-300 ${pricing.isVisible ? 'reveal-visible glow-pulse' : ''}`}
             style={{ transitionDelay: `${pricing.delays[1]}ms` }}
           >
             <div
