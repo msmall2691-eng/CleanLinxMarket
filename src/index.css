@@ -333,9 +333,78 @@
   box-shadow: var(--linx-card-shadow);
 }
 
+/* Scroll-reveal animation utilities */
+.reveal-base {
+  opacity: 0;
+  transform: translateY(24px);
+  transition: opacity 0.7s cubic-bezier(0.16, 1, 0.3, 1),
+              transform 0.7s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.reveal-visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.reveal-scale {
+  opacity: 0;
+  transform: scale(0.96) translateY(16px);
+  transition: opacity 0.6s cubic-bezier(0.16, 1, 0.3, 1),
+              transform 0.6s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.reveal-scale.reveal-visible {
+  opacity: 1;
+  transform: scale(1) translateY(0);
+}
+
+/* Floating ambient blobs for hero */
+@keyframes float-drift {
+  0%, 100% { transform: translate(0, 0) scale(1); }
+  33% { transform: translate(12px, -18px) scale(1.04); }
+  66% { transform: translate(-8px, 10px) scale(0.97); }
+}
+
+@keyframes float-drift-alt {
+  0%, 100% { transform: translate(0, 0) scale(1); }
+  33% { transform: translate(-14px, 12px) scale(0.96); }
+  66% { transform: translate(10px, -16px) scale(1.03); }
+}
+
+.float-blob {
+  animation: float-drift 14s ease-in-out infinite;
+}
+
+.float-blob-alt {
+  animation: float-drift-alt 18s ease-in-out infinite;
+}
+
+/* Parallax hero image */
+@keyframes hero-ken-burns {
+  0% { transform: scale(1) translate(0, 0); }
+  100% { transform: scale(1.06) translate(-1%, 1%); }
+}
+
+.hero-image-animate {
+  animation: hero-ken-burns 25s ease-in-out alternate infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
+  }
+
+  .reveal-base,
+  .reveal-scale {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+
+  .float-blob,
+  .float-blob-alt,
+  .hero-image-animate {
+    animation: none;
   }
 }
 
