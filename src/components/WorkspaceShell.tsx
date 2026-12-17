@@ -164,6 +164,7 @@ import type { AuthModalMode } from './AuthModal';
 import { getOnboardingStep } from '../lib/onboarding';
 import { HostSetupScreen } from './onboarding/HostSetupScreen';
 import { CleanerSetupScreen } from './onboarding/CleanerSetupScreen';
+import { GettingStartedChecklist } from './onboarding/GettingStartedChecklist';
 
 export type WorkspacePersona = 'str_host' | 'residential' | 'cleaner';
 export type WorkspaceLaunchAction =
@@ -1826,6 +1827,64 @@ export function WorkspaceShell({
     );
   }
 
+  if (onboardingStep === 'checklist' && user && userAccount) {
+    const isCleaner = isCleanerAccountRole(accountRole);
+    const checklistItems = isCleaner
+      ? [
+          {
+            id: 'profile',
+            label: 'Finish your profile',
+            done: Boolean(cleanerProfile?.marketplaceActive && cleanerProfile?.hourlyGuide && cleanerProfile.hourlyGuide > 0),
+            action: () => setCleanerTab('profile'),
+          },
+          {
+            id: 'verify',
+            label: 'Verify your ID',
+            done: cleanerProfile?.backgroundCheckStatus === 'verified',
+            action: () => setShowBgCheckModal(true),
+          },
+          {
+            id: 'browse',
+            label: 'Browse open jobs',
+            done: assignedJobs.length > 0,
+            action: () => setCleanerTab('board'),
+          },
+        ]
+      : [
+          {
+            id: 'property',
+            label: 'Add a property',
+            done: properties.length > 0,
+            action: () => setHostTab('properties'),
+          },
+          {
+            id: 'post',
+            label: 'Post your first clean',
+            done: hostJobs.length > 0,
+            action: () => {
+              setPostPreset(undefined);
+              setShowPostModal(true);
+            },
+          },
+          ...(hostType === 'str_host'
+            ? [
+                {
+                  id: 'calendar',
+                  label: 'Connect Airbnb calendar',
+                  done: properties.some((p) => Boolean(p.icalUrl)),
+                  action: () => openIcalSyncModal(null),
+                },
+              ]
+            : []),
+        ];
+    return (
+      <GettingStartedChecklist
+        persona={isCleaner ? 'cleaner' : 'host'}
+        items={checklistItems}
+      />
+    );
+  }
+
   return (
     <div className="min-h-screen bg-canvas text-ink flex flex-col">
       {/* Modern No-Sidebar Floating Glass Top Bar */}
@@ -2229,7 +2288,7 @@ export function WorkspaceShell({
                       {!loadingData && filteredOpenJobs.length === 0 && (
                         <div className="glass-panel rounded-2xl px-5 py-3.5 flex flex-wrap items-center justify-between gap-3 text-xs text-ink-muted">
                           <span>
-                            No open jobs match your current filters
+                            No open jobs near you yet
                             {stateFilter !== 'ALL' ? ` in ${getStateLabel(stateFilter)}` : ''}
                             {radiusMiles > 0
                               ? ` within ${radiusMiles} mi of ${radiusOriginTown}`
@@ -2293,7 +2352,7 @@ export function WorkspaceShell({
                   ) : filteredOpenJobs.length === 0 ? (
                     <div className="glass-panel rounded-3xl p-10 text-center space-y-3">
                       <p className="text-base font-semibold text-ink">
-                        No open jobs match your current filter
+                        No open jobs near you yet
                       </p>
                       <p className="text-sm text-ink-muted max-w-md mx-auto">
                         Widen your state, city, or distance filters to see more jobs.
@@ -2755,7 +2814,8 @@ export function WorkspaceShell({
                 onOpenAutoSchedule={() => {
                   const target =
                     propertiesForCurrentMode[0] || properties[0];
-                  setAutoSchedulePropId(target?.id || '__first__');
+                  if (!target) return;
+                  setAutoSchedulePropId(target.id);
                   setHostTab('properties');
                   setSelectedJobId(null);
                 }}
@@ -3567,29 +3627,31 @@ export function WorkspaceShell({
         />
       )}
 
-      {/* Simulated Homeowner SMS Live Notification Banner */}
-      <SmsSimulationToast
-        sms={activeToastSms}
-        onDismiss={() => setActiveToastSms(null)}
-        onOpenJob={handleInspectJobFromSms}
-        onOpenInbox={handleOpenSmsInbox}
-      />
-
-      {/* Homeowner SMS Alerts Inbox & Settings Modal */}
-      {showSmsInbox && (
-        <SmsInboxModal
-          isSignedIn={true}
-          prefs={smsPrefs}
-          history={smsHistory}
-          sampleJob={sampleSmsJob}
-          onUpdatePrefs={handleUpdateSmsPrefs}
-          onSendPreviewSms={(evt) => {
-            if (!sampleSmsJob) return;
-            dispatchSimulatedSms(sampleSmsJob, evt, { isPreviewTest: true });
-          }}
-          onInspectJob={handleInspectJobFromSms}
-          onClose={() => setShowSmsInbox(false)}
-        />
+      {/* Simulated SMS – dev only; production texting is via Twilio */}
+      {import.meta.env.DEV && (
+        <>
+          <SmsSimulationToast
+            sms={activeToastSms}
+            onDismiss={() => setActiveToastSms(null)}
+            onOpenJob={handleInspectJobFromSms}
+            onOpenInbox={handleOpenSmsInbox}
+          />
+          {showSmsInbox && (
+            <SmsInboxModal
+              isSignedIn={true}
+              prefs={smsPrefs}
+              history={smsHistory}
+              sampleJob={sampleSmsJob}
+              onUpdatePrefs={handleUpdateSmsPrefs}
+              onSendPreviewSms={(evt) => {
+                if (!sampleSmsJob) return;
+                dispatchSimulatedSms(sampleSmsJob, evt, { isPreviewTest: true });
+              }}
+              onInspectJob={handleInspectJobFromSms}
+              onClose={() => setShowSmsInbox(false)}
+            />
+          )}
+        </>
       )}
 
       {/* Role-Gated Platform Operations Admin Console */}

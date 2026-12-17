@@ -360,3 +360,61 @@ describe('Task 5 – one setup screen', () => {
   });
 });
 
+// ─── Task 6: Getting-started checklist and calmer dashboard ───
+
+const CHECKLIST_SRC = fs.readFileSync('src/components/onboarding/GettingStartedChecklist.tsx', 'utf8');
+
+describe('Task 6 – getting-started checklist and calmer dashboard', () => {
+  it('checklist replaces cockpit for new accounts', () => {
+    assert.ok(
+      WORKSPACE_SRC.includes('GettingStartedChecklist'),
+      'WorkspaceShell should render GettingStartedChecklist'
+    );
+    assert.ok(
+      WORKSPACE_SRC.includes("onboardingStep === 'checklist'"),
+      'WorkspaceShell should gate checklist on onboardingStep === checklist'
+    );
+  });
+
+  it('one Post Clean button in header', () => {
+    const headerBlock = WORKSPACE_SRC.slice(0, WORKSPACE_SRC.indexOf('</header>') + 9);
+    const matches = headerBlock.match(/Post Clean/g) || [];
+    assert.ok(matches.length <= 1, `Expected at most 1 "Post Clean" in header, found ${matches.length}`);
+  });
+
+  it('no silent auto-schedule with __first__', () => {
+    assert.ok(
+      !WORKSPACE_SRC.includes("'__first__'"),
+      'Auto-Schedule should not silently no-op with __first__ fallback'
+    );
+  });
+
+  it('empty job board says "No open jobs near you yet"', () => {
+    assert.ok(
+      WORKSPACE_SRC.includes('No open jobs near you yet'),
+      'Cleaner empty job board should use friendly copy'
+    );
+  });
+
+  it('simulated SMS hidden in production', () => {
+    assert.ok(
+      WORKSPACE_SRC.includes('import.meta.env.DEV'),
+      'SmsSimulationToast/SmsInboxModal should be guarded by import.meta.env.DEV'
+    );
+  });
+
+  it('GettingStartedChecklist component exists with correct interface', () => {
+    assert.ok(
+      CHECKLIST_SRC.includes("persona: 'host' | 'cleaner'"),
+      'GettingStartedChecklist should accept persona prop'
+    );
+    assert.ok(
+      CHECKLIST_SRC.includes('done: boolean'),
+      'Checklist items should have done boolean'
+    );
+    assert.ok(
+      CHECKLIST_SRC.includes('action: () => void'),
+      'Checklist items should have action callback'
+    );
+  });
+});
