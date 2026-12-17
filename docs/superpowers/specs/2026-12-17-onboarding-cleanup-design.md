@@ -50,3 +50,14 @@ before a single property exists. Visitors can't tell what is real or what to do 
 ## Left to the builder
 Exact checklist copy, which existing components host the setup screen, which two fonts (guided by the
 audit), and the precise type scale, all within the goals above.
+
+## Visual direction (added 2026-12-17, Megan)
+Megan likes the ProhostAI look (prohost.ai): "soft UI" SaaS style, but **not as much empty space**.
+- Light warm-gray page background; content sits on white cards with large rounded corners (~16–20px) and very soft shadows instead of hard borders.
+- **Bento grid** of feature cards on the homepage: icon, short title, one line of text; mixed card sizes.
+- **Real product in the hero**: a real LINX screen (or short looping clip) instead of a stock photo. Never fake bookings presented as real; if a screenshot shows data, it is clearly an illustration.
+- **One accent colour** (LINX's existing orange) for primary buttons and highlights; everything else neutral. Keep LINX's navy for dark surfaces.
+- **Pill buttons**; one main action per section ("Get started"), repeated down the page.
+- **Status chips** (small pill with a dot) where they mean something, e.g. "● Verified", "● Available today".
+- **Density: tighter than Prohost.** Section padding about 48–64px desktop / 32–40px phone (not 120px+), card padding 16–20px, 12–16px gaps between cards. Pages should feel full and useful, not airy; no section that is just one sentence floating in white space.
+- Fonts stay as decided: Urbanist headings, Plus Jakarta Sans body (both clean grotesques that suit this style).
