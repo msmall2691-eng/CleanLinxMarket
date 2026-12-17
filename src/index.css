@@ -272,8 +272,50 @@
   box-shadow: var(--linx-card-shadow);
 }
 
+.soft-card-hover {
+  transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 0.25s ease, border-color 0.2s ease;
+}
+
 .soft-card-hover:hover {
   border-color: var(--linx-accent-line);
+  transform: translateY(-3px);
+  box-shadow: 0 14px 32px -16px rgba(15, 23, 42, 0.28), var(--linx-card-shadow);
+}
+
+/* Device-framed product preview in the hero */
+@keyframes phone-rise {
+  0% { opacity: 0; transform: translateY(24px) rotate(-2deg); }
+  100% { opacity: 1; transform: translateY(0) rotate(-2deg); }
+}
+
+.phone-frame {
+  transform: rotate(-2deg);
+  animation: phone-rise 0.9s cubic-bezier(0.16, 1, 0.3, 1) 0.35s both;
+}
+
+/* Audience switch: fade in the sections that change */
+@keyframes audience-swap {
+  0% { opacity: 0; transform: translateY(8px); }
+  100% { opacity: 1; transform: translateY(0); }
+}
+
+.audience-swap {
+  animation: audience-swap 0.4s ease-out both;
+}
+
+/* Sticky header that shrinks on scroll */
+.landing-header {
+  transition: box-shadow 0.25s ease, background-color 0.25s ease, border-color 0.25s ease;
+}
+
+.landing-header-inner {
+  transition: height 0.25s ease;
+}
+
+/* Sign-up progress bar */
+.progress-fill {
+  transition: width 0.6s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 /* Futuristic Frosted Glass Utilities */
@@ -399,6 +441,13 @@
   filter: blur(8px);
 }
 
+/* Once a revealed card has finished its entrance, hover lift should feel quick again */
+.reveal-settled.soft-card-hover {
+  transition: opacity 0.7s ease, transform 0.25s cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 0.25s ease, border-color 0.2s ease;
+  transition-delay: 0s;
+}
+
 /* Hero text stagger entrance */
 @keyframes hero-word-rise {
   from {
@@ -517,6 +566,28 @@
     opacity: 1;
     transform: none;
     filter: none;
+    transition: none;
+  }
+
+  .soft-card-hover,
+  .soft-card-hover:hover {
+    transform: none;
+    transition: border-color 0.2s ease;
+  }
+
+  .phone-frame {
+    animation: none;
+    opacity: 1;
+    transform: rotate(-2deg);
+  }
+
+  .audience-swap {
+    animation: none;
+  }
+
+  .landing-header,
+  .landing-header-inner,
+  .progress-fill {
     transition: none;
   }
 

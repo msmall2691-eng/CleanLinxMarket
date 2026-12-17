@@ -1,9 +1,11 @@
 import heroCottageImg from '../assets/images/hero_maine_cottage_1796825714085.jpg';
 import coastalLighthouseImg from '../assets/images/new_england_lighthouse_1796999312598.jpg';
+import bookingPreviewImg from '../assets/images/booking_flow_preview.webp';
 
 export const ASSETS = {
   heroCottage: heroCottageImg,
   coastalLighthouse: coastalLighthouseImg,
+  bookingPreview: bookingPreviewImg,
   marenPortrait: '/src/assets/images/cleaner_maren_portrait_1796825715236.jpg',
   devonPortrait: '/src/assets/images/cleaner_devon_portrait_1796825715229.jpg',
   sofiaPortrait: '/src/assets/images/cleaner_sofia_portrait_1796825715311.jpg',

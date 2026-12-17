@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { OnboardingProgress } from './OnboardingProgress';
 import { saveCleanerProfile } from '../../services/linxFirestore';
 import { NewEnglandTownOptions } from '../NewEnglandTownOptions';
 import { DEFAULT_WEEKLY_AVAILABILITY } from '../../data/availability';
@@ -64,6 +65,9 @@ export function CleanerSetupScreen({
 
   return (
     <div className="max-w-lg mx-auto px-4 py-12">
+      <div className="mb-8">
+        <OnboardingProgress persona="cleaner" current={2} />
+      </div>
       <h2 className="text-2xl font-semibold text-ink mb-2">Set up your cleaner profile</h2>
       <p className="text-sm text-ink-secondary mb-8">
         Tell us where you work and your rate. You'll appear in search results once you save.
