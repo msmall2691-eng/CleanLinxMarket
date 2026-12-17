@@ -1,19 +1,25 @@
 import { useEffect, useState } from 'react';
 import {
   ArrowRight,
-  Briefcase,
-  Calendar,
   Check,
-  CreditCard,
-  Home,
-  KeyRound,
-  MapPin,
-  ShieldCheck,
-  Zap,
 } from 'lucide-react';
 import { ASSETS } from '../data/assets';
+import { BookingDemo } from './landing/BookingDemo';
+import {
+  CalendarSyncIcon,
+  CardPayoutIcon,
+  CleanerKitIcon,
+  DirectChatIcon,
+  DoorKeyIcon,
+  HomeHostIcon,
+  IdShieldIcon,
+  TownPinIcon,
+} from './landing/LinxIcons';
+import { ServiceMap } from './landing/ServiceMap';
+import { TurnoverTimeline } from './landing/TurnoverTimeline';
 import {
   FIELD_LIMITS,
+  NEW_ENGLAND_LOCATIONS,
   isCleanerAccountRole,
   type LegalDocumentKey,
   type UserRole,
@@ -33,10 +39,10 @@ type Audience = 'both' | 'host' | 'cleaner';
 // (bookingEligibility + marketplaceService), payments run on Stripe Checkout and
 // Connect, and the access doc (address, door code) is readable only once hired.
 const TRUST_POINTS = [
-  { icon: ShieldCheck, title: 'ID checked before booking', detail: 'Cleaners need an approved government ID' },
-  { icon: CreditCard, title: 'Payments through Stripe', detail: 'Card checkout and cleaner payouts' },
-  { icon: KeyRound, title: 'Door codes stay private', detail: 'Shared only with the cleaner you hire' },
-  { icon: MapPin, title: 'Built for Maine & New England', detail: 'Local towns, local pros' },
+  { icon: IdShieldIcon, title: 'ID checked before booking', detail: 'Cleaners need an approved government ID' },
+  { icon: CardPayoutIcon, title: 'Payments through Stripe', detail: 'Card checkout and cleaner payouts' },
+  { icon: DoorKeyIcon, title: 'Door codes stay private', detail: 'Shared only with the cleaner you hire' },
+  { icon: TownPinIcon, title: 'Built for Maine & New England', detail: 'Local towns, local pros' },
 ] as const;
 
 interface LandingOverviewProps {
@@ -394,18 +400,14 @@ export function LandingOverview({
                   >
                     <span className="w-[34%] h-[12px] sm:h-[14px] rounded-full bg-[#0B1220]" />
                   </span>
-                  <img
-                    src={ASSETS.bookingPreview}
-                    alt="The Linx booking screen: booking a specific cleaner, who is eligible for instant booking"
-                    width={720}
-                    height={1480}
-                    loading="eager"
-                    decoding="async"
-                    className="w-full flex-1 min-h-0 object-cover object-top"
-                  />
+                  <BookingDemo />
                 </div>
               </div>
-              <figcaption className="sr-only">Booking a cleaner in the Linx app</figcaption>
+              <figcaption className="sr-only">
+                A short demo of the Linx app: a host picks Sarah, a cleaner eligible for
+                instant booking, for a Saturday turnover at a sample cottage, and the booking
+                is confirmed at $170.
+              </figcaption>
             </figure>
 
             <div className="absolute right-3 bottom-0 sm:right-4 sm:bottom-2 soft-card rounded-2xl px-3.5 py-2.5 sm:px-4 sm:py-3 flex items-center gap-3 max-w-[220px] sm:max-w-[250px] z-10">
@@ -422,7 +424,7 @@ export function LandingOverview({
 
             <div className="hidden sm:flex absolute right-5 top-5 soft-card rounded-full pl-2 pr-3.5 py-1.5 items-center gap-2">
               <span className="w-6 h-6 rounded-full bg-accent-soft text-accent flex items-center justify-center">
-                <MapPin className="w-3.5 h-3.5" aria-hidden="true" />
+                <TownPinIcon className="w-3.5 h-3.5" />
               </span>
               <span className="text-xs font-semibold text-ink">New England pros nearby</span>
             </div>
@@ -483,7 +485,7 @@ export function LandingOverview({
               } text-left transition-all duration-200 hover:shadow-lg hover:-translate-y-0.5 motion-reduce:hover:translate-y-0 cursor-pointer flex items-center gap-4`}
             >
               <span className="w-12 h-12 rounded-2xl bg-surface-solid text-accent border border-accent-line/60 flex items-center justify-center shadow-2xs shrink-0 group-hover:scale-105 transition-transform duration-300">
-                <Home className="w-6 h-6" aria-hidden="true" />
+                <HomeHostIcon className="w-6 h-6" />
               </span>
               <div className="min-w-0 flex-1 space-y-0.5">
                 <p className="font-display text-lg font-semibold text-ink">
@@ -520,7 +522,7 @@ export function LandingOverview({
               }`}
             >
               <span className="w-12 h-12 rounded-2xl bg-surface-solid text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 flex items-center justify-center shadow-2xs shrink-0 group-hover:scale-105 transition-transform duration-300">
-                <Briefcase className="w-6 h-6" aria-hidden="true" />
+                <CleanerKitIcon className="w-6 h-6" />
               </span>
               <div className="min-w-0 flex-1 space-y-0.5">
                 <p className="font-display text-lg font-semibold text-ink">
@@ -591,10 +593,10 @@ export function LandingOverview({
       <section aria-label="Why Linx" className="max-w-[1120px] mx-auto px-6 pt-6 sm:pt-8">
         <div ref={valuePillars.ref} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           {[
-            { icon: ShieldCheck, title: 'Clear Verification', desc: 'Separate ID, background, and insurance checks—plus locked door codes.' },
-            { icon: Zap, title: 'Direct Connections', desc: 'Message and book solo pros directly with transparent platform fees.' },
-            { icon: Calendar, title: 'Smarter Scheduling', desc: 'Instant quotes, weekly cleaner hours, and optional Airbnb & iCal sync.' },
-            { icon: MapPin, title: 'Built for Local Work', desc: 'Live map, distance filters, and reliable New England pros nearby.' },
+            { icon: IdShieldIcon, title: 'Clear Verification', desc: 'Separate ID, background, and insurance checks—plus locked door codes.' },
+            { icon: DirectChatIcon, title: 'Direct Connections', desc: 'Message and book solo pros directly with transparent platform fees.' },
+            { icon: CalendarSyncIcon, title: 'Smarter Scheduling', desc: 'Instant quotes, weekly cleaner hours, and optional Airbnb & iCal sync.' },
+            { icon: TownPinIcon, title: 'Built for Local Work', desc: 'Live map, distance filters, and reliable New England pros nearby.' },
           ].map((pillar, i) => (
             <div
               key={pillar.title}
@@ -616,6 +618,52 @@ export function LandingOverview({
             </div>
             </div>
           ))}
+        </div>
+      </section>
+
+      {/* In practice: a turnover day on the calendar, and the towns on Linx */}
+      <section
+        aria-label="How Linx fits your week"
+        className="max-w-[1120px] mx-auto px-6 pt-4 sm:pt-6"
+      >
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+          <div className="lg:col-span-7 soft-card rounded-3xl p-5 sm:p-7 flex flex-col gap-5">
+            <div className="space-y-2">
+              <p className="inline-flex items-center gap-1.5 rounded-full bg-accent-soft px-3 py-1 text-xs font-semibold text-accent">
+                <CalendarSyncIcon className="w-3.5 h-3.5" />
+                Airbnb, VRBO &amp; iCal sync
+              </p>
+              <h2 className="font-display text-2xl sm:text-[28px] leading-tight font-semibold text-ink">
+                Every checkout lines up with a clean.
+              </h2>
+              <p className="text-sm sm:text-[15px] text-ink-secondary leading-relaxed max-w-[52ch]">
+                Sync your booking calendar and Linx finds the gap between guests, so each clean
+                fits before the next check-in.
+              </p>
+            </div>
+            <TurnoverTimeline />
+            <ul className="mt-auto flex flex-wrap gap-2 text-xs text-ink-secondary">
+              <li className="rounded-full border border-line px-3 py-1">30 min buffer after checkout</li>
+              <li className="rounded-full border border-line px-3 py-1">About 3 hours for 2 bd / 1 ba</li>
+              <li className="rounded-full border border-line px-3 py-1">Same-day turnovers flagged</li>
+            </ul>
+          </div>
+
+          <div className="lg:col-span-5 soft-card rounded-3xl p-5 sm:p-7 flex flex-col gap-4">
+            <div className="space-y-2">
+              <p className="inline-flex items-center gap-1.5 rounded-full bg-accent-soft px-3 py-1 text-xs font-semibold text-accent">
+                <TownPinIcon className="w-3.5 h-3.5" />
+                Where Linx works
+              </p>
+              <h2 className="font-display text-2xl sm:text-[28px] leading-tight font-semibold text-ink">
+                {NEW_ENGLAND_LOCATIONS.length} towns across New England.
+              </h2>
+              <p className="text-sm sm:text-[15px] text-ink-secondary leading-relaxed">
+                From Bar Harbor to Westport. Hosts and cleaners find each other by town and distance.
+              </p>
+            </div>
+            <ServiceMap className="mt-auto mx-auto w-full max-w-[300px]" />
+          </div>
         </div>
       </section>
 
@@ -799,7 +847,7 @@ export function LandingOverview({
                 }
                 className="inline-flex items-center gap-2 px-5 py-3 text-sm font-semibold text-ink bg-surface-solid hover:bg-surface-subtle border border-line rounded-full transition-colors cursor-pointer whitespace-nowrap"
               >
-                <Calendar className="w-4 h-4" aria-hidden="true" />
+                <CalendarSyncIcon className="w-4 h-4" />
                 <span>See Airbnb &amp; iCal Sync</span>
               </button>
             </div>
