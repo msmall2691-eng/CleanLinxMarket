@@ -38,7 +38,6 @@ interface AuthModalProps {
   onSignIn: () => Promise<void>;
   onRetrySessionVerification?: () => Promise<void>;
   onSignOutAndRetry?: () => Promise<void>;
-  onTryDemo: (persona: WorkspacePersona) => void;
 }
 
 const ROLE_OPTIONS: {
@@ -77,7 +76,6 @@ export function AuthModal({
   onSignIn,
   onRetrySessionVerification,
   onSignOutAndRetry,
-  onTryDemo,
 }: AuthModalProps) {
   const [mode, setMode] = useState<AuthModalMode>(initialMode);
   const [roleChoice, setRoleChoice] = useState<AccountRole>(
@@ -458,25 +456,6 @@ export function AuthModal({
                 )}
               </button>
 
-              <div className="pt-2 border-t border-line-soft flex flex-wrap items-center justify-between gap-2 text-xs text-ink-secondary">
-                <span>Want to look around first?</span>
-                <button
-                  type="button"
-                  onClick={() => {
-                    onClose();
-                    onTryDemo(
-                      roleChoice === 'cleaner'
-                        ? 'cleaner'
-                        : initialRole === 'residential'
-                          ? 'residential'
-                          : 'str_host'
-                    );
-                  }}
-                  className="font-semibold text-accent hover:underline cursor-pointer"
-                >
-                  Open Interactive Preview →
-                </button>
-              </div>
             </div>
           )}
         </div>

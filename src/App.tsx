@@ -33,7 +33,6 @@ function LinxAppShell() {
     signOutAndResetAuth,
     completeLegacyRoleMigration,
     logout,
-    setHostType,
   } = useAuth();
 
   const [inWorkspace, setInWorkspace] = useState(false);
@@ -92,9 +91,7 @@ function LinxAppShell() {
             : userAccount.hostType || 'residential';
         setSelectedPersona(customerPersona);
         setLaunchIntent((prev) => ({ action, nonce: prev.nonce + 1 }));
-        if (customerPersona !== userAccount.hostType) {
-          await setHostType(customerPersona);
-        }
+        // Host type changes are handled in account settings, not on persona open
       }
     } else {
       setSelectedPersona(persona);
@@ -179,7 +176,7 @@ function LinxAppShell() {
 
   return (
     <>
-      {inWorkspace ? (
+      {inWorkspace && user && userAccount ? (
         <WorkspaceShell
           initialPersona={selectedPersona}
           launchAction={launchIntent.action}
@@ -217,10 +214,6 @@ function LinxAppShell() {
           onSignIn={handleSignInSubmit}
           onRetrySessionVerification={handleRetrySessionVerification}
           onSignOutAndRetry={signOutAndResetAuth}
-          onTryDemo={(persona) => {
-            setAuthModal((prev) => ({ ...prev, open: false }));
-            void handleOpenPersona(persona);
-          }}
         />
       )}
     </>

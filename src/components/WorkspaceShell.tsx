@@ -2909,7 +2909,7 @@ export function WorkspaceShell({
                 </button>
                 <button
                   type="button"
-                  onClick={() => void logout()}
+                  onClick={() => { void logout().then(() => onReturnHome()); }}
                   title="Sign out"
                   aria-label="Sign out"
                   className="hidden sm:inline-flex p-2 text-ink-secondary hover:text-[#DC2626] dark:hover:text-red-400 rounded-full hover:bg-[#FEF2F2] dark:hover:bg-red-950/50 cursor-pointer"
@@ -4566,7 +4566,7 @@ export function WorkspaceShell({
           account={userAccount}
           email={user?.email || ''}
           onSave={updateAccountSettings}
-          onSignOut={logout}
+          onSignOut={() => logout().then(() => onReturnHome())}
           onClose={() => setShowAccountModal(false)}
         />
       )}
