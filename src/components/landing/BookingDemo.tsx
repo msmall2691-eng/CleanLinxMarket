@@ -22,6 +22,7 @@ export function BookingDemo() {
   const [step, setStep] = useState<number>(0);
   const [animate, setAnimate] = useState(false);
   const [onScreen, setOnScreen] = useState(true);
+  const [pageVisible, setPageVisible] = useState(() => typeof document === 'undefined' || !document.hidden);
 
   useEffect(() => {
     const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)');
@@ -46,13 +47,18 @@ export function BookingDemo() {
   }, []);
 
   useEffect(() => {
-    if (!animate || !onScreen) return;
+    const onVisibility = () => setPageVisible(!document.hidden);
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => document.removeEventListener('visibilitychange', onVisibility);
+  }, []);
+
+  useEffect(() => {
+    if (!animate || !onScreen || !pageVisible) return;
     const id = window.setTimeout(() => {
-      if (document.hidden) return;
       setStep((s) => (s + 1) % STEP_MS.length);
     }, STEP_MS[step]);
     return () => window.clearTimeout(id);
-  }, [animate, onScreen, step]);
+  }, [animate, onScreen, pageVisible, step]);
 
   const selected = step >= 1;
   const pressed = step === 2;
