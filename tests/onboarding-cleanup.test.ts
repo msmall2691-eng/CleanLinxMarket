@@ -270,3 +270,93 @@ describe('Task 4 – three-step sign-up', () => {
     );
   });
 });
+
+// ─── Task 5: One setup screen ───
+
+const ONBOARDING_SRC = fs.readFileSync('src/lib/onboarding.ts', 'utf8');
+const HOST_SETUP_SRC = fs.readFileSync('src/components/onboarding/HostSetupScreen.tsx', 'utf8');
+const CLEANER_SETUP_SRC = fs.readFileSync('src/components/onboarding/CleanerSetupScreen.tsx', 'utf8');
+
+describe('Task 5 – one setup screen', () => {
+  it('getOnboardingStep table', async () => {
+    const { getOnboardingStep } = await import('../src/lib/onboarding.js');
+
+    // customer cases
+    assert.equal(
+      getOnboardingStep({ role: 'customer', propertyCount: 0, jobCount: 0, cleanerActive: false, cleanerHasRate: false }),
+      'host_setup'
+    );
+    assert.equal(
+      getOnboardingStep({ role: 'customer', propertyCount: 1, jobCount: 0, cleanerActive: false, cleanerHasRate: false }),
+      'checklist'
+    );
+    assert.equal(
+      getOnboardingStep({ role: 'customer', propertyCount: 0, jobCount: 3, cleanerActive: false, cleanerHasRate: false }),
+      'ready'
+    );
+    assert.equal(
+      getOnboardingStep({ role: 'customer', propertyCount: 2, jobCount: 5, cleanerActive: false, cleanerHasRate: false }),
+      'ready'
+    );
+
+    // cleaner cases
+    assert.equal(
+      getOnboardingStep({ role: 'cleaner', propertyCount: 0, jobCount: 0, cleanerActive: false, cleanerHasRate: false }),
+      'cleaner_setup'
+    );
+    assert.equal(
+      getOnboardingStep({ role: 'cleaner', propertyCount: 0, jobCount: 0, cleanerActive: true, cleanerHasRate: false }),
+      'cleaner_setup'
+    );
+    assert.equal(
+      getOnboardingStep({ role: 'cleaner', propertyCount: 0, jobCount: 0, cleanerActive: true, cleanerHasRate: true }),
+      'checklist'
+    );
+    assert.equal(
+      getOnboardingStep({ role: 'cleaner', propertyCount: 0, jobCount: 2, cleanerActive: true, cleanerHasRate: true }),
+      'ready'
+    );
+  });
+
+  it('host setup shows save errors', () => {
+    assert.ok(
+      HOST_SETUP_SRC.includes('catch'),
+      'HostSetupScreen should have error handling with try/catch'
+    );
+    assert.ok(
+      HOST_SETUP_SRC.includes('setError'),
+      'HostSetupScreen should render error state'
+    );
+  });
+
+  it('cleaner setup sets marketplaceActive true on save', () => {
+    assert.ok(
+      CLEANER_SETUP_SRC.includes('marketplaceActive: true'),
+      'CleanerSetupScreen should activate the cleaner on save'
+    );
+  });
+
+  it('WorkspaceShell imports and uses onboarding gate', () => {
+    assert.ok(
+      WORKSPACE_SRC.includes("getOnboardingStep"),
+      'WorkspaceShell should import getOnboardingStep'
+    );
+    assert.ok(
+      WORKSPACE_SRC.includes("HostSetupScreen"),
+      'WorkspaceShell should import HostSetupScreen'
+    );
+    assert.ok(
+      WORKSPACE_SRC.includes("CleanerSetupScreen"),
+      'WorkspaceShell should import CleanerSetupScreen'
+    );
+    assert.ok(
+      WORKSPACE_SRC.includes("onboardingStep === 'host_setup'"),
+      'WorkspaceShell should gate on host_setup step'
+    );
+    assert.ok(
+      WORKSPACE_SRC.includes("onboardingStep === 'cleaner_setup'"),
+      'WorkspaceShell should gate on cleaner_setup step'
+    );
+  });
+});
+

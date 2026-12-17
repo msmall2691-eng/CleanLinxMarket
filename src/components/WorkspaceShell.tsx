@@ -161,6 +161,9 @@ import {
 import { sanitizePhotoDrafts } from '../lib/jobPhotos';
 import { computeJobFinancials } from '../lib/earnings';
 import type { AuthModalMode } from './AuthModal';
+import { getOnboardingStep } from '../lib/onboarding';
+import { HostSetupScreen } from './onboarding/HostSetupScreen';
+import { CleanerSetupScreen } from './onboarding/CleanerSetupScreen';
 
 export type WorkspacePersona = 'str_host' | 'residential' | 'cleaner';
 export type WorkspaceLaunchAction =
@@ -1780,6 +1783,48 @@ export function WorkspaceShell({
     setCleanerWeekdayFilter(null);
     handleSelectPersona(next);
   };
+
+  const onboardingStep = useMemo(() => {
+    if (!userAccount || loadingData) return null;
+    return getOnboardingStep({
+      role: isCleanerAccountRole(accountRole) ? 'cleaner' : 'customer',
+      propertyCount: properties.length,
+      jobCount: activeView === 'cleaner' ? assignedJobs.length : hostJobs.length,
+      cleanerActive: Boolean(cleanerProfile?.marketplaceActive),
+      cleanerHasRate: Boolean(cleanerProfile?.hourlyGuide && cleanerProfile.hourlyGuide > 0),
+    });
+  }, [userAccount, loadingData, accountRole, properties.length, activeView, assignedJobs.length, hostJobs.length, cleanerProfile]);
+
+  if (onboardingStep === 'host_setup' && user && userAccount) {
+    return (
+      <HostSetupScreen
+        hostId={user.uid}
+        hostName={userAccount.displayName || user.displayName || 'Host'}
+        setHostType={setHostType}
+        onDone={() => {
+          setLoadingData(true);
+          listHostProperties(user.uid).then((props) => {
+            setFsProperties(props);
+            setLoadingData(false);
+          });
+        }}
+      />
+    );
+  }
+
+  if (onboardingStep === 'cleaner_setup' && user && userAccount) {
+    return (
+      <CleanerSetupScreen
+        uid={user.uid}
+        displayName={userAccount.displayName || user.displayName || 'Cleaner'}
+        photoUrl={user.photoURL || ''}
+        existsAlready={Boolean(cleanerProfile)}
+        onDone={() => {
+          refreshCleanerProfile();
+        }}
+      />
+    );
+  }
 
   return (
     <div className="min-h-screen bg-canvas text-ink flex flex-col">
