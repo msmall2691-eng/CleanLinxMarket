@@ -43,7 +43,6 @@ export interface SignUpWithGoogleOptions {
   role: AccountRole;
   hostType: HostType;
   displayName?: string;
-  homeTown?: string;
   termsAccepted?: boolean;
   termsVersion?: string;
   privacyVersion?: string;
