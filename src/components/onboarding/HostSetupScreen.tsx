@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { OnboardingProgress } from './OnboardingProgress';
 import { createProperty } from '../../services/linxFirestore';
 import { NewEnglandTownOptions } from '../NewEnglandTownOptions';
 import { FIELD_LIMITS } from '../../types/linx';
@@ -52,6 +53,9 @@ export function HostSetupScreen({ hostId, hostName, onDone, setHostType }: HostS
 
   return (
     <div className="max-w-lg mx-auto px-4 py-12">
+      <div className="mb-8">
+        <OnboardingProgress persona="host" current={2} />
+      </div>
       <h2 className="text-2xl font-semibold text-ink mb-2">Set up your first property</h2>
       <p className="text-sm text-ink-secondary mb-8">
         Tell us about the place you need cleaned. You can add details like street address later.

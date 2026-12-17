@@ -1834,18 +1834,21 @@ export function WorkspaceShell({
           {
             id: 'profile',
             label: 'Finish your profile',
+            hint: 'Set your hourly guide and go live so hosts can find you.',
             done: Boolean(cleanerProfile?.marketplaceActive && cleanerProfile?.hourlyGuide && cleanerProfile.hourlyGuide > 0),
             action: () => setCleanerTab('profile'),
           },
           {
             id: 'verify',
             label: 'Verify your ID',
+            hint: 'Hosts can book you once Linx approves your government ID.',
             done: cleanerProfile?.backgroundCheckStatus === 'verified',
             action: () => setShowBgCheckModal(true),
           },
           {
             id: 'browse',
             label: 'Browse open jobs',
+            hint: 'Bid on local cleans that fit your week.',
             done: assignedJobs.length > 0,
             action: () => setCleanerTab('board'),
           },
@@ -1854,12 +1857,14 @@ export function WorkspaceShell({
           {
             id: 'property',
             label: 'Add a property',
+            hint: 'Save the home once and reuse it for every clean.',
             done: properties.length > 0,
             action: () => setHostTab('properties'),
           },
           {
             id: 'post',
             label: 'Post your first clean',
+            hint: 'Pick a date, then take bids or book a cleaner directly.',
             done: hostJobs.length > 0,
             action: () => {
               setPostPreset(undefined);
@@ -1871,6 +1876,7 @@ export function WorkspaceShell({
                 {
                   id: 'calendar',
                   label: 'Connect Airbnb calendar',
+                  hint: 'Bring in your bookings so turnovers line up with checkouts.',
                   done: properties.some((p) => Boolean(p.icalUrl)),
                   action: () => openIcalSyncModal(null),
                 },
