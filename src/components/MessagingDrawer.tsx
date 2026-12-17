@@ -44,13 +44,11 @@ interface MessagingDrawerProps {
   uid: string;
   userName: string;
   activeView: ActiveView;
-  isSandbox: boolean;
   jobs: Job[];
   initialJobId?: string | null;
   messagesByJobId: Record<string, JobMessage[]>;
   readMap: Record<string, number>;
   pendingJobIds?: Set<string>;
-  sandboxAccessByJobId?: Record<string, JobAccessDetails>;
   onMarkThreadRead: (jobId: string) => void;
   onSendMessage: (
     job: Job,
@@ -71,13 +69,11 @@ export function MessagingDrawer({
   open,
   uid,
   activeView,
-  isSandbox,
   jobs,
   initialJobId = null,
   messagesByJobId,
   readMap,
   pendingJobIds,
-  sandboxAccessByJobId,
   onMarkThreadRead,
   onSendMessage,
   onCleanerAdvanceStatus,
@@ -202,7 +198,7 @@ export function MessagingDrawer({
 
   // On-demand Firestore live listener for selected thread if not already tracked in parent active listeners
   useEffect(() => {
-    if (!open || isSandbox || !uid || !selectedJob || selectedJob.isPreviewOnly) return;
+    if (!open || !uid || !selectedJob) return;
     if (pendingJobIds?.has(selectedJob.id)) return;
     if (messagesByJobId[selectedJob.id] !== undefined) return;
 
@@ -226,7 +222,7 @@ export function MessagingDrawer({
       }
     );
     return unsub;
-  }, [open, isSandbox, uid, selectedJob, pendingJobIds, messagesByJobId]);
+  }, [open, uid, selectedJob, pendingJobIds, messagesByJobId]);
 
   const activeMessages = useMemo(
     () => (selectedJob ? mergedMessagesByJobId[selectedJob.id] || [] : []),
@@ -281,10 +277,6 @@ export function MessagingDrawer({
   // Load isolated access details only when user opens Door & Keypad drawer strip
   useEffect(() => {
     if (!open || !showAccessStrip || !selectedJob || !canSeeAccess) return;
-    if (isSandbox) {
-      setAccessDetails(sandboxAccessByJobId?.[selectedJob.id] || null);
-      return;
-    }
     let active = true;
     setLoadingAccess(true);
     fetchJobAccessDetails(selectedJob.id)
@@ -297,7 +289,7 @@ export function MessagingDrawer({
     return () => {
       active = false;
     };
-  }, [open, showAccessStrip, selectedJob, canSeeAccess, isSandbox, sandboxAccessByJobId]);
+  }, [open, showAccessStrip, selectedJob, canSeeAccess]);
 
   const quickPrompts = useMemo(
     () => (selectedJob ? getQuickCoordinationPrompts(roleInThread, selectedJob) : []),
@@ -527,7 +519,7 @@ export function MessagingDrawer({
                       }`}
                     >
                       <div className="flex items-center justify-between gap-2">
-                        <span className="text-[11px] font-medium text-ink-muted truncate">
+                        <span className="text-xs font-medium text-ink-muted truncate">
                           {job.town} ·{' '}
                           <span
                             className={
@@ -540,15 +532,15 @@ export function MessagingDrawer({
                           </span>
                         </span>
                         {unread > 0 ? (
-                          <span className="font-mono tabular-nums text-[11px] font-bold text-[#EA580C] dark:text-[#FB923C] shrink-0">
+                          <span className="font-mono tabular-nums text-xs font-bold text-[#EA580C] dark:text-[#FB923C] shrink-0">
                             {unread} new
                           </span>
                         ) : lastMsg ? (
-                          <span className="font-mono tabular-nums text-[10px] text-ink-muted shrink-0">
+                          <span className="font-mono tabular-nums text-xs text-ink-muted shrink-0">
                             {formatMessageTime(lastMsg)}
                           </span>
                         ) : (
-                          <span className="font-mono tabular-nums text-[10px] text-ink-muted shrink-0">
+                          <span className="font-mono tabular-nums text-xs text-ink-muted shrink-0">
                             {job.scheduledDate.slice(5)}
                           </span>
                         )}
@@ -563,12 +555,12 @@ export function MessagingDrawer({
                       </p>
 
                       {lastMsg ? (
-                        <p className="text-[11px] text-ink-muted truncate">
+                        <p className="text-xs text-ink-muted truncate">
                           {lastMsg.senderId === uid ? 'You: ' : ''}
                           {lastMsg.text}
                         </p>
                       ) : (
-                        <p className="text-[11px] text-ink-muted truncate">
+                        <p className="text-xs text-ink-muted truncate">
                           {formatReadableDate(job.scheduledDate)} · {job.timeWindow}
                         </p>
                       )}
@@ -624,7 +616,7 @@ export function MessagingDrawer({
                         <h3 className="font-display text-base font-bold text-ink truncate">
                           {selectedJob.propertyName} ({selectedJob.town})
                         </h3>
-                        <p className="text-[11px] font-mono tabular-nums text-ink-muted">
+                        <p className="text-xs font-mono tabular-nums text-ink-muted">
                           {formatReadableDate(selectedJob.scheduledDate)} · {selectedJob.timeWindow}
                         </p>
                       </div>
@@ -678,7 +670,7 @@ export function MessagingDrawer({
                               <button
                                 type="button"
                                 onClick={handleCopyGateCode}
-                                className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-medium text-ink bg-surface border border-line rounded-lg hover:border-accent-line cursor-pointer"
+                                className="inline-flex items-center gap-1 px-2 py-1 text-xs font-medium text-ink bg-surface border border-line rounded-lg hover:border-accent-line cursor-pointer"
                               >
                                 {copiedCode ? (
                                   <Check className="w-3 h-3 text-[#059669]" />
@@ -690,7 +682,7 @@ export function MessagingDrawer({
                               <button
                                 type="button"
                                 onClick={() => onOpenJobPanel(selectedJob)}
-                                className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-semibold text-accent bg-surface border border-line rounded-lg hover:border-accent-line cursor-pointer"
+                                className="inline-flex items-center gap-1 px-2 py-1 text-xs font-semibold text-accent bg-surface border border-line rounded-lg hover:border-accent-line cursor-pointer"
                                 title="Open full key handover security guide"
                               >
                                 <span>Guide</span>
@@ -709,7 +701,7 @@ export function MessagingDrawer({
                   {/* Cleaner Real-Time Day-Of Status Check-In Actions Inside Chat */}
                   {isAssignedCleanerOnSelected && onCleanerAdvanceStatus && (
                     <div className="pt-2.5 border-t border-line-soft flex flex-wrap items-center justify-between gap-2">
-                      <span className="text-[11px] font-medium text-ink-muted">
+                      <span className="text-xs font-medium text-ink-muted">
                         Quick status update:
                       </span>
                       <div className="flex flex-wrap items-center gap-2">
@@ -776,7 +768,7 @@ export function MessagingDrawer({
                           key={msg.id}
                           className={`flex flex-col ${mine ? 'items-end' : 'items-start'}`}
                         >
-                          <div className="flex items-center gap-1.5 text-[10px] text-ink-muted mb-1 px-1">
+                          <div className="flex items-center gap-1.5 text-xs text-ink-muted mb-1 px-1">
                             <span className="font-semibold text-ink-secondary">
                               {mine ? 'You' : msg.senderName}
                             </span>
@@ -788,7 +780,7 @@ export function MessagingDrawer({
                             </span>
                           </div>
                           <div
-                            className={`px-3.5 py-2.5 rounded-2xl text-xs sm:text-[13px] max-w-[82%] leading-relaxed whitespace-pre-wrap break-words ${
+                            className={`px-3.5 py-2.5 rounded-2xl text-xs sm:text-sm max-w-[82%] leading-relaxed whitespace-pre-wrap break-words ${
                               mine
                                 ? 'bg-cta text-cta-ink rounded-br-sm'
                                 : 'bg-surface-solid border border-line text-ink rounded-bl-sm'
@@ -815,7 +807,7 @@ export function MessagingDrawer({
                             setChatText(prompt);
                             inputRef.current?.focus();
                           }}
-                          className="px-2.5 py-1 text-[11px] font-medium text-ink-secondary bg-surface-subtle border border-line rounded-lg hover:border-accent-line hover:text-ink transition-colors text-left cursor-pointer"
+                          className="px-2.5 py-1 text-xs font-medium text-ink-secondary bg-surface-subtle border border-line rounded-lg hover:border-accent-line hover:text-ink transition-colors text-left cursor-pointer"
                         >
                           {prompt}
                         </button>

@@ -76,7 +76,7 @@ export function LegalDocumentsModal({
           })}
         </div>
 
-        <div className="px-6 py-5 overflow-y-auto space-y-4 text-xs sm:text-[13px] text-ink-secondary leading-relaxed">
+        <div className="px-6 py-5 overflow-y-auto space-y-4 text-xs sm:text-sm text-ink-secondary leading-relaxed">
           {activeTab === 'terms' && (
             <>
               <h3 className="text-sm font-bold text-ink">1. Marketplace Role &amp; Accounts</h3>
@@ -234,7 +234,7 @@ export function LegalDocumentsModal({
         </div>
 
         <div className="px-6 py-4 border-t border-line-soft flex items-center justify-between gap-3 bg-surface-subtle/60">
-          <p className="text-[11px] text-ink-muted">
+          <p className="text-xs text-ink-muted">
             Questions? Contact support through your verified Linx account.
           </p>
           <button

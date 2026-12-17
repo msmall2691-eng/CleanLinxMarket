@@ -134,7 +134,7 @@ export function RoomPhotoAttachmentEditor({
             <Camera className="w-3.5 h-3.5 text-accent" aria-hidden="true" />
             <span>Rooms &amp; Cleaning Focus Photos (optional)</span>
           </label>
-          <p className="text-[11px] text-ink-muted mt-0.5">
+          <p className="text-xs text-ink-muted mt-0.5">
             Help solo cleaners estimate time accurately by showing key rooms and trouble spots.
           </p>
         </div>
@@ -143,7 +143,7 @@ export function RoomPhotoAttachmentEditor({
           <button
             type="button"
             onClick={() => setShowSamplePresets((v) => !v)}
-            className="inline-flex items-center gap-1 text-[11px] font-semibold text-accent hover:underline cursor-pointer whitespace-nowrap"
+            className="inline-flex items-center gap-1 text-xs font-semibold text-accent hover:underline cursor-pointer whitespace-nowrap"
           >
             <Sparkles className="w-3 h-3" aria-hidden="true" />
             <span>{showSamplePresets ? 'Hide sample rooms' : 'Use sample room photo'}</span>
@@ -157,7 +157,7 @@ export function RoomPhotoAttachmentEditor({
       {/* Collapsible Sample Room Quick-Add Strip */}
       {showSamplePresets && (
         <div className="bg-surface-subtle border border-line rounded-xl p-3 space-y-2">
-          <div className="flex items-center justify-between gap-2 text-[11px] text-ink-muted">
+          <div className="flex items-center justify-between gap-2 text-xs text-ink-muted">
             <span>Quick-attach sample room views for testing or standard walkthroughs</span>
             {remainingSlots === 0 && (
               <span className="font-medium text-accent">Gallery full ({FIELD_LIMITS.jobPhotosMax})</span>
@@ -179,7 +179,7 @@ export function RoomPhotoAttachmentEditor({
                     className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                   />
                 </div>
-                <p className="px-2 py-1.5 text-[11px] font-semibold text-ink truncate">
+                <p className="px-2 py-1.5 text-xs font-semibold text-ink truncate">
                   + {preset.roomLabel}
                 </p>
               </button>
@@ -228,7 +228,7 @@ export function RoomPhotoAttachmentEditor({
                     ? 'Optimizing photos for fast cleaner loading...'
                     : 'Drag room photos here or browse files'}
                 </p>
-                <p className="text-[11px] text-ink-muted mt-0.5">
+                <p className="text-xs text-ink-muted mt-0.5">
                   Attach up to {remainingSlots} more photo{remainingSlots === 1 ? '' : 's'} (kitchen,
                   showers, mudroom, bedrooms). Auto-compressed before saving.
                 </p>
@@ -254,7 +254,7 @@ export function RoomPhotoAttachmentEditor({
       )}
 
       {/* Privacy reminder when attaching photos */}
-      <p className="flex items-center gap-1.5 text-[11px] text-ink-muted">
+      <p className="flex items-center gap-1.5 text-xs text-ink-muted">
         <ShieldAlert className="w-3.5 h-3.5 text-ink-muted shrink-0" aria-hidden="true" />
         <span>
           Privacy tip: For open job postings, avoid photos showing exterior house numbers, mail, or
@@ -280,7 +280,7 @@ export function RoomPhotoAttachmentEditor({
                     alt={`${photo.roomLabel} photo ${idx + 1}`}
                     className="w-full h-full object-cover"
                   />
-                  <span className="absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded bg-black/70 text-white text-[10px] font-mono tabular-nums">
+                  <span className="absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded bg-black/70 text-white text-xs font-mono tabular-nums">
                     #{idx + 1}
                   </span>
                 </div>
@@ -288,7 +288,7 @@ export function RoomPhotoAttachmentEditor({
                 <div className="flex-1 min-w-0 w-full space-y-2">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex items-center gap-2 min-w-0">
-                      <label className="text-[11px] font-medium text-ink-muted shrink-0">
+                      <label className="text-xs font-medium text-ink-muted shrink-0">
                         Room:
                       </label>
                       <select
@@ -356,14 +356,14 @@ export function RoomPhotoAttachmentEditor({
 
                   {suggestions.length > 0 && (
                     <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="text-[10px] text-ink-muted">Quick tags:</span>
+                      <span className="text-xs text-ink-muted">Quick tags:</span>
                       {suggestions.map((tip) => (
                         <button
                           key={tip}
                           type="button"
                           disabled={disabled}
                           onClick={() => handleApplySuggestion(idx, tip)}
-                          className="px-2 py-0.5 text-[11px] font-medium text-ink-secondary bg-surface border border-line hover:border-accent-line hover:text-accent rounded-md transition-colors cursor-pointer"
+                          className="px-2 py-0.5 text-xs font-medium text-ink-secondary bg-surface border border-line hover:border-accent-line hover:text-accent rounded-md transition-colors cursor-pointer"
                         >
                           + {tip}
                         </button>

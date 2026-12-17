@@ -337,7 +337,7 @@ export function JobAccessSecurityModal({
               <span className="p-1.5 rounded-xl bg-accent-soft text-accent border border-accent-line">
                 <ShieldCheck className="w-4 h-4" aria-hidden="true" />
               </span>
-              <span className="text-[11px] font-mono font-semibold uppercase tracking-wider text-accent">
+              <span className="text-xs font-mono font-semibold uppercase tracking-wider text-accent">
                 Private Isolation Subcollection
               </span>
             </div>
@@ -419,7 +419,7 @@ export function JobAccessSecurityModal({
               </button>
             </div>
 
-            <span className="text-[11px] font-mono text-ink-muted hidden sm:inline">
+            <span className="text-xs font-mono text-ink-muted hidden sm:inline">
               Turnover: {formatReadableDate(job.scheduledDate)} ({job.timeWindow})
             </span>
           </div>
@@ -453,7 +453,7 @@ export function JobAccessSecurityModal({
                     }`}
                   >
                     <span className="block font-semibold">🔢 Keypad</span>
-                    <span className="text-[11px] text-ink-muted">Smart lock code</span>
+                    <span className="text-xs text-ink-muted">Smart lock code</span>
                   </button>
                   <button
                     type="button"
@@ -465,7 +465,7 @@ export function JobAccessSecurityModal({
                     }`}
                   >
                     <span className="block font-semibold">📦 Lockbox</span>
-                    <span className="text-[11px] text-ink-muted">Combo on porch</span>
+                    <span className="text-xs text-ink-muted">Combo on porch</span>
                   </button>
                   <button
                     type="button"
@@ -477,7 +477,7 @@ export function JobAccessSecurityModal({
                     }`}
                   >
                     <span className="block font-semibold">🪴 Hidden Key</span>
-                    <span className="text-[11px] text-ink-muted">Secret spot</span>
+                    <span className="text-xs text-ink-muted">Secret spot</span>
                   </button>
                   <button
                     type="button"
@@ -489,7 +489,7 @@ export function JobAccessSecurityModal({
                     }`}
                   >
                     <span className="block font-semibold">🤝 In Person</span>
-                    <span className="text-[11px] text-ink-muted">Host on-site</span>
+                    <span className="text-xs text-ink-muted">Host on-site</span>
                   </button>
                 </div>
               </div>
@@ -513,7 +513,7 @@ export function JobAccessSecurityModal({
                       className="w-full pl-9 pr-3 py-2 text-sm bg-surface-solid border border-line-strong rounded-xl text-ink focus:border-accent focus:ring-1 focus:ring-accent"
                     />
                   </div>
-                  <p className="text-[11px] text-ink-muted">
+                  <p className="text-xs text-ink-muted">
                     Stored in private subcollection. Shown only to {cleanerName}.
                   </p>
                 </div>
@@ -534,7 +534,7 @@ export function JobAccessSecurityModal({
                       className="w-full pl-9 pr-3 py-2 text-sm font-mono font-bold bg-surface-solid border border-line-strong rounded-xl text-ink tracking-wider focus:border-accent focus:ring-1 focus:ring-accent"
                     />
                   </div>
-                  <p className="text-[11px] text-ink-muted">
+                  <p className="text-xs text-ink-muted">
                     Rendered in high-visibility monospace for cleaner arrival.
                   </p>
                 </div>
@@ -585,7 +585,7 @@ export function JobAccessSecurityModal({
                     placeholder="e.g. Mounted to railing on left side of front porch stairs"
                     className="w-full px-3 py-2 text-sm bg-surface-solid border border-line-strong rounded-xl text-ink"
                   />
-                  <p className="text-[11px] text-ink-muted">
+                  <p className="text-xs text-ink-muted">
                     Provide clear visual landmarks so the cleaner finds it immediately in rain or snow.
                   </p>
                 </div>
@@ -654,7 +654,7 @@ export function JobAccessSecurityModal({
               </div>
 
               {/* Character Limit and Firestore Safety Guard */}
-              <div className="flex items-center justify-between text-[11px] text-ink-muted pt-1 border-t border-line-soft">
+              <div className="flex items-center justify-between text-xs text-ink-muted pt-1 border-t border-line-soft">
                 <span>Composed Firestore payload limit</span>
                 <span
                   className={
@@ -733,7 +733,7 @@ export function JobAccessSecurityModal({
 
                 <div className="flex flex-wrap items-center justify-between gap-3 py-2 px-4 bg-surface-solid border border-accent/25 rounded-xl">
                   <div>
-                    <p className="text-[10px] text-ink-muted uppercase font-mono tracking-wider">
+                    <p className="text-xs text-ink-muted uppercase font-mono tracking-wider">
                       Access Code
                     </p>
                     <p className="font-mono text-2xl font-black text-ink tracking-widest mt-0.5">
@@ -763,7 +763,7 @@ export function JobAccessSecurityModal({
                     <button
                       type="button"
                       onClick={() => handleCopy(alarmCode, 'code')}
-                      className="px-2.5 py-1 text-[11px] font-semibold text-ink bg-surface border border-line rounded-lg hover:border-accent-line cursor-pointer"
+                      className="px-2.5 py-1 text-xs font-semibold text-ink bg-surface border border-line rounded-lg hover:border-accent-line cursor-pointer"
                     >
                       Copy Alarm
                     </button>
@@ -785,7 +785,7 @@ export function JobAccessSecurityModal({
                       )}`}
                       target="_blank"
                       rel="noreferrer"
-                      className="inline-flex items-center gap-1 text-[11px] text-accent font-semibold hover:underline"
+                      className="inline-flex items-center gap-1 text-xs text-accent font-semibold hover:underline"
                     >
                       <span>Google Maps</span>
                       <ExternalLink className="w-3 h-3" />
@@ -821,7 +821,7 @@ export function JobAccessSecurityModal({
                   <div className="p-3 bg-surface border border-line-soft rounded-xl text-xs space-y-1">
                     <div className="flex items-center justify-between">
                       <span className="font-semibold text-ink">1. Parking</span>
-                      <span className="text-[11px] text-ink-muted">Arrival</span>
+                      <span className="text-xs text-ink-muted">Arrival</span>
                     </div>
                     <p className="text-ink-secondary">
                       {parkingNotes || 'Park in designated property driveway without blocking traffic.'}
@@ -833,7 +833,7 @@ export function JobAccessSecurityModal({
                     <div className="p-3 bg-surface border border-line-soft rounded-xl text-xs space-y-1">
                       <div className="flex items-center justify-between">
                         <span className="font-semibold text-ink">2. Lockbox Location</span>
-                        <span className="text-[11px] text-accent font-medium">Physical Key</span>
+                        <span className="text-xs text-accent font-medium">Physical Key</span>
                       </div>
                       <p className="text-ink-secondary">
                         {lockboxLocation || 'Check porch or main door frame for lockbox.'}
@@ -847,7 +847,7 @@ export function JobAccessSecurityModal({
                       <span className="font-semibold text-ink">
                         {handoverMethod === 'lockbox' ? '3. Departure & Lockup' : '2. Departure & Lockup'}
                       </span>
-                      <span className="text-[11px] text-ink-muted">Check-out</span>
+                      <span className="text-xs text-ink-muted">Check-out</span>
                     </div>
                     <p className="text-ink-secondary">
                       {keyReturnNotes || 'Lock all doors, return keys to original location, and verify secure latch.'}

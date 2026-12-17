@@ -84,7 +84,6 @@ interface PostJobModalProps {
     access?: JobAccessDetails | null;
     photos?: JobPhotoDraft[];
   };
-  onSandboxCreateJob?: (input: PostJobInput) => Promise<string>;
   onClose: () => void;
   onCreated: (jobId: string) => void;
 }
@@ -97,7 +96,6 @@ export function PostJobModal({
   cleaners,
   existingJobs = [],
   initialPreset,
-  onSandboxCreateJob,
   onClose,
   onCreated,
 }: PostJobModalProps) {
@@ -176,7 +174,7 @@ export function PostJobModal({
 
   // Fetch non-PII schedule busy intervals from backend availability endpoint in live mode
   useEffect(() => {
-    if (bookingPath !== 'direct_cleaner' || !invitedCleanerId || !scheduledDate || onSandboxCreateJob) {
+    if (bookingPath !== 'direct_cleaner' || !invitedCleanerId || !scheduledDate) {
       setCleanerAvailability(null);
       setCleanerSlots([]);
       return;
@@ -220,7 +218,7 @@ export function PostJobModal({
     return () => {
       cancelled = true;
     };
-  }, [bookingPath, invitedCleanerId, scheduledDate, onSandboxCreateJob]);
+  }, [bookingPath, invitedCleanerId, scheduledDate]);
 
   const instantEligibility = useMemo(() => {
     if (bookingPath !== 'direct_cleaner' || !selectedCleaner) return null;
@@ -339,12 +337,6 @@ export function PostJobModal({
         photos,
       };
 
-      if (onSandboxCreateJob) {
-        const id = await onSandboxCreateJob(payload);
-        onCreated(id);
-        return;
-      }
-
       if (targetBookingType === 'instant_book' && selectedCleaner) {
         const res = await createInstantBookingViaBackend({
           cleanerId: selectedCleaner.uid,
@@ -431,7 +423,7 @@ export function PostJobModal({
                 <Sparkles className="w-3.5 h-3.5 text-accent" aria-hidden="true" />
                 <span>Post an Open Job</span>
               </div>
-              <p className="text-[11px] text-ink-muted mt-1">
+              <p className="text-xs text-ink-muted mt-1">
                 Receive applications &amp; quotes from cleaners in your area, then send an offer.
               </p>
             </button>
@@ -449,7 +441,7 @@ export function PostJobModal({
                 <Zap className="w-3.5 h-3.5 text-accent" aria-hidden="true" />
                 <span>Book a Specific Cleaner</span>
               </div>
-              <p className="text-[11px] text-ink-muted mt-1">
+              <p className="text-xs text-ink-muted mt-1">
                 Instant book eligible slots or send a 24-hour direct booking request.
               </p>
             </button>
@@ -505,13 +497,13 @@ export function PostJobModal({
                           ? 'Eligible for Instant Booking (server-validated & double-booking protected)'
                           : 'Manual Cleaner Acceptance Required (24h window)'}
                     </span>
-                    <span className="font-mono text-[11px]">
+                    <span className="font-mono text-xs">
                       {CLEANER_BOOKING_MODE_LABELS[instantEligibility.bookingMode]}
                     </span>
                   </div>
 
                   {!canInstantBook && instantEligibility.reasons.length > 0 && (
-                    <ul className="space-y-0.5 text-[11px] text-ink-muted pl-1">
+                    <ul className="space-y-0.5 text-xs text-ink-muted pl-1">
                       {instantEligibility.reasons.map((reason, idx) => (
                         <li key={idx} className="flex items-start gap-1.5">
                           <AlertCircle className="w-3 h-3 mt-0.5 shrink-0 text-amber-600" aria-hidden="true" />
@@ -526,7 +518,7 @@ export function PostJobModal({
                       <button
                         type="button"
                         onClick={() => setPreferInstantBook(true)}
-                        className={`px-2.5 py-1 text-[11px] font-semibold rounded-lg border cursor-pointer ${
+                        className={`px-2.5 py-1 text-xs font-semibold rounded-lg border cursor-pointer ${
                           preferInstantBook
                             ? 'bg-cta text-cta-ink border-cta'
                             : 'bg-surface-solid text-ink border-line'
@@ -537,7 +529,7 @@ export function PostJobModal({
                       <button
                         type="button"
                         onClick={() => setPreferInstantBook(false)}
-                        className={`px-2.5 py-1 text-[11px] font-semibold rounded-lg border cursor-pointer ${
+                        className={`px-2.5 py-1 text-xs font-semibold rounded-lg border cursor-pointer ${
                           !preferInstantBook
                             ? 'bg-cta text-cta-ink border-cta'
                             : 'bg-surface-solid text-ink border-line'
@@ -797,7 +789,7 @@ export function PostJobModal({
                 <Lock className="w-3.5 h-3.5 text-accent" aria-hidden="true" />
                 Private Address &amp; Entry Code (Hidden Until Confirmed)
               </p>
-              <span className="text-[11px] font-medium text-accent">
+              <span className="text-xs font-medium text-accent">
                 {willUseInstantBook
                   ? 'Unlocks on instant confirmation'
                   : 'Unlocked only after cleaner accepts'}

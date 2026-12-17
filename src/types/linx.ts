@@ -565,7 +565,7 @@ export interface Job {
   stateCode?: string;
   externalBookingUid?: string;
   feedChannel?: 'manual' | 'airbnb' | 'vrbo' | 'google_calendar';
-  isPreviewOnly?: boolean;
+
   createdAt?: Timestamp | unknown;
   updatedAt?: Timestamp | unknown;
 }

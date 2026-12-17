@@ -196,7 +196,7 @@ export function CleanerReviewForm({
           <div key={dim.label} className="flex items-center justify-between gap-2">
             <div className="min-w-0">
               <p className="text-xs font-semibold text-ink">{dim.label}</p>
-              <p className="text-[11px] text-ink-muted truncate">{dim.hint}</p>
+              <p className="text-xs text-ink-muted truncate">{dim.hint}</p>
             </div>
             <InteractiveStarPicker
               value={dim.value}
@@ -244,7 +244,7 @@ export function CleanerReviewForm({
           <label htmlFor="cleaner-review-comment" className="font-semibold text-ink">
             Written review
           </label>
-          <span className="font-mono tabular-nums text-[11px]">
+          <span className="font-mono tabular-nums text-xs">
             {comment.length}/{FIELD_LIMITS.reviewComment}
           </span>
         </div>
@@ -339,7 +339,7 @@ export function ReviewCard({
           <span aria-hidden="true" className="text-ink-muted">·</span>
           <span className="text-ink-muted">{review.town}</span>
         </div>
-        <span className="font-mono tabular-nums text-[11px] text-ink-muted">
+        <span className="font-mono tabular-nums text-xs text-ink-muted">
           {formatReadableDate(review.completedDate)}
         </span>
       </div>
@@ -350,7 +350,7 @@ export function ReviewCard({
         </p>
       )}
 
-      <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11px] text-ink-muted">
+      <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-ink-muted">
         <span>{review.hostType === 'str_host' ? 'Rental Host' : 'Homeowner'}</span>
         <span aria-hidden="true">·</span>
         <span>{CLEAN_TYPE_LABELS[review.cleanType]}</span>

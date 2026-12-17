@@ -46,7 +46,7 @@ export function LegacyRoleMigrationModal({
     >
       <div className="glass-modal rounded-3xl w-full max-w-lg overflow-hidden my-auto">
         <div className="px-6 pt-6 pb-4 border-b border-line-soft space-y-1.5">
-          <div className="inline-flex items-center gap-2 text-[11px] font-mono font-semibold uppercase tracking-wider text-accent">
+          <div className="inline-flex items-center gap-2 text-xs font-mono font-semibold uppercase tracking-wider text-accent">
             <ShieldCheck className="w-3.5 h-3.5" aria-hidden="true" />
             <span>One-Time Account Update</span>
           </div>
@@ -125,13 +125,13 @@ export function LegacyRoleMigrationModal({
                       <div className="flex flex-wrap items-center gap-2">
                         <p className="text-sm font-semibold text-ink">{opt.title}</p>
                         {isSuggested && (
-                          <span className="text-[10px] font-mono font-semibold text-accent uppercase tracking-wide">
+                          <span className="text-xs font-mono font-semibold text-accent uppercase tracking-wide">
                             Suggested from your last view
                           </span>
                         )}
                       </div>
                       <p className="text-xs text-ink-secondary leading-snug">{opt.subtitle}</p>
-                      <p className="text-[11px] font-mono text-ink-muted">{opt.meta}</p>
+                      <p className="text-xs font-mono text-ink-muted">{opt.meta}</p>
                     </div>
                   </div>
                   {active && (
@@ -144,7 +144,7 @@ export function LegacyRoleMigrationModal({
             })}
           </div>
 
-          <p className="text-[11px] text-ink-muted leading-relaxed">
+          <p className="text-xs text-ink-muted leading-relaxed">
             Once confirmed, your account type is locked to keep Customer and Cleaner permissions
             separate. If you ever need the other role, sign up with a separate account.
           </p>

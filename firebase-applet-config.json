@@ -1,12 +1,12 @@
 {
-  "projectId": "northern-dialect-p8spf",
-  "appId": "1:638231787574:web:a3a951296a2c7f54d88097",
-  "apiKey": "AIzaSyCn2D2NZC3c-m985B-zH3KR17LtNXwe6Fk",
-  "authDomain": "northern-dialect-p8spf.firebaseapp.com",
-  "firestoreDatabaseId": "ai-studio-10a1e06c-0ad4-4b0c-b8e0-bf06efe854e5",
-  "storageBucket": "northern-dialect-p8spf.firebasestorage.app",
-  "messagingSenderId": "638231787574",
+  "projectId": "linx-marketplace",
+  "appId": "1:665314598152:web:83a6cf5c4ea77ba9a3a0bd",
+  "apiKey": "AIzaSyB3jLVkukU32FMgR_UmNpf-_xc3INfAMLE",
+  "authDomain": "linx-marketplace.firebaseapp.com",
+  "firestoreDatabaseId": "(default)",
+  "storageBucket": "linx-marketplace.firebasestorage.app",
+  "messagingSenderId": "665314598152",
   "measurementId": "",
-  "oAuthClientId": "638231787574-4336mkviqh3oosjgnt3hhc4103gp7f3n.apps.googleusercontent.com",
+  "oAuthClientId": "",
   "recaptchaSiteKey": ""
 }

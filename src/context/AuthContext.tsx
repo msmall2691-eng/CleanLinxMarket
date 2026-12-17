@@ -18,6 +18,7 @@ import {
   setInMemoryCalendarToken,
 } from '../lib/googleCalendar';
 import {
+  checkUserAccountExists,
   ensureUserAccount,
   getOwnCleanerProfile,
   initializeCleanerProfile,
@@ -25,7 +26,7 @@ import {
   saveCleanerProfile,
   updateUserPreferences,
 } from '../services/linxFirestore';
-import { DEFAULT_WEEKLY_AVAILABILITY } from '../data/maineSeed';
+import { DEFAULT_WEEKLY_AVAILABILITY } from '../data/availability';
 import { todayIsoDate } from '../lib/ical';
 import {
   isCustomerAccountRole,
@@ -42,7 +43,6 @@ export interface SignUpWithGoogleOptions {
   role: AccountRole;
   hostType: HostType;
   displayName?: string;
-  homeTown?: string;
   termsAccepted?: boolean;
   termsVersion?: string;
   privacyVersion?: string;
@@ -76,7 +76,7 @@ interface AuthContextValue {
   clearAuthError: () => void;
   clearCalendarAuthError: () => void;
   signUpWithGoogle: (options: SignUpWithGoogleOptions) => Promise<boolean>;
-  signInWithGoogle: (preferredHostType?: HostType) => Promise<boolean>;
+  signInWithGoogle: (preferredHostType?: HostType) => Promise<boolean | 'needs_signup'>;
   retrySessionVerification: () => Promise<boolean>;
   signOutAndResetAuth: () => Promise<void>;
   completeLegacyRoleMigration: (targetRole: AccountRole) => Promise<void>;
@@ -176,24 +176,23 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
       // Automatically initialize a starter cleaner profile ONLY for new Cleaner accounts
       if (!profile && isNewUser && account.role === 'cleaner') {
-        const homeTown = options?.signup?.homeTown || 'Portland, ME';
         await initializeCleanerProfile(account.displayName);
         await saveCleanerProfile(firebaseUser.uid, true, {
           displayName: account.displayName,
           photoUrl: firebaseUser.photoURL || '',
-          homeTown,
-          serviceTowns: [homeTown],
-          yearsExperience: 2,
+          homeTown: '',
+          serviceTowns: [],
+          yearsExperience: 0,
           languages: ['English'],
-          bringsSupplies: true,
+          bringsSupplies: false,
           supplyNotes: '',
-          bio: `Independent solo cleaner based in ${homeTown}. Direct communication and consistent, reliable cleans.`,
+          bio: '',
           references: [],
           availability: DEFAULT_WEEKLY_AVAILABILITY,
           availabilityUpdatedAt: todayIsoDate(0),
-          hourlyGuide: 48,
+          hourlyGuide: 0,
           bookingMode: 'manual',
-          marketplaceActive: true,
+          marketplaceActive: false,
         });
         profile = await getOwnCleanerProfile(firebaseUser.uid);
       }
@@ -298,7 +297,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
-  const signInWithGoogle = async (preferredHostType?: HostType): Promise<boolean> => {
+  const signInWithGoogle = async (preferredHostType?: HostType): Promise<boolean | 'needs_signup'> => {
     if (isRateLimitActive()) {
       return false;
     }
@@ -313,6 +312,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         const verified = await verifyAuthenticatedSession(result.user, true);
         if (!verified) {
           return false;
+        }
+        const exists = await checkUserAccountExists(result.user.uid);
+        if (!exists) {
+          await signOut(auth);
+          setUser(null);
+          return 'needs_signup';
         }
         const account = await loadUserRecords(result.user, {
           preferredHostType,
@@ -343,7 +348,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (intent?.flow === 'signup' && intent.signup) {
         return signUpWithGoogle(intent.signup);
       }
-      return signInWithGoogle(intent?.preferredHostType);
+      const result = await signInWithGoogle(intent?.preferredHostType);
+      return result === 'needs_signup' ? false : result;
     }
 
     setAuthErrorDetails(null);

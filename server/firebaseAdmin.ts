@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { getApp, getApps, initializeApp, type App } from 'firebase-admin/app';
+import { cert, getApp, getApps, initializeApp, type App, type AppOptions } from 'firebase-admin/app';
 import { getAuth, type Auth } from 'firebase-admin/auth';
 import { getFirestore, type Firestore } from 'firebase-admin/firestore';
 import { OAuth2Client } from 'google-auth-library';
@@ -55,6 +55,77 @@ export function isEmulatorEnvironment(): {
   };
 }
 
+/**
+ * Reads a Google service account key from FIREBASE_SERVICE_ACCOUNT_JSON.
+ * Accepts the raw JSON key file contents or a base64-encoded copy of it, and
+ * tolerates common copy/paste damage (wrapping quotes, real line breaks inside
+ * the private key, escaped quotes).
+ */
+function readServiceAccountFromEnv(): Record<string, string> | null {
+  const raw = (process.env.FIREBASE_SERVICE_ACCOUNT_JSON || '').trim();
+  if (!raw) return null;
+
+  const candidates: string[] = [];
+  const push = (value: string) => {
+    const v = value.trim();
+    if (v && !candidates.includes(v)) candidates.push(v);
+  };
+
+  push(raw);
+  // Wrapped in quotes by the host or the person pasting it.
+  if ((raw.startsWith('"') && raw.endsWith('"')) || (raw.startsWith("'") && raw.endsWith("'"))) {
+    try {
+      const unwrapped = JSON.parse(raw);
+      if (typeof unwrapped === 'string') push(unwrapped);
+    } catch {
+      // not a JSON string literal
+    }
+    push(raw.slice(1, -1));
+  }
+  // Base64-encoded copy of the key file.
+  if (!raw.startsWith('{')) {
+    try {
+      push(Buffer.from(raw, 'base64').toString('utf8'));
+    } catch {
+      // not base64
+    }
+  }
+  // Real line breaks inside the private key string make the JSON invalid;
+  // turn them back into \\n escapes.
+  for (const c of [...candidates]) {
+    push(
+      c.replace(/-----BEGIN PRIVATE KEY-----[\s\S]*?-----END PRIVATE KEY-----(\r?\n)?/, (block) =>
+        block.replace(/\r?\n/g, '\\n')
+      )
+    );
+  }
+
+  for (const candidate of candidates) {
+    try {
+      const parsed = JSON.parse(candidate) as Record<string, string>;
+      if (!parsed || typeof parsed !== 'object' || typeof parsed.private_key !== 'string') continue;
+      // Some hosts store the key with literal "\\n" sequences instead of newlines.
+      parsed.private_key = parsed.private_key.replace(/\\n/g, '\n');
+      return parsed;
+    } catch {
+      // try the next candidate
+    }
+  }
+
+  // Safe diagnostics only: never log the value itself.
+  console.error(
+    '[LINX Auth] FIREBASE_SERVICE_ACCOUNT_JSON is set but could not be parsed.',
+    JSON.stringify({
+      length: raw.length,
+      startsWith: raw.slice(0, 1),
+      endsWith: raw.slice(-1),
+      hasRealNewlines: /\n/.test(raw),
+      hasPrivateKeyField: raw.includes('private_key'),
+    })
+  );
+  return null;
+}
+
 let adminApp: App | null = null;
 let adminDb: Firestore | null = null;
 let adminAuth: Auth | null = null;
@@ -67,7 +138,20 @@ export function getAdminApp(): App {
     adminApp = getApp();
     return adminApp;
   }
-  adminApp = initializeApp(projectId ? { projectId } : undefined);
+  const options: AppOptions = {};
+  if (projectId) options.projectId = projectId;
+  const serviceAccount = readServiceAccountFromEnv();
+  if (serviceAccount) {
+    // Hosts outside Google Cloud (e.g. Railway) have no metadata server, so
+    // Application Default Credentials cannot be found. Use the explicit key.
+    options.credential = cert(serviceAccount);
+    if (!options.projectId && typeof serviceAccount.project_id === 'string') {
+      options.projectId = serviceAccount.project_id;
+    }
+  }
+  const bucket = (process.env.GCS_MEDIA_BUCKET || '').trim();
+  if (bucket) options.storageBucket = bucket;
+  adminApp = initializeApp(Object.keys(options).length > 0 ? options : undefined);
   return adminApp;
 }
 

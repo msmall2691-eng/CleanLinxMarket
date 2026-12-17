@@ -89,7 +89,7 @@ export function isActiveCoordinationJob(job: Job): boolean {
 }
 
 export function canUserMessageJob(job: Job, uid: string): boolean {
-  if (!uid || job.isPreviewOnly || job.status === 'cancelled' || job.status === 'expired') {
+  if (!uid || job.status === 'cancelled' || job.status === 'expired') {
     return false;
   }
   return (

@@ -21,7 +21,6 @@ import {
 } from '../lib/authErrors';
 import { AuthFeedbackAlert } from './AuthFeedbackAlert';
 import { LegalDocumentsModal } from './LegalDocumentsModal';
-import { NewEnglandTownOptions } from './NewEnglandTownOptions';
 import type { WorkspacePersona } from './WorkspaceShell';
 
 export type AuthModalMode = 'signup' | 'signin';
@@ -38,29 +37,24 @@ interface AuthModalProps {
   onSignIn: () => Promise<void>;
   onRetrySessionVerification?: () => Promise<void>;
   onSignOutAndRetry?: () => Promise<void>;
-  onTryDemo: (persona: WorkspacePersona) => void;
 }
 
 const ROLE_OPTIONS: {
   key: AccountRole;
   title: string;
   subtitle: string;
-  meta: string;
   icon: typeof Home;
 }[] = [
   {
     key: 'customer',
-    title: 'Customer',
-    subtitle:
-      'Homeowners, property managers, short-term rental hosts, and commercial property representatives.',
-    meta: 'Manage multiple properties · $0/mo home ($6/booking) · Optional $19/mo STR sync',
+    title: 'I need a cleaner',
+    subtitle: 'Find and book cleaning pros for your home or rental property.',
     icon: Home,
   },
   {
     key: 'cleaner',
-    title: 'Cleaner',
-    subtitle: 'Independent cleaning professionals and solo cleaning businesses.',
-    meta: 'Free to join · 10% platform fee · 100% tips',
+    title: "I'm a cleaner",
+    subtitle: 'Find cleaning work in your area and grow your client base.',
     icon: ClipboardCheck,
   },
 ];
@@ -77,20 +71,18 @@ export function AuthModal({
   onSignIn,
   onRetrySessionVerification,
   onSignOutAndRetry,
-  onTryDemo,
 }: AuthModalProps) {
   const [mode, setMode] = useState<AuthModalMode>(initialMode);
   const [roleChoice, setRoleChoice] = useState<AccountRole>(
     initialRole === 'cleaner' ? 'cleaner' : 'customer'
   );
   const [displayName, setDisplayName] = useState('');
-  const [homeTown, setHomeTown] = useState<string>('Portland, ME');
   const [termsAccepted, setTermsAccepted] = useState(false);
+  const isCleanerRole = roleChoice === 'cleaner';
   const [termsError, setTermsError] = useState(false);
   const [legalModalTab, setLegalModalTab] = useState<LegalDocumentKey | null>(null);
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
 
-  const isCleanerRole = roleChoice === 'cleaner';
 
   const effectiveError = useMemo<AuthErrorFeedback | null>(() => {
     if (authErrorDetails) return authErrorDetails;
@@ -127,12 +119,10 @@ export function AuthModal({
   const isRateLimited = cooldownRemainingSeconds > 0;
 
   const buildSignUpOptions = (): SignUpWithGoogleOptions => {
-    const hostType: HostType = initialRole === 'residential' ? 'residential' : 'str_host';
     return {
       role: roleChoice,
-      hostType,
+      hostType: 'residential' as HostType,
       displayName: displayName.trim() || undefined,
-      homeTown: isCleanerRole ? homeTown : undefined,
       termsAccepted,
       termsVersion: CURRENT_LEGAL_VERSIONS.terms,
       privacyVersion: CURRENT_LEGAL_VERSIONS.privacy,
@@ -299,9 +289,6 @@ export function AuthModal({
                           <div className="min-w-0 space-y-0.5">
                             <p className="text-sm font-semibold text-ink">{opt.title}</p>
                             <p className="text-xs text-ink-secondary leading-snug">{opt.subtitle}</p>
-                            <p className="text-[11px] font-mono tabular-nums text-ink-muted pt-0.5">
-                              {opt.meta}
-                            </p>
                           </div>
                         </div>
                         {active && (
@@ -315,35 +302,18 @@ export function AuthModal({
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div className={isCleanerRole ? '' : 'sm:col-span-2'}>
-                  <label className="block text-xs font-medium text-ink-secondary mb-1">
-                    Your name (optional)
-                  </label>
-                  <input
-                    type="text"
-                    maxLength={80}
-                    value={displayName}
-                    onChange={(e) => setDisplayName(e.target.value)}
-                    placeholder="Defaults to your Google name"
-                    className="w-full px-3.5 py-2.5 text-sm bg-surface-subtle border border-line-strong rounded-xl text-ink"
-                  />
-                </div>
-
-                {isCleanerRole && (
-                  <div>
-                    <label className="block text-xs font-medium text-ink-secondary mb-1">
-                      Home city
-                    </label>
-                    <select
-                      value={homeTown}
-                      onChange={(e) => setHomeTown(e.target.value)}
-                      className="w-full px-3.5 py-2.5 text-sm bg-surface-subtle border border-line-strong rounded-xl text-ink"
-                    >
-                      <NewEnglandTownOptions />
-                    </select>
-                  </div>
-                )}
+              <div>
+                <label className="block text-xs font-medium text-ink-secondary mb-1">
+                  Your name (optional)
+                </label>
+                <input
+                  type="text"
+                  maxLength={80}
+                  value={displayName}
+                  onChange={(e) => setDisplayName(e.target.value)}
+                  placeholder="Defaults to your Google name"
+                  className="w-full px-3.5 py-2.5 text-sm bg-surface-subtle border border-line-strong rounded-xl text-ink"
+                />
               </div>
 
               <div className="space-y-1.5">
@@ -390,7 +360,7 @@ export function AuthModal({
                   </span>
                 </label>
                 {termsError && (
-                  <p className="text-[11px] font-medium text-[#DC2626] dark:text-red-400 pl-6">
+                  <p className="text-xs font-medium text-[#DC2626] dark:text-red-400 pl-6">
                     Please accept the Terms of Service and Privacy Policy to create your account.
                   </p>
                 )}
@@ -420,7 +390,7 @@ export function AuthModal({
                 )}
               </button>
 
-              <p className="text-[11px] text-ink-muted text-center leading-relaxed">
+              <p className="text-xs text-ink-muted text-center leading-relaxed">
                 Uses verified Google Sign-In. Customer and Cleaner accounts are kept separate to
                 protect property access codes and marketplace permissions.
               </p>
@@ -458,25 +428,6 @@ export function AuthModal({
                 )}
               </button>
 
-              <div className="pt-2 border-t border-line-soft flex flex-wrap items-center justify-between gap-2 text-xs text-ink-secondary">
-                <span>Want to look around first?</span>
-                <button
-                  type="button"
-                  onClick={() => {
-                    onClose();
-                    onTryDemo(
-                      roleChoice === 'cleaner'
-                        ? 'cleaner'
-                        : initialRole === 'residential'
-                          ? 'residential'
-                          : 'str_host'
-                    );
-                  }}
-                  className="font-semibold text-accent hover:underline cursor-pointer"
-                >
-                  Open Interactive Preview →
-                </button>
-              </div>
             </div>
           )}
         </div>

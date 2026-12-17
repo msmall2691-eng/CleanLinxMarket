@@ -116,7 +116,7 @@ export function CleanerCertificationsModal({
                     <h3 className="text-sm font-bold text-ink flex items-center gap-2">
                       <span>Eco-Friendly Cleaning Training</span>
                       {eco && (
-                        <span className="text-[10px] font-semibold text-emerald-700 dark:text-emerald-300 bg-emerald-500/20 px-2 py-0.5 rounded-full">
+                        <span className="text-xs font-semibold text-emerald-700 dark:text-emerald-300 bg-emerald-500/20 px-2 py-0.5 rounded-full">
                           Self-Reported
                         </span>
                       )}
@@ -152,7 +152,7 @@ export function CleanerCertificationsModal({
                     <h3 className="text-sm font-bold text-ink flex items-center gap-2">
                       <span>Deep Clean &amp; Turnover Specialty</span>
                       {deep && (
-                        <span className="text-[10px] font-semibold text-sky-700 dark:text-sky-300 bg-sky-500/20 px-2 py-0.5 rounded-full">
+                        <span className="text-xs font-semibold text-sky-700 dark:text-sky-300 bg-sky-500/20 px-2 py-0.5 rounded-full">
                           Self-Reported
                         </span>
                       )}
@@ -188,7 +188,7 @@ export function CleanerCertificationsModal({
                     <h3 className="text-sm font-bold text-ink flex items-center gap-2">
                       <span>OSHA Safety &amp; Hazard Communication</span>
                       {osha && (
-                        <span className="text-[10px] font-semibold text-amber-700 dark:text-amber-300 bg-amber-500/20 px-2 py-0.5 rounded-full">
+                        <span className="text-xs font-semibold text-amber-700 dark:text-amber-300 bg-amber-500/20 px-2 py-0.5 rounded-full">
                           Self-Reported
                         </span>
                       )}

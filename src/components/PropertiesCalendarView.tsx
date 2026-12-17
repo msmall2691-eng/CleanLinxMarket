@@ -37,7 +37,6 @@ import {
 } from '../types/linx';
 import {
   formatReadableDate,
-  generateSampleAirbnbIcs,
   parseAirbnbIcs,
   todayIsoDate,
 } from '../lib/ical';
@@ -51,26 +50,6 @@ import type { GoogleCalendarSyncRule } from '../lib/googleCalendar';
 import type { PostJobInput } from './PostJobModal';
 import { NewEnglandTownOptions } from './NewEnglandTownOptions';
 import { InstantQuoteCalculatorWidget } from './InstantQuoteCalculatorWidget';
-
-export interface SandboxPropertyActions {
-  createProperty: (input: {
-    name: string;
-    town: string;
-    streetAddress: string;
-    gateCode: string;
-    accessNotes: string;
-    beds: number;
-    baths: number;
-    sqft: number;
-    propertyType: PropertyType;
-    icalUrl?: string;
-    defaultPrice: number;
-  }) => Promise<void>;
-  syncTurnovers: (prop: Property, icalUrl: string, events: ParsedTurnoverEvent[]) => Promise<void>;
-  assignDefaultCleaner: (propId: string, cleanerId: string, cleanerName: string) => Promise<void>;
-  updateDefaultPrice: (propId: string, defaultPrice: number) => Promise<void>;
-  deleteProperty: (propId: string) => Promise<void>;
-}
 
 export interface AutoScheduleCustomizePreset {
   property: Property;
@@ -87,7 +66,6 @@ interface PropertiesCalendarViewProps {
   hostType: HostType;
   properties: Property[];
   cleaners: CleanerProfile[];
-  sandboxActions?: SandboxPropertyActions;
   googleCalendarConnected?: boolean;
   googleSyncRules?: GoogleCalendarSyncRule[];
   syncingGoogleNow?: boolean;
@@ -123,7 +101,6 @@ export function PropertiesCalendarView({
   hostType,
   properties,
   cleaners,
-  sandboxActions,
   googleCalendarConnected = false,
   googleSyncRules = [],
   syncingGoogleNow = false,
@@ -384,11 +361,7 @@ export function PropertiesCalendarView({
     setSavingPriceId(prop.id);
     setNotice(null);
     try {
-      if (sandboxActions) {
-        await sandboxActions.updateDefaultPrice(prop.id, clamped);
-      } else {
-        await updatePropertyDefaultPrice(prop.id, clamped);
-      }
+      await updatePropertyDefaultPrice(prop.id, clamped);
       setEditingPriceValue(String(clamped));
       await onRefresh();
       setNotice(`Saved ${prop.name} base rate at $${clamped}. Cleaner nets $${Math.round(clamped * 0.9)} (90%).`);
@@ -416,11 +389,7 @@ export function PropertiesCalendarView({
         icalUrl: isStr ? icalUrl : '',
         defaultPrice: Number(defaultPrice) || 185,
       };
-      if (sandboxActions) {
-        await sandboxActions.createProperty(payload);
-      } else {
-        await createProperty(hostId, payload);
-      }
+      await createProperty(hostId, payload);
       setName('');
       setStreetAddress('');
       setGateCode('');
@@ -442,12 +411,9 @@ export function PropertiesCalendarView({
     setActiveSyncPropId(prop.id);
     setAutoSchedulePropId(null);
     setPricingPropId(null);
-    setSyncIcalUrl(
-      prop.icalUrl || `https://www.airbnb.com/calendar/ical/${prop.id}.ics`
-    );
-    const sampleIcs = generateSampleAirbnbIcs(prop.name);
-    setRawIcsInput(sampleIcs);
-    setParsedEvents(parseAirbnbIcs(sampleIcs));
+    setSyncIcalUrl(prop.icalUrl || '');
+    setRawIcsInput('');
+    setParsedEvents([]);
     setNotice(null);
   };
 
@@ -461,33 +427,29 @@ export function PropertiesCalendarView({
     setNotice(null);
     try {
       const toCreate = parsedEvents.slice(0, 3);
-      if (sandboxActions) {
-        await sandboxActions.syncTurnovers(prop, syncIcalUrl, toCreate);
-      } else {
-        await updatePropertyIcal(prop.id, syncIcalUrl, true);
-        for (const evt of toCreate) {
-          await createJobWithAccess(hostId, hostName, {
-            propertyId: prop.id,
-            propertyName: prop.name,
-            town: prop.town,
-            beds: prop.beds,
-            baths: prop.baths,
-            sqft: prop.sqft,
-            cleanType: 'turnover',
-            scheduledDate: evt.checkoutDate,
-            timeWindow: evt.timeWindow,
-            urgency: evt.sameDayFlip ? 'same_day' : 'standard',
-            postedPrice: prop.defaultPrice,
-            allowBids: true,
-            source: 'airbnb_ical',
-            guestCheckoutNote: evt.note,
-            notes: `Auto-created from Airbnb calendar (${evt.summary}). Strip beds, reset kitchen & baths.`,
-            invitedCleanerId: prop.defaultCleanerId || '',
-            streetAddress: prop.streetAddress,
-            gateCode: prop.gateCode,
-            accessNotes: prop.accessNotes,
-          });
-        }
+      await updatePropertyIcal(prop.id, syncIcalUrl, true);
+      for (const evt of toCreate) {
+        await createJobWithAccess(hostId, hostName, {
+          propertyId: prop.id,
+          propertyName: prop.name,
+          town: prop.town,
+          beds: prop.beds,
+          baths: prop.baths,
+          sqft: prop.sqft,
+          cleanType: 'turnover',
+          scheduledDate: evt.checkoutDate,
+          timeWindow: evt.timeWindow,
+          urgency: evt.sameDayFlip ? 'same_day' : 'standard',
+          postedPrice: prop.defaultPrice,
+          allowBids: true,
+          source: 'airbnb_ical',
+          guestCheckoutNote: evt.note,
+          notes: `Auto-created from Airbnb calendar (${evt.summary}). Strip beds, reset kitchen & baths.`,
+          invitedCleanerId: prop.defaultCleanerId || '',
+          streetAddress: prop.streetAddress,
+          gateCode: prop.gateCode,
+          accessNotes: prop.accessNotes,
+        });
       }
       await onRefresh();
       setActiveSyncPropId(null);
@@ -502,20 +464,12 @@ export function PropertiesCalendarView({
 
   const handleAssignDefaultCleaner = async (prop: Property, cleanerId: string) => {
     const cleaner = cleaners.find((c) => c.uid === cleanerId);
-    if (sandboxActions) {
-      await sandboxActions.assignDefaultCleaner(prop.id, cleanerId, cleaner?.displayName || '');
-    } else {
-      await updatePropertyDefaultCleaner(prop.id, cleanerId, cleaner?.displayName || '');
-    }
+    await updatePropertyDefaultCleaner(prop.id, cleanerId, cleaner?.displayName || '');
     await onRefresh();
   };
 
   const handleDeleteProp = async (propId: string) => {
-    if (sandboxActions) {
-      await sandboxActions.deleteProperty(propId);
-    } else {
-      await deleteHostProperty(propId);
-    }
+    await deleteHostProperty(propId);
     await onRefresh();
   };
 
@@ -819,7 +773,7 @@ export function PropertiesCalendarView({
                 <button
                   type="button"
                   onClick={() => setDefaultPrice(String(addFormSuggestedRate))}
-                  className="text-[11px] font-mono font-semibold text-accent hover:underline cursor-pointer"
+                  className="text-xs font-mono font-semibold text-accent hover:underline cursor-pointer"
                 >
                   Est. ${addFormSuggestedRate}
                 </button>
@@ -847,11 +801,11 @@ export function PropertiesCalendarView({
                   <span className="font-mono tabular-nums text-emerald-600 dark:text-emerald-400 font-semibold text-sm">
                     ${addFormQuote.recommendedUsd}
                   </span>
-                  <span className="text-ink-muted font-normal ml-2 font-mono text-[11px]">
+                  <span className="text-ink-muted font-normal ml-2 font-mono text-xs">
                     (${addFormQuote.rangeLowUsd} – ${addFormQuote.rangeHighUsd} market range)
                   </span>
                 </p>
-                <p className="text-[11px] text-ink-muted">
+                <p className="text-xs text-ink-muted">
                   Based on {Number(sqft) || 1200} sq ft · {beds || 2} bd · {baths || 1} ba (~{addFormQuote.estimatedLabel} solo clean duration · Cleaner nets ${addFormQuote.cleanerNetUsd}).
                 </p>
               </div>
@@ -1152,28 +1106,28 @@ export function PropertiesCalendarView({
                         <button
                           type="button"
                           onClick={() => applyAutoPreset('same_day_flip')}
-                          className="px-2.5 py-1 text-[11px] font-semibold text-ink bg-surface-solid border border-line hover:border-accent-line rounded-full cursor-pointer"
+                          className="px-2.5 py-1 text-xs font-semibold text-ink bg-surface-solid border border-line hover:border-accent-line rounded-full cursor-pointer"
                         >
                           Same-Day Flip (10a → 4p)
                         </button>
                         <button
                           type="button"
                           onClick={() => applyAutoPreset('late_checkout')}
-                          className="px-2.5 py-1 text-[11px] font-semibold text-ink bg-surface-solid border border-line hover:border-accent-line rounded-full cursor-pointer"
+                          className="px-2.5 py-1 text-xs font-semibold text-ink bg-surface-solid border border-line hover:border-accent-line rounded-full cursor-pointer"
                         >
                           Tight Flip (11a → 3p)
                         </button>
                         <button
                           type="button"
                           onClick={() => applyAutoPreset('next_day')}
-                          className="px-2.5 py-1 text-[11px] font-semibold text-ink bg-surface-solid border border-line hover:border-accent-line rounded-full cursor-pointer"
+                          className="px-2.5 py-1 text-xs font-semibold text-ink bg-surface-solid border border-line hover:border-accent-line rounded-full cursor-pointer"
                         >
                           Next-Day Turn
                         </button>
                         <button
                           type="button"
                           onClick={() => applyAutoPreset('open_window')}
-                          className="px-2.5 py-1 text-[11px] font-semibold text-ink bg-surface-solid border border-line hover:border-accent-line rounded-full cursor-pointer"
+                          className="px-2.5 py-1 text-xs font-semibold text-ink bg-surface-solid border border-line hover:border-accent-line rounded-full cursor-pointer"
                         >
                           Open Window
                         </button>
@@ -1184,7 +1138,7 @@ export function PropertiesCalendarView({
                       {/* Left: Checkout / Checkin Controls */}
                       <div className="lg:col-span-7 grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                         <div>
-                          <label className="block text-[11px] font-semibold text-ink-secondary mb-1">
+                          <label className="block text-xs font-semibold text-ink-secondary mb-1">
                             Guest checkout date
                           </label>
                           <input
@@ -1202,7 +1156,7 @@ export function PropertiesCalendarView({
                         </div>
 
                         <div>
-                          <label className="block text-[11px] font-semibold text-ink-secondary mb-1">
+                          <label className="block text-xs font-semibold text-ink-secondary mb-1">
                             Guest checkout time
                           </label>
                           <input
@@ -1214,7 +1168,7 @@ export function PropertiesCalendarView({
                         </div>
 
                         <div>
-                          <label className="block text-[11px] font-semibold text-ink-secondary mb-1">
+                          <label className="block text-xs font-semibold text-ink-secondary mb-1">
                             Next guest check-in
                           </label>
                           <select
@@ -1242,7 +1196,7 @@ export function PropertiesCalendarView({
                           <div className="grid grid-cols-2 gap-2">
                             {checkinMode === 'custom' && (
                               <div>
-                                <label className="block text-[11px] font-semibold text-ink-secondary mb-1">
+                                <label className="block text-xs font-semibold text-ink-secondary mb-1">
                                   Check-in date
                                 </label>
                                 <input
@@ -1255,7 +1209,7 @@ export function PropertiesCalendarView({
                               </div>
                             )}
                             <div className={checkinMode === 'custom' ? '' : 'col-span-2'}>
-                              <label className="block text-[11px] font-semibold text-ink-secondary mb-1">
+                              <label className="block text-xs font-semibold text-ink-secondary mb-1">
                                 Next guest check-in time
                               </label>
                               <input
@@ -1269,7 +1223,7 @@ export function PropertiesCalendarView({
                         )}
 
                         <div>
-                          <label className="block text-[11px] font-semibold text-ink-secondary mb-1">
+                          <label className="block text-xs font-semibold text-ink-secondary mb-1">
                             Turnover buffer (before &amp; after)
                           </label>
                           <select
@@ -1286,7 +1240,7 @@ export function PropertiesCalendarView({
 
                         {checkinMode === 'same_day' && (
                           <div>
-                            <label className="block text-[11px] font-semibold text-ink-secondary mb-1">
+                            <label className="block text-xs font-semibold text-ink-secondary mb-1">
                               Same-day flip premium (+$)
                             </label>
                             <input
@@ -1332,7 +1286,7 @@ export function PropertiesCalendarView({
                           </div>
 
                           {liveTurnoverCalc.windowTooTight && (
-                            <p className="flex items-start gap-1.5 text-[11px] text-amber-200 bg-amber-500/15 border border-amber-400/25 rounded-xl px-3 py-2 leading-snug">
+                            <p className="flex items-start gap-1.5 text-xs text-amber-200 bg-amber-500/15 border border-amber-400/25 rounded-xl px-3 py-2 leading-snug">
                               <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5" aria-hidden="true" />
                               <span>
                                 Available window ({liveTurnoverCalc.availableLabel}) is tighter than the{' '}
@@ -1352,7 +1306,7 @@ export function PropertiesCalendarView({
                                 ${liveTurnoverPricing.postedPrice}
                               </span>
                             </div>
-                            <div className="flex items-center justify-between text-[11px] text-slate-300">
+                            <div className="flex items-center justify-between text-xs text-slate-300">
                               <span>
                                 Cleaner keeps (90% · ~${liveTurnoverPricing.estimatedHourlyNetUsd}/hr)
                               </span>
@@ -1452,7 +1406,7 @@ export function PropertiesCalendarView({
                             {savingPriceId === prop.id ? 'Saving...' : 'Save Rate'}
                           </button>
                         </div>
-                        <p className="text-[11px] text-ink-muted leading-relaxed">
+                        <p className="text-xs text-ink-muted leading-relaxed">
                           Used automatically for 2-click rebooking, Auto-Schedule Turnovers, and calendar sync imports.
                         </p>
                       </div>
@@ -1460,37 +1414,37 @@ export function PropertiesCalendarView({
                       {/* Transparent Split Summary */}
                       <div className="lg:col-span-7 grid grid-cols-1 sm:grid-cols-3 gap-3">
                         <div className="glass-panel rounded-2xl p-4 space-y-1">
-                          <p className="text-[11px] font-semibold text-ink-muted">
+                          <p className="text-xs font-semibold text-ink-muted">
                             Cleaner Take-Home (90%)
                           </p>
                           <p className="font-mono tabular-nums text-xl font-bold text-emerald-600 dark:text-emerald-400">
                             ${editPricing.cleanerNetUsd}
                           </p>
-                          <p className="text-[11px] font-mono tabular-nums text-ink-muted">
+                          <p className="text-xs font-mono tabular-nums text-ink-muted">
                             ~${editPricing.estimatedHourlyNetUsd}/hr · 100% tips
                           </p>
                         </div>
 
                         <div className="glass-panel rounded-2xl p-4 space-y-1">
-                          <p className="text-[11px] font-semibold text-ink-muted">
+                          <p className="text-xs font-semibold text-ink-muted">
                             Linx Cleaner Fee ({editPricing.cleanerFeePct}%)
                           </p>
                           <p className="font-mono tabular-nums text-xl font-bold text-ink">
                             ${editPricing.cleanerFeeUsd}
                           </p>
-                          <p className="text-[11px] text-ink-muted">
+                          <p className="text-xs text-ink-muted">
                             Deducted from payout · $0 on tips
                           </p>
                         </div>
 
                         <div className="glass-panel rounded-2xl p-4 space-y-1">
-                          <p className="text-[11px] font-semibold text-ink-muted">
+                          <p className="text-xs font-semibold text-ink-muted">
                             Your Property Plan
                           </p>
                           <p className="font-mono tabular-nums text-sm font-bold text-ink pt-0.5">
                             {editPricing.hostPlanSummary}
                           </p>
-                          <p className="text-[11px] text-ink-muted leading-snug">
+                          <p className="text-xs text-ink-muted leading-snug">
                             {editPricing.hostPlanSubtext}
                           </p>
                         </div>
@@ -1534,7 +1488,7 @@ export function PropertiesCalendarView({
                             rows={6}
                             value={rawIcsInput}
                             onChange={(e) => setRawIcsInput(e.target.value)}
-                            className="w-full px-3.5 py-2 text-[11px] font-mono bg-surface-solid border border-line-strong rounded-xl text-ink resize-none"
+                            className="w-full px-3.5 py-2 text-xs font-mono bg-surface-solid border border-line-strong rounded-xl text-ink resize-none"
                           />
                         </div>
                         <button
@@ -1573,7 +1527,7 @@ export function PropertiesCalendarView({
                                       {evt.sameDayFlip ? 'Same-day turnover' : 'Standard turnover'}
                                     </span>
                                   </div>
-                                  <p className="text-[11px] text-ink-muted">{evt.note}</p>
+                                  <p className="text-xs text-ink-muted">{evt.note}</p>
                                 </div>
                               ))}
                             </div>
