@@ -204,10 +204,10 @@ export function LedgerView({
   };
 
   return (
-    <div className={`space-y-6 ${activeView === 'cleaner' ? 'max-w-6xl' : 'max-w-5xl'}`}>
+    <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
-          <h1 className="font-display text-2xl font-semibold text-ink">
+          <h1 className="font-display text-2xl sm:text-3xl leading-tight font-semibold text-ink">
             {activeView === 'cleaner'
               ? 'Earnings & Tax Summary'
               : isStrHost

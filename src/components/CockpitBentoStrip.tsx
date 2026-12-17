@@ -338,7 +338,7 @@ export function HostCockpitBento({
           )}
         </div>
 
-        <div className="grid grid-cols-7 gap-2 flex-1">
+        <div className="grid grid-cols-7 gap-1.5 sm:gap-2 flex-1">
           {nextDays.map((day) => {
             const info = dayCounts[day.iso];
             const active = selectedDateFilter === day.iso;
@@ -348,7 +348,7 @@ export function HostCockpitBento({
                 key={day.iso}
                 type="button"
                 onClick={() => onSelectDateFilter(active ? null : day.iso)}
-                className={`rounded-2xl py-3 px-1.5 flex flex-col items-center justify-between gap-2 border transition-all cursor-pointer ${
+                className={`rounded-2xl py-3 px-0.5 sm:px-1.5 min-w-0 flex flex-col items-center justify-between gap-2 border transition-all cursor-pointer ${
                   active
                     ? 'bg-cta border-cta text-cta-ink shadow-[0_0_20px_-4px_rgba(37,99,235,0.45)]'
                     : hasJobs
@@ -357,7 +357,7 @@ export function HostCockpitBento({
                 }`}
               >
                 <span
-                  className={`text-xs font-medium ${
+                  className={`text-xs font-medium tracking-tight sm:tracking-normal ${
                     active
                       ? 'opacity-80'
                       : day.isToday
@@ -621,7 +621,7 @@ export function CleanerCockpitBento({
           </div>
         </div>
 
-        <div className="grid grid-cols-7 gap-2 flex-1">
+        <div className="grid grid-cols-7 gap-1.5 sm:gap-2 flex-1">
           {DAY_LABELS.map(({ key, short }) => {
             const hoursStr = availability?.[key] || '08:00 – 16:00';
             const isOff = hoursStr.toLowerCase() === 'off';
@@ -632,7 +632,7 @@ export function CleanerCockpitBento({
                 key={key}
                 type="button"
                 onClick={() => onSelectWeekdayFilter(active ? null : key)}
-                className={`rounded-2xl py-3 px-1.5 flex flex-col items-center justify-between gap-2 border transition-all cursor-pointer ${
+                className={`rounded-2xl py-3 px-0.5 sm:px-1.5 min-w-0 flex flex-col items-center justify-between gap-2 border transition-all cursor-pointer ${
                   active
                     ? 'bg-cta border-cta text-cta-ink shadow-[0_0_20px_-4px_rgba(37,99,235,0.45)]'
                     : isOff
