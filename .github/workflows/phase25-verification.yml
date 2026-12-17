@@ -37,6 +37,8 @@ jobs:
         run: npm run lint && npm run build
 
       - name: Run backend and marketplace unit/integration tests (no emulator required)
+        env:
+          GOOGLE_APPLICATION_CREDENTIALS: tests/fixtures/dummy-service-account.json
         run: |
           npx tsx --test \
             tests/phase0-phase1-verification.test.ts \

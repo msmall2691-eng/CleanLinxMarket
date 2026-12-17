@@ -565,21 +565,6 @@ export function CleanerCockpitBento({
               )}
             </button>
           )}
-          {onOpenMessagingDrawer && (
-            <button
-              type="button"
-              onClick={onOpenMessagingDrawer}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-white bg-white/10 hover:bg-white/18 rounded-full transition-colors whitespace-nowrap cursor-pointer"
-            >
-              <MessageSquare className="w-3.5 h-3.5 text-[#7DD3FC]" aria-hidden="true" />
-              <span>Chat</span>
-              {unreadMessagesCount > 0 && (
-                <span className="font-mono tabular-nums text-[#FB923C] font-bold">
-                  {unreadMessagesCount}
-                </span>
-              )}
-            </button>
-          )}
           {onOpenInsurance && (
             <button
               type="button"
@@ -606,13 +591,6 @@ export function CleanerCockpitBento({
               </span>
             </button>
           )}
-          <button
-            type="button"
-            onClick={onOpenLedger}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-white bg-white/10 hover:bg-white/18 rounded-full transition-colors whitespace-nowrap cursor-pointer"
-          >
-            <span>Earnings →</span>
-          </button>
         </div>
       </div>
 

@@ -66,7 +66,7 @@ const CLEANER_STEPS = [
   },
   {
     num: '03',
-    title: 'Keep 90% + 100% of direct tips',
+    title: 'Keep 90% + 100% of tips',
     detail: 'Build repeat local clients directly with transparent 10% platform fees and automatic year-end payout logs.',
   },
 ];
@@ -145,7 +145,6 @@ export function LandingOverview({
           </nav>
 
           <div className="flex items-center gap-2.5 shrink-0">
-            <ThemeCustomizer compact />
             {isSignedIn ? (
               <button
                 type="button"
@@ -612,8 +611,8 @@ export function LandingOverview({
                 }
                 className="inline-flex items-center gap-2 px-5 py-3 text-xs font-semibold text-ink bg-surface-solid hover:bg-surface-subtle border border-line rounded-full transition-colors cursor-pointer whitespace-nowrap"
               >
-                <Calendar className="w-3.5 h-3.5 text-accent" aria-hidden="true" />
-                <span>Airbnb &amp; iCal Turnovers</span>
+                <Calendar className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>See Airbnb &amp; iCal Sync</span>
               </button>
             </div>
           </div>

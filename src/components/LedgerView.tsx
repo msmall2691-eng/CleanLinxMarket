@@ -98,6 +98,7 @@ export function LedgerView({
   const totalHostPaid = Math.round((totalGross + totalTips) * 100) / 100;
 
   const strPropertiesCount = properties.filter((p) => p.propertyType === 'airbnb_str').length;
+  const completedJobs = useMemo(() => jobs.filter((j) => j.status === 'completed'), [jobs]);
   const pendingPayout =
     Math.round(
       jobs
@@ -292,9 +293,12 @@ export function LedgerView({
               )}
             </div>
             <div className="glass-panel-glow rounded-2xl p-5">
-              <p className="text-xs font-medium text-ink-muted">Paid turnovers logged</p>
+              <p className="text-xs font-medium text-ink-muted">Turnovers logged</p>
               <p className="font-mono tabular-nums text-2xl font-bold text-ink mt-1">
-                {paidJobs.length}
+                {settledJobs.length}
+              </p>
+              <p className="text-xs text-ink-muted mt-0.5">
+                {paidJobs.length} paid{completedJobs.length > 0 ? ` · ${completedJobs.length} pending` : ''}
               </p>
             </div>
             <div className="glass-panel-glow rounded-2xl p-5">
@@ -309,8 +313,8 @@ export function LedgerView({
                 ${strPropertiesCount * FIELD_LIMITS.strMonthlyFeePerProperty}/mo
               </p>
               <p className="text-xs text-ink-muted mt-0.5">
-                {strPropertiesCount} Airbnb {strPropertiesCount === 1 ? 'listing' : 'listings'} × $
-                {FIELD_LIMITS.strMonthlyFeePerProperty}
+                {strPropertiesCount} synced {strPropertiesCount === 1 ? 'rental' : 'rentals'} × $
+                {FIELD_LIMITS.strMonthlyFeePerProperty} (residential excluded)
               </p>
             </div>
           </>
