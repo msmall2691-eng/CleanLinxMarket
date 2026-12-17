@@ -52,26 +52,6 @@ import type { PostJobInput } from './PostJobModal';
 import { NewEnglandTownOptions } from './NewEnglandTownOptions';
 import { InstantQuoteCalculatorWidget } from './InstantQuoteCalculatorWidget';
 
-export interface SandboxPropertyActions {
-  createProperty: (input: {
-    name: string;
-    town: string;
-    streetAddress: string;
-    gateCode: string;
-    accessNotes: string;
-    beds: number;
-    baths: number;
-    sqft: number;
-    propertyType: PropertyType;
-    icalUrl?: string;
-    defaultPrice: number;
-  }) => Promise<void>;
-  syncTurnovers: (prop: Property, icalUrl: string, events: ParsedTurnoverEvent[]) => Promise<void>;
-  assignDefaultCleaner: (propId: string, cleanerId: string, cleanerName: string) => Promise<void>;
-  updateDefaultPrice: (propId: string, defaultPrice: number) => Promise<void>;
-  deleteProperty: (propId: string) => Promise<void>;
-}
-
 export interface AutoScheduleCustomizePreset {
   property: Property;
   scheduledDate: string;
@@ -87,7 +67,6 @@ interface PropertiesCalendarViewProps {
   hostType: HostType;
   properties: Property[];
   cleaners: CleanerProfile[];
-  sandboxActions?: SandboxPropertyActions;
   googleCalendarConnected?: boolean;
   googleSyncRules?: GoogleCalendarSyncRule[];
   syncingGoogleNow?: boolean;
@@ -123,7 +102,6 @@ export function PropertiesCalendarView({
   hostType,
   properties,
   cleaners,
-  sandboxActions,
   googleCalendarConnected = false,
   googleSyncRules = [],
   syncingGoogleNow = false,
@@ -384,11 +362,7 @@ export function PropertiesCalendarView({
     setSavingPriceId(prop.id);
     setNotice(null);
     try {
-      if (sandboxActions) {
-        await sandboxActions.updateDefaultPrice(prop.id, clamped);
-      } else {
-        await updatePropertyDefaultPrice(prop.id, clamped);
-      }
+      await updatePropertyDefaultPrice(prop.id, clamped);
       setEditingPriceValue(String(clamped));
       await onRefresh();
       setNotice(`Saved ${prop.name} base rate at $${clamped}. Cleaner nets $${Math.round(clamped * 0.9)} (90%).`);
@@ -416,11 +390,7 @@ export function PropertiesCalendarView({
         icalUrl: isStr ? icalUrl : '',
         defaultPrice: Number(defaultPrice) || 185,
       };
-      if (sandboxActions) {
-        await sandboxActions.createProperty(payload);
-      } else {
-        await createProperty(hostId, payload);
-      }
+      await createProperty(hostId, payload);
       setName('');
       setStreetAddress('');
       setGateCode('');
@@ -461,33 +431,29 @@ export function PropertiesCalendarView({
     setNotice(null);
     try {
       const toCreate = parsedEvents.slice(0, 3);
-      if (sandboxActions) {
-        await sandboxActions.syncTurnovers(prop, syncIcalUrl, toCreate);
-      } else {
-        await updatePropertyIcal(prop.id, syncIcalUrl, true);
-        for (const evt of toCreate) {
-          await createJobWithAccess(hostId, hostName, {
-            propertyId: prop.id,
-            propertyName: prop.name,
-            town: prop.town,
-            beds: prop.beds,
-            baths: prop.baths,
-            sqft: prop.sqft,
-            cleanType: 'turnover',
-            scheduledDate: evt.checkoutDate,
-            timeWindow: evt.timeWindow,
-            urgency: evt.sameDayFlip ? 'same_day' : 'standard',
-            postedPrice: prop.defaultPrice,
-            allowBids: true,
-            source: 'airbnb_ical',
-            guestCheckoutNote: evt.note,
-            notes: `Auto-created from Airbnb calendar (${evt.summary}). Strip beds, reset kitchen & baths.`,
-            invitedCleanerId: prop.defaultCleanerId || '',
-            streetAddress: prop.streetAddress,
-            gateCode: prop.gateCode,
-            accessNotes: prop.accessNotes,
-          });
-        }
+      await updatePropertyIcal(prop.id, syncIcalUrl, true);
+      for (const evt of toCreate) {
+        await createJobWithAccess(hostId, hostName, {
+          propertyId: prop.id,
+          propertyName: prop.name,
+          town: prop.town,
+          beds: prop.beds,
+          baths: prop.baths,
+          sqft: prop.sqft,
+          cleanType: 'turnover',
+          scheduledDate: evt.checkoutDate,
+          timeWindow: evt.timeWindow,
+          urgency: evt.sameDayFlip ? 'same_day' : 'standard',
+          postedPrice: prop.defaultPrice,
+          allowBids: true,
+          source: 'airbnb_ical',
+          guestCheckoutNote: evt.note,
+          notes: `Auto-created from Airbnb calendar (${evt.summary}). Strip beds, reset kitchen & baths.`,
+          invitedCleanerId: prop.defaultCleanerId || '',
+          streetAddress: prop.streetAddress,
+          gateCode: prop.gateCode,
+          accessNotes: prop.accessNotes,
+        });
       }
       await onRefresh();
       setActiveSyncPropId(null);
@@ -502,20 +468,12 @@ export function PropertiesCalendarView({
 
   const handleAssignDefaultCleaner = async (prop: Property, cleanerId: string) => {
     const cleaner = cleaners.find((c) => c.uid === cleanerId);
-    if (sandboxActions) {
-      await sandboxActions.assignDefaultCleaner(prop.id, cleanerId, cleaner?.displayName || '');
-    } else {
-      await updatePropertyDefaultCleaner(prop.id, cleanerId, cleaner?.displayName || '');
-    }
+    await updatePropertyDefaultCleaner(prop.id, cleanerId, cleaner?.displayName || '');
     await onRefresh();
   };
 
   const handleDeleteProp = async (propId: string) => {
-    if (sandboxActions) {
-      await sandboxActions.deleteProperty(propId);
-    } else {
-      await deleteHostProperty(propId);
-    }
+    await deleteHostProperty(propId);
     await onRefresh();
   };
 

@@ -51,7 +51,7 @@ function defaultJurisdictionForLocation(loc: string): string {
 }
 
 function getStorageKey(uid: string): string {
-  return `linx_bg_check_record_${uid || 'sandbox'}`;
+  return `linx_bg_check_record_${uid || 'anon'}`;
 }
 
 export function loadBackgroundCheckRecord(uid: string): BackgroundCheckRecord | null {

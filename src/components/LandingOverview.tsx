@@ -9,7 +9,7 @@ import {
   ShieldCheck,
   Zap,
 } from 'lucide-react';
-import { ASSETS } from '../data/maineSeed';
+import { ASSETS } from '../data/assets';
 import {
   FIELD_LIMITS,
   isCleanerAccountRole,

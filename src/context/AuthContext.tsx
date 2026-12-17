@@ -25,7 +25,7 @@ import {
   saveCleanerProfile,
   updateUserPreferences,
 } from '../services/linxFirestore';
-import { DEFAULT_WEEKLY_AVAILABILITY } from '../data/maineSeed';
+import { DEFAULT_WEEKLY_AVAILABILITY } from '../data/availability';
 import { todayIsoDate } from '../lib/ical';
 import {
   isCustomerAccountRole,

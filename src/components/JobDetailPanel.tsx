@@ -67,7 +67,6 @@ import {
   type JobPhoto,
   type JobPhotoDraft,
 } from '../types/linx';
-import { PREVIEW_JOB_PHOTOS } from '../data/maineSeed';
 import { formatReadableDate } from '../lib/ical';
 import { estimateCleanMinutes, formatDurationMinutes } from '../lib/turnoverPricing';
 import { formatExpirationCountdown, isTimestampExpired } from '../lib/slotReservation';
@@ -91,52 +90,6 @@ import { JobAccessSecurityModal } from './JobAccessSecurityModal';
 import { InsuranceBondingBadge } from './InsuranceBondingBadge';
 import { InsuranceBondingModal } from './InsuranceBondingModal';
 
-export interface SandboxJobActions {
-  accessDetails: JobAccessDetails | null;
-  bids: JobBid[];
-  messages: JobMessage[];
-  photos: JobPhoto[];
-  submitBid: (
-    job: Job,
-    bidAmount: number,
-    bidType: 'take_posted' | 'custom_bid',
-    message: string
-  ) => Promise<void>;
-  sendOffer: (jobId: string, bid: JobBid) => Promise<void>;
-  cleanerAccept: (
-    job: Job,
-    agreedPrice: number,
-    bidId?: string
-  ) => Promise<void>;
-  cleanerDecline: (job: Job, bidId?: string) => Promise<void>;
-  markExpired: (job: Job, bidId?: string) => Promise<void>;
-  withdrawBid: (jobId: string, bidId: string) => Promise<void>;
-  updateStatus: (jobId: string, next: 'on_the_way' | 'arrived' | 'completed') => Promise<void>;
-  releasePayment: (jobId: string, tip?: { amount: number; note?: string }) => Promise<void>;
-  sendTip: (jobId: string, tipAmount: number, tipNote?: string) => Promise<void>;
-  reschedule: (
-    jobId: string,
-    input: {
-      scheduledDate: string;
-      timeWindow: string;
-      guestCheckoutNote: string;
-      notes: string;
-      postedPrice: number;
-    }
-  ) => Promise<void>;
-  cancelJob: (jobId: string, slotReservationIds?: string[]) => Promise<void>;
-  sendMessage: (jobId: string, senderRole: 'host' | 'cleaner', text: string) => Promise<void>;
-  addPhoto: (jobId: string, draft: JobPhotoDraft) => Promise<void>;
-  updatePhoto: (
-    jobId: string,
-    photoId: string,
-    patch: { roomLabel: string; focusArea: string; sortOrder: number }
-  ) => Promise<void>;
-  deletePhoto: (jobId: string, photoId: string) => Promise<void>;
-  submitReview: (submission: ReviewFormSubmission) => Promise<CleanerReview>;
-  updateAccessDetails?: (jobId: string, details: Partial<JobAccessDetails>) => Promise<void>;
-}
-
 interface JobDetailPanelProps {
   job: Job;
   currentUid: string;
@@ -155,7 +108,6 @@ interface JobDetailPanelProps {
   onSimulateJobSms?: (job: Job, event: SmsTriggerEvent) => void;
   onOpenGoogleCalendarForJob?: (jobId: string) => void;
   onOpenMessagingDrawer?: (jobId: string) => void;
-  sandboxActions?: SandboxJobActions;
   onClose: () => void;
   onRebookJob: (job: Job, access: JobAccessDetails | null, photos?: JobPhoto[]) => void;
   onJobUpdated: () => void;
@@ -206,7 +158,6 @@ export function JobDetailPanel({
   onSimulateJobSms,
   onOpenGoogleCalendarForJob,
   onOpenMessagingDrawer,
-  sandboxActions,
   onClose,
   onRebookJob,
   onJobUpdated,
@@ -278,13 +229,8 @@ export function JobDetailPanel({
 
   // Fetch isolated street address & gate code only when authorized
   useEffect(() => {
-    if (sandboxActions) {
-      setAccessDetails(canSeeAccess ? sandboxActions.accessDetails : null);
-      setLoadingAccess(false);
-      return;
-    }
     let active = true;
-    if (!canSeeAccess || job.isPreviewOnly || isPendingServerSync) {
+    if (!canSeeAccess || isPendingServerSync) {
       setAccessDetails(null);
       return;
     }
@@ -299,15 +245,11 @@ export function JobDetailPanel({
     return () => {
       active = false;
     };
-  }, [job.id, canSeeAccess, job.status, job.isPreviewOnly, isPendingServerSync, sandboxActions]);
+  }, [job.id, canSeeAccess, job.status, isPendingServerSync]);
 
   // Live subscription to bids for this job
   useEffect(() => {
-    if (sandboxActions) {
-      setBids(sandboxActions.bids);
-      return;
-    }
-    if (!currentUid || job.isPreviewOnly || isPendingServerSync) return;
+    if (!currentUid || isPendingServerSync) return;
     const path = `jobs/${job.id}/bids`;
     const filterField = isHost ? 'hostId' : 'cleanerId';
     const q = query(
@@ -325,15 +267,11 @@ export function JobDetailPanel({
       }
     );
     return unsub;
-  }, [job.id, currentUid, isHost, job.isPreviewOnly, isPendingServerSync, sandboxActions]);
+  }, [job.id, currentUid, isHost, isPendingServerSync]);
 
   // Live subscription to messages for this job
   useEffect(() => {
-    if (sandboxActions) {
-      setMessages(canMessage ? sandboxActions.messages : []);
-      return;
-    }
-    if (!currentUid || !canMessage || job.isPreviewOnly || isPendingServerSync) {
+    if (!currentUid || !canMessage || isPendingServerSync) {
       setMessages([]);
       return;
     }
@@ -353,20 +291,10 @@ export function JobDetailPanel({
       }
     );
     return unsub;
-  }, [job.id, currentUid, canMessage, job.isPreviewOnly, isPendingServerSync, sandboxActions]);
+  }, [job.id, currentUid, canMessage, isPendingServerSync]);
 
   // Live subscription / lookup for room & cleaning focus-area photos
   useEffect(() => {
-    if (sandboxActions) {
-      setPhotos(sandboxActions.photos);
-      setLoadingPhotos(false);
-      return;
-    }
-    if (job.isPreviewOnly) {
-      setPhotos(PREVIEW_JOB_PHOTOS[job.id] || []);
-      setLoadingPhotos(false);
-      return;
-    }
     if (!currentUid || isPendingServerSync) {
       setPhotos([]);
       setLoadingPhotos(false);
@@ -406,7 +334,7 @@ export function JobDetailPanel({
       }
     );
     return unsub;
-  }, [job.id, job.status, isHost, isAssignedCleaner, currentUid, job.isPreviewOnly, isPendingServerSync, sandboxActions]);
+  }, [job.id, job.status, isHost, isAssignedCleaner, currentUid, isPendingServerSync]);
 
   const myExistingBid = bids.find((b) => b.cleanerId === currentUid);
 
@@ -425,28 +353,24 @@ export function JobDetailPanel({
           ? 'Available during your posted window at the posted price.'
           : `Offering $${amount} for this scope.`);
 
-      if (sandboxActions) {
-        await sandboxActions.submitBid(job, amount, bidMode, msg);
-      } else {
-        await submitJobBid(
-          job,
-          {
-            uid: currentUid,
-            displayName: cleanerProfile?.displayName || currentUserName,
-            idVerified: cleanerProfile?.idVerified ?? false,
-            backgroundChecked: cleanerProfile?.backgroundCheckStatus === 'verified',
-            isInsured: cleanerProfile?.insuranceStatus === 'verified',
-            insuranceBonded: Boolean(cleanerProfile?.insuranceBonded),
-            insuranceCarrier: cleanerProfile?.insuranceCarrier,
-            insuranceCoverageLimit: cleanerProfile?.insuranceCoverageLimit,
-            yearsExperience: cleanerProfile?.yearsExperience ?? 1,
-            bringsSupplies: cleanerProfile?.bringsSupplies ?? true,
-          },
-          amount,
-          bidMode,
-          msg
-        );
-      }
+      await submitJobBid(
+        job,
+        {
+          uid: currentUid,
+          displayName: cleanerProfile?.displayName || currentUserName,
+          idVerified: cleanerProfile?.idVerified ?? false,
+          backgroundChecked: cleanerProfile?.backgroundCheckStatus === 'verified',
+          isInsured: cleanerProfile?.insuranceStatus === 'verified',
+          insuranceBonded: Boolean(cleanerProfile?.insuranceBonded),
+          insuranceCarrier: cleanerProfile?.insuranceCarrier,
+          insuranceCoverageLimit: cleanerProfile?.insuranceCoverageLimit,
+          yearsExperience: cleanerProfile?.yearsExperience ?? 1,
+          bringsSupplies: cleanerProfile?.bringsSupplies ?? true,
+        },
+        amount,
+        bidMode,
+        msg
+      );
       setBidMessage('');
       setActionNotice(
         bidMode === 'take_posted'
@@ -464,11 +388,7 @@ export function JobDetailPanel({
     setActionNotice(null);
     setActionError(null);
     try {
-      if (sandboxActions) {
-        await sandboxActions.sendOffer(job.id, bid);
-      } else {
-        await sendOfferToApplicant(job.id, bid, job.scheduledDate);
-      }
+      await sendOfferToApplicant(job.id, bid, job.scheduledDate);
       setActionNotice(
         `Offer sent to ${bid.cleanerName} ($${bid.bidAmount}). Your job stays open until they accept—if they decline or it expires, other applicants remain eligible.`
       );
@@ -488,18 +408,14 @@ export function JobDetailPanel({
       const offerBid = myExistingBid?.status === 'offer_sent' ? myExistingBid : undefined;
       const agreedPrice = offerBid ? offerBid.bidAmount : job.postedPrice;
       const cleanerDisplayName = cleanerProfile?.displayName || currentUserName;
-      if (sandboxActions) {
-        await sandboxActions.cleanerAccept(job, agreedPrice, offerBid?.id);
-      } else {
-        await cleanerAcceptBooking(
-          job,
-          currentUid,
-          cleanerDisplayName,
-          agreedPrice,
-          offerBid?.id,
-          []
-        );
-      }
+      await cleanerAcceptBooking(
+        job,
+        currentUid,
+        cleanerDisplayName,
+        agreedPrice,
+        offerBid?.id,
+        []
+      );
       setActionNotice(
         `Booking confirmed at $${agreedPrice}. Your calendar slot is reserved and property entry details are now unlocked.`
       );
@@ -517,11 +433,7 @@ export function JobDetailPanel({
     setActionError(null);
     try {
       const offerBid = myExistingBid?.status === 'offer_sent' ? myExistingBid : undefined;
-      if (sandboxActions) {
-        await sandboxActions.cleanerDecline(job, offerBid?.id);
-      } else {
-        await cleanerDeclineBooking(job, offerBid?.id);
-      }
+      await cleanerDeclineBooking(job, offerBid?.id);
       setActionNotice(
         job.status === 'pending_acceptance'
           ? 'Direct booking request declined.'
@@ -540,11 +452,7 @@ export function JobDetailPanel({
     setActionNotice(null);
     setActionError(null);
     try {
-      if (sandboxActions) {
-        await sandboxActions.markExpired(job, bidId);
-      } else {
-        await markBookingOrOfferExpired(job, bidId);
-      }
+      await markBookingOrOfferExpired(job, bidId);
       setActionNotice(
         job.status === 'pending_acceptance'
           ? 'Request marked as expired.'
@@ -563,11 +471,7 @@ export function JobDetailPanel({
     setActionNotice(null);
     setActionError(null);
     try {
-      if (sandboxActions) {
-        await sandboxActions.withdrawBid(job.id, bidId);
-      } else {
-        await withdrawJobBid(job.id, bidId);
-      }
+      await withdrawJobBid(job.id, bidId);
       setActionNotice('Your application has been withdrawn.');
       onJobUpdated();
     } catch (err) {
@@ -581,11 +485,7 @@ export function JobDetailPanel({
     setSubmittingAction(true);
     setActionNotice(null);
     try {
-      if (sandboxActions) {
-        await sandboxActions.updateStatus(job.id, next);
-      } else {
-        await updateJobExecutionStatus(job.id, next);
-      }
+      await updateJobExecutionStatus(job.id, next);
       if (next === 'on_the_way' || next === 'arrived') {
         onStatusSmsTriggered?.(job, next);
       }
@@ -627,11 +527,7 @@ export function JobDetailPanel({
         existingTip === 0 && resolvedReleaseTip >= FIELD_LIMITS.tipMin
           ? { amount: resolvedReleaseTip, note: releaseTipNote }
           : undefined;
-      if (sandboxActions) {
-        await sandboxActions.releasePayment(job.id, tipPayload);
-      } else {
-        await releaseJobPayment(job.id, tipPayload, job);
-      }
+      await releaseJobPayment(job.id, tipPayload, job);
       setActionNotice(
         tipPayload
           ? `Payment released with a $${tipPayload.amount.toFixed(2)} direct tip (100% to ${job.assignedCleanerName || 'your cleaner'}) and logged to payment history.`
@@ -667,11 +563,7 @@ export function JobDetailPanel({
     setSubmittingAction(true);
     setActionNotice(null);
     try {
-      if (sandboxActions) {
-        await sandboxActions.sendTip(job.id, amount, note);
-      } else {
-        await sendJobTip(job.id, amount, note, job);
-      }
+      await sendJobTip(job.id, amount, note, job);
       setActionNotice(
         `Sent $${amount.toFixed(2)} direct tip to ${job.assignedCleanerName || 'your cleaner'} ($0 Linx fee).`
       );
@@ -694,11 +586,7 @@ export function JobDetailPanel({
         notes: editNotes,
         postedPrice: Number(editPrice) || job.postedPrice,
       };
-      if (sandboxActions) {
-        await sandboxActions.reschedule(job.id, payload);
-      } else {
-        await rescheduleJob(job.id, payload, job.status);
-      }
+      await rescheduleJob(job.id, payload, job.status);
       setShowReschedule(false);
       setActionNotice(
         job.status === 'hired'
@@ -721,11 +609,7 @@ export function JobDetailPanel({
     setSubmittingAction(true);
     setActionError(null);
     try {
-      if (sandboxActions) {
-        await sandboxActions.cancelJob(job.id, job.slotReservationIds);
-      } else {
-        await cancelHostJob(job.id, job.slotReservationIds || []);
-      }
+      await cancelHostJob(job.id, job.slotReservationIds || []);
       setActionNotice('Job cancelled and any reserved calendar slots were released.');
       onJobUpdated();
     } catch (err) {
@@ -742,17 +626,13 @@ export function JobDetailPanel({
     try {
       const role: 'host' | 'cleaner' =
         activeView === 'cleaner' && isAssignedCleaner ? 'cleaner' : isHost ? 'host' : 'cleaner';
-      if (sandboxActions) {
-        await sandboxActions.sendMessage(job.id, role, chatText);
-      } else {
-        await sendJobMessage(
-          job.id,
-          currentUid,
-          role === 'cleaner' ? cleanerProfile?.displayName || currentUserName : currentUserName,
-          role,
-          chatText
-        );
-      }
+      await sendJobMessage(
+        job.id,
+        currentUid,
+        role === 'cleaner' ? cleanerProfile?.displayName || currentUserName : currentUserName,
+        role,
+        chatText
+      );
       setChatText('');
     } finally {
       setSendingMsg(false);
@@ -766,7 +646,7 @@ export function JobDetailPanel({
       setCopiedCode(true);
       setTimeout(() => setCopiedCode(false), 1800);
     } catch {
-      // Clipboard blocked in sandbox
+      // Clipboard may be blocked
     }
   };
 
@@ -777,19 +657,11 @@ export function JobDetailPanel({
     notifyInChat?: boolean;
     chatMessageText?: string;
   }) => {
-    if (sandboxActions?.updateAccessDetails) {
-      await sandboxActions.updateAccessDetails(job.id, {
-        streetAddress: updated.streetAddress,
-        gateCode: updated.gateCode,
-        accessNotes: updated.accessNotes,
-      });
-    } else {
-      await updateJobAccessDetails(job.id, {
-        streetAddress: updated.streetAddress,
-        gateCode: updated.gateCode,
-        accessNotes: updated.accessNotes,
-      });
-    }
+    await updateJobAccessDetails(job.id, {
+      streetAddress: updated.streetAddress,
+      gateCode: updated.gateCode,
+      accessNotes: updated.accessNotes,
+    });
 
     setAccessDetails((prev) => ({
       ...(prev || {
@@ -804,17 +676,13 @@ export function JobDetailPanel({
     }));
 
     if (updated.notifyInChat && updated.chatMessageText) {
-      if (sandboxActions) {
-        await sandboxActions.sendMessage(job.id, 'host', updated.chatMessageText);
-      } else {
-        await sendJobMessage(
-          job.id,
-          currentUid,
-          currentUserName,
-          'host',
-          updated.chatMessageText
-        );
-      }
+      await sendJobMessage(
+        job.id,
+        currentUid,
+        currentUserName,
+        'host',
+        updated.chatMessageText
+      );
     }
 
     setActionNotice('Key handover and gate access details securely saved.');
@@ -825,22 +693,18 @@ export function JobDetailPanel({
     setSubmittingAction(true);
     setActionNotice(null);
     try {
-      if (sandboxActions) {
-        await sandboxActions.submitReview(submission);
-      } else {
-        await submitCleanerReview({
-          job,
-          hostId: currentUid,
-          hostName: currentUserName,
-          hostType,
-          rating: submission.rating,
-          thoroughnessRating: submission.thoroughnessRating,
-          punctualityRating: submission.punctualityRating,
-          communicationRating: submission.communicationRating,
-          wouldRebook: submission.wouldRebook,
-          comment: submission.comment,
-        });
-      }
+      await submitCleanerReview({
+        job,
+        hostId: currentUid,
+        hostName: currentUserName,
+        hostType,
+        rating: submission.rating,
+        thoroughnessRating: submission.thoroughnessRating,
+        punctualityRating: submission.punctualityRating,
+        communicationRating: submission.communicationRating,
+        wouldRebook: submission.wouldRebook,
+        comment: submission.comment,
+      });
       setActionNotice(
         `Verified ${submission.rating}-star review published for ${job.assignedCleanerName}.`
       );
@@ -853,7 +717,6 @@ export function JobDetailPanel({
   const canEditHostPhotos =
     activeView === 'host' &&
     isHost &&
-    !job.isPreviewOnly &&
     ['open', 'pending_acceptance', 'hired'].includes(job.status);
 
   const handleAddGalleryPhotos = async (drafts: JobPhotoDraft[]) => {
@@ -863,11 +726,7 @@ export function JobDetailPanel({
     for (const draft of drafts) {
       if (runningTotal >= FIELD_LIMITS.jobPhotosMax) break;
       runningTotal += 1;
-      if (sandboxActions) {
-        await sandboxActions.addPhoto(job.id, draft);
-      } else {
-        await addJobPhoto(job.id, currentUid, draft, nextSort, runningTotal);
-      }
+      await addJobPhoto(job.id, currentUid, draft, nextSort, runningTotal);
       nextSort += 1;
     }
     onJobUpdated();
@@ -878,22 +737,14 @@ export function JobDetailPanel({
     patch: { roomLabel: string; focusArea: string; sortOrder: number }
   ) => {
     if (!canEditHostPhotos) return;
-    if (sandboxActions) {
-      await sandboxActions.updatePhoto(job.id, photoId, patch);
-    } else {
-      await updateJobPhotoMeta(job.id, photoId, patch);
-    }
+    await updateJobPhotoMeta(job.id, photoId, patch);
     onJobUpdated();
   };
 
   const handleDeleteGalleryPhoto = async (photoId: string) => {
     if (!canEditHostPhotos) return;
     const nextTotal = Math.max(0, photos.length - 1);
-    if (sandboxActions) {
-      await sandboxActions.deletePhoto(job.id, photoId);
-    } else {
-      await deleteJobPhoto(job.id, photoId, nextTotal);
-    }
+    await deleteJobPhoto(job.id, photoId, nextTotal);
     onJobUpdated();
   };
 
@@ -915,7 +766,6 @@ export function JobDetailPanel({
   const isCleanerPendingDecision =
     activeView === 'cleaner' &&
     isInvitedCleaner &&
-    !job.isPreviewOnly &&
     (job.status === 'pending_acceptance' ||
       (job.status === 'open' &&
         (Boolean(job.selectedBidId) || myExistingBid?.status === 'offer_sent')));
@@ -991,7 +841,7 @@ export function JobDetailPanel({
         </div>
 
         <div className="flex items-center gap-1.5 shrink-0">
-          {canMessage && !job.isPreviewOnly && onOpenMessagingDrawer && (
+          {canMessage && onOpenMessagingDrawer && (
             <button
               type="button"
               onClick={() => onOpenMessagingDrawer(job.id)}
@@ -1184,7 +1034,6 @@ export function JobDetailPanel({
         {/* PRIMARY ACTION: CLEANER BID / TAKE FORM ON OPEN JOBS */}
         {activeView === 'cleaner' &&
           job.status === 'open' &&
-          !job.isPreviewOnly &&
           !isCleanerPendingDecision && (
           <div className="bg-surface-subtle/80 border border-line rounded-2xl p-4 space-y-3">
             {myExistingBid ? (
@@ -1413,37 +1262,29 @@ export function JobDetailPanel({
                 )}
 
                 <div className="flex flex-wrap items-center gap-2.5">
-                  {!sandboxActions && (
-                    <button
-                      type="button"
-                      disabled={submittingAction || creatingStripeCheckout}
-                      onClick={() => void handleStartStripeCheckout()}
-                      className="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-semibold text-cta-ink bg-cta rounded-full hover:bg-cta-hover disabled:opacity-50 transition-colors cursor-pointer"
-                    >
-                      <CreditCard className="w-4 h-4" aria-hidden="true" />
-                      <span>
-                        {creatingStripeCheckout
-                          ? 'Preparing Stripe Checkout...'
-                          : `Pay by Card (Stripe · $${finalPrice})`}
-                      </span>
-                    </button>
-                  )}
+                  <button
+                    type="button"
+                    disabled={submittingAction || creatingStripeCheckout}
+                    onClick={() => void handleStartStripeCheckout()}
+                    className="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-semibold text-cta-ink bg-cta rounded-full hover:bg-cta-hover disabled:opacity-50 transition-colors cursor-pointer"
+                  >
+                    <CreditCard className="w-4 h-4" aria-hidden="true" />
+                    <span>
+                      {creatingStripeCheckout
+                        ? 'Preparing Stripe Checkout...'
+                        : `Pay by Card (Stripe · $${finalPrice})`}
+                    </span>
+                  </button>
 
                   <button
                     type="button"
                     disabled={submittingAction || creatingStripeCheckout}
                     onClick={handleReleasePayment}
-                    className={`px-4 py-2 text-sm font-semibold rounded-full disabled:opacity-50 transition-colors cursor-pointer ${
-                      sandboxActions
-                        ? 'text-cta-ink bg-cta hover:bg-cta-hover'
-                        : 'text-ink bg-surface-solid border border-line-strong hover:bg-surface-muted'
-                    }`}
+                    className="px-4 py-2 text-sm font-semibold rounded-full disabled:opacity-50 transition-colors cursor-pointer text-ink bg-surface-solid border border-line-strong hover:bg-surface-muted"
                   >
                     {resolvedReleaseTip >= FIELD_LIMITS.tipMin
                       ? `Record Manual Release $${(finalPrice + resolvedReleaseTip).toFixed(2).replace(/\.00$/, '')} (incl. $${resolvedReleaseTip.toFixed(2).replace(/\.00$/, '')} tip)`
-                      : sandboxActions
-                        ? `Pay & Release $${finalPrice}`
-                        : `Record Manual Release $${finalPrice}`}
+                      : `Record Manual Release $${finalPrice}`}
                   </button>
                 </div>
 
@@ -1770,8 +1611,7 @@ export function JobDetailPanel({
 
         {/* POST-JOB DIRECT TIPPING */}
         {(job.status === 'completed' || job.status === 'paid') &&
-          Boolean(job.assignedCleanerId) &&
-          !job.isPreviewOnly && (
+          Boolean(job.assignedCleanerId) && (
             <PostJobTipPanel
               job={job}
               activeView={activeView}
@@ -1996,8 +1836,7 @@ export function JobDetailPanel({
 
         {/* POST-COMPLETION RATING & REVIEW */}
         {(job.status === 'completed' || job.status === 'paid') &&
-          job.assignedCleanerId &&
-          !job.isPreviewOnly && (
+          job.assignedCleanerId && (
             <div className="pt-4 border-t border-line-soft space-y-3">
               {existingReview ? (
                 <div className="space-y-1">
@@ -2023,7 +1862,7 @@ export function JobDetailPanel({
           )}
 
         {/* INTEGRATED LIVE MESSAGING */}
-        {canMessage && !job.isPreviewOnly && (
+        {canMessage && (
           <div className="space-y-3 pt-4 border-t border-line-soft">
             <div className="flex items-center justify-between gap-2">
               <p className="text-xs font-semibold text-ink inline-flex items-center gap-1.5">

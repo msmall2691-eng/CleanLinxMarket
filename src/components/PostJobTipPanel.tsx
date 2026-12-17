@@ -78,8 +78,7 @@ export function PostJobTipPanel({
     activeView === 'host' &&
     isHost &&
     job.status === 'paid' &&
-    Boolean(job.assignedCleanerId) &&
-    !job.isPreviewOnly;
+    Boolean(job.assignedCleanerId);
 
   if (!canHostSendStandaloneTip) {
     return null;

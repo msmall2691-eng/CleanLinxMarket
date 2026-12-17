@@ -44,13 +44,11 @@ interface MessagingDrawerProps {
   uid: string;
   userName: string;
   activeView: ActiveView;
-  isSandbox: boolean;
   jobs: Job[];
   initialJobId?: string | null;
   messagesByJobId: Record<string, JobMessage[]>;
   readMap: Record<string, number>;
   pendingJobIds?: Set<string>;
-  sandboxAccessByJobId?: Record<string, JobAccessDetails>;
   onMarkThreadRead: (jobId: string) => void;
   onSendMessage: (
     job: Job,
@@ -71,13 +69,11 @@ export function MessagingDrawer({
   open,
   uid,
   activeView,
-  isSandbox,
   jobs,
   initialJobId = null,
   messagesByJobId,
   readMap,
   pendingJobIds,
-  sandboxAccessByJobId,
   onMarkThreadRead,
   onSendMessage,
   onCleanerAdvanceStatus,
@@ -202,7 +198,7 @@ export function MessagingDrawer({
 
   // On-demand Firestore live listener for selected thread if not already tracked in parent active listeners
   useEffect(() => {
-    if (!open || isSandbox || !uid || !selectedJob || selectedJob.isPreviewOnly) return;
+    if (!open || !uid || !selectedJob) return;
     if (pendingJobIds?.has(selectedJob.id)) return;
     if (messagesByJobId[selectedJob.id] !== undefined) return;
 
@@ -226,7 +222,7 @@ export function MessagingDrawer({
       }
     );
     return unsub;
-  }, [open, isSandbox, uid, selectedJob, pendingJobIds, messagesByJobId]);
+  }, [open, uid, selectedJob, pendingJobIds, messagesByJobId]);
 
   const activeMessages = useMemo(
     () => (selectedJob ? mergedMessagesByJobId[selectedJob.id] || [] : []),
@@ -281,10 +277,6 @@ export function MessagingDrawer({
   // Load isolated access details only when user opens Door & Keypad drawer strip
   useEffect(() => {
     if (!open || !showAccessStrip || !selectedJob || !canSeeAccess) return;
-    if (isSandbox) {
-      setAccessDetails(sandboxAccessByJobId?.[selectedJob.id] || null);
-      return;
-    }
     let active = true;
     setLoadingAccess(true);
     fetchJobAccessDetails(selectedJob.id)
@@ -297,7 +289,7 @@ export function MessagingDrawer({
     return () => {
       active = false;
     };
-  }, [open, showAccessStrip, selectedJob, canSeeAccess, isSandbox, sandboxAccessByJobId]);
+  }, [open, showAccessStrip, selectedJob, canSeeAccess]);
 
   const quickPrompts = useMemo(
     () => (selectedJob ? getQuickCoordinationPrompts(roleInThread, selectedJob) : []),

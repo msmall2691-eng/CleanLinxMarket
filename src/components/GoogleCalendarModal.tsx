@@ -58,7 +58,6 @@ import { NewEnglandTownOptions } from './NewEnglandTownOptions';
 
 interface GoogleCalendarModalProps {
   uid: string;
-  isSandbox?: boolean;
   activeView: ActiveView;
   hostType: HostType;
   calendarAccessToken: string | null;
@@ -130,7 +129,6 @@ function parseEmailList(raw: string): string[] {
 
 export function GoogleCalendarModal({
   uid,
-  isSandbox = false,
   activeView,
   hostType,
   calendarAccessToken,
@@ -235,7 +233,7 @@ export function GoogleCalendarModal({
   useEffect(() => {
     const localMap = loadSyncedCalendarMap(uid);
     setSyncedMap(localMap);
-    if (isSandbox || !uid) return;
+    if (!uid) return;
     let cancelled = false;
     void listUserSyncedCalendarEvents(uid).then((remoteMap) => {
       if (cancelled || !remoteMap) return;
@@ -246,7 +244,7 @@ export function GoogleCalendarModal({
     return () => {
       cancelled = true;
     };
-  }, [uid, isSandbox]);
+  }, [uid]);
 
   useEffect(() => {
     if (!isStr) return;
@@ -494,7 +492,7 @@ export function GoogleCalendarModal({
 
         setSyncedMap(nextMap);
         saveSyncedCalendarMap(uid, nextMap);
-        if (!isSandbox && uid) {
+        if (uid) {
           await Promise.all(
             pendingMutation.jobs.map((job) =>
               nextMap[job.id]
@@ -533,7 +531,7 @@ export function GoogleCalendarModal({
         delete nextMap[pendingMutation.job.id];
         setSyncedMap(nextMap);
         saveSyncedCalendarMap(uid, nextMap);
-        if (!isSandbox && uid) {
+        if (uid) {
           await deleteUserSyncedCalendarEvent(uid, pendingMutation.job.id);
         }
         setNotice(

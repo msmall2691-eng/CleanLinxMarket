@@ -35,7 +35,7 @@ interface InsuranceBondingModalProps {
 }
 
 function getStorageKey(uid: string): string {
-  return `linx_insurance_record_${uid || 'sandbox'}`;
+  return `linx_insurance_record_${uid || 'anon'}`;
 }
 
 export function loadInsuranceRecord(uid: string): CleanerInsuranceRecord | null {
@@ -68,7 +68,7 @@ export function InsuranceBondingModal({
   isOpen,
   onClose,
   cleanerName,
-  cleanerUid = 'sandbox',
+  cleanerUid = '',
   isOwnerCleaner,
   profile,
   onSaveInsurance,

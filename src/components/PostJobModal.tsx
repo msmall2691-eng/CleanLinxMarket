@@ -84,7 +84,6 @@ interface PostJobModalProps {
     access?: JobAccessDetails | null;
     photos?: JobPhotoDraft[];
   };
-  onSandboxCreateJob?: (input: PostJobInput) => Promise<string>;
   onClose: () => void;
   onCreated: (jobId: string) => void;
 }
@@ -97,7 +96,6 @@ export function PostJobModal({
   cleaners,
   existingJobs = [],
   initialPreset,
-  onSandboxCreateJob,
   onClose,
   onCreated,
 }: PostJobModalProps) {
@@ -176,7 +174,7 @@ export function PostJobModal({
 
   // Fetch non-PII schedule busy intervals from backend availability endpoint in live mode
   useEffect(() => {
-    if (bookingPath !== 'direct_cleaner' || !invitedCleanerId || !scheduledDate || onSandboxCreateJob) {
+    if (bookingPath !== 'direct_cleaner' || !invitedCleanerId || !scheduledDate) {
       setCleanerAvailability(null);
       setCleanerSlots([]);
       return;
@@ -220,7 +218,7 @@ export function PostJobModal({
     return () => {
       cancelled = true;
     };
-  }, [bookingPath, invitedCleanerId, scheduledDate, onSandboxCreateJob]);
+  }, [bookingPath, invitedCleanerId, scheduledDate]);
 
   const instantEligibility = useMemo(() => {
     if (bookingPath !== 'direct_cleaner' || !selectedCleaner) return null;
@@ -338,12 +336,6 @@ export function PostJobModal({
         accessNotes,
         photos,
       };
-
-      if (onSandboxCreateJob) {
-        const id = await onSandboxCreateJob(payload);
-        onCreated(id);
-        return;
-      }
 
       if (targetBookingType === 'instant_book' && selectedCleaner) {
         const res = await createInstantBookingViaBackend({

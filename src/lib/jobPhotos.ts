@@ -1,4 +1,4 @@
-import { ASSETS } from '../data/maineSeed';
+import { ASSETS } from '../data/assets';
 import { FIELD_LIMITS, type JobPhotoDraft, type RoomCategory } from '../types/linx';
 
 export interface SampleRoomPreset {

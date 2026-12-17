@@ -18,7 +18,8 @@ import {
   type DayKey,
   type WeeklyAvailability,
 } from '../types/linx';
-import { ASSETS, DEFAULT_WEEKLY_AVAILABILITY } from '../data/maineSeed';
+import { ASSETS } from '../data/assets';
+import { DEFAULT_WEEKLY_AVAILABILITY } from '../data/availability';
 import { todayIsoDate } from '../lib/ical';
 import { computeCleanerRatingSummary } from '../lib/reviews';
 import { SafeImage } from './SafeImage';
@@ -38,8 +39,6 @@ interface CleanerProfileViewProps {
   profile: CleanerProfile | null;
   completedJobsCount: number;
   reviews?: CleanerReview[];
-  onSandboxSaveProfile?: (updated: Omit<CleanerProfile, 'id' | 'createdAt' | 'updatedAt'>) => Promise<void>;
-  onSandboxConfirmHours?: (availability: WeeklyAvailability, updatedAt: string) => Promise<void>;
   bgCheckPending?: boolean;
   bgCheckReferenceId?: string;
   googleCalendarConnected?: boolean;
@@ -70,8 +69,6 @@ export function CleanerProfileView({
   profile,
   completedJobsCount,
   reviews = [],
-  onSandboxSaveProfile,
-  onSandboxConfirmHours,
   bgCheckPending = false,
   bgCheckReferenceId,
   googleCalendarConnected = false,
@@ -196,10 +193,7 @@ export function CleanerProfileView({
     setNotice(null);
     try {
       const today = todayIsoDate(0);
-      if (onSandboxConfirmHours) {
-        await onSandboxConfirmHours(availability, today);
-        setAvailabilityUpdatedAt(today);
-      } else if (!profile) {
+      if (!profile) {
         await handleSubmitInternal(today);
       } else {
         const confirmedDate = await confirmWeeklyAvailability(uid, availability);
@@ -230,40 +224,6 @@ export function CleanerProfileView({
     const nextEco = certOverride ? certOverride.ecoCertified : ecoCertified;
     const nextDeep = certOverride ? certOverride.deepCertified : deepCertified;
     const nextOsha = certOverride ? certOverride.oshaCertified : oshaCertified;
-
-    if (onSandboxSaveProfile) {
-      await onSandboxSaveProfile({
-        uid,
-        displayName,
-        photoUrl,
-        homeTown,
-        serviceTowns: serviceTowns.length > 0 ? serviceTowns : [homeTown],
-        yearsExperience: Number(yearsExperience) || 0,
-        languages: langs.length > 0 ? langs : ['English'],
-        bringsSupplies,
-        supplyNotes,
-        bio,
-        references: refs,
-        idVerified,
-        backgroundCheckStatus,
-        availability,
-        availabilityUpdatedAt: updatedDate,
-        completedJobsCount: profile?.completedJobsCount ?? completedJobsCount,
-        onTimeRate: profile?.onTimeRate ?? 99,
-        hourlyGuide: Number(hourlyGuide) || 48,
-        serviceRadiusMiles: Math.max(1, Math.min(250, Number(serviceRadiusMiles) || 25)),
-        minBookingHours: Math.max(1, Math.min(12, Number(minBookingHours) || 2)),
-        servicesOffered,
-        ecoCertified: nextEco,
-        deepCertified: nextDeep,
-        oshaCertified: nextOsha,
-        bookingMode,
-        marketplaceActive,
-        isSoloVerified: true,
-      });
-      setAvailabilityUpdatedAt(updatedDate);
-      return;
-    }
 
     await saveCleanerProfile(uid, Boolean(profile), {
       displayName,
