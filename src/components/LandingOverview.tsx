@@ -1,10 +1,12 @@
 import { useState } from 'react';
 import {
   ArrowRight,
+  BadgeCheck,
   Briefcase,
   Calendar,
   Check,
   Home,
+  KeyRound,
   MapPin,
   ShieldCheck,
   Zap,
@@ -232,79 +234,30 @@ export function LandingOverview({
         </div>
       )}
 
-      {/* Full-Bleed Sunlit Hero Section */}
-      <section id="top" className="relative overflow-hidden">
-        {/* Animated Room Carousel — cycles through real product shots */}
-        <div aria-hidden="true" className="pointer-events-none absolute inset-0">
-          <div className="absolute inset-y-0 right-0 w-full lg:w-[72%]">
-            {[ASSETS.roomKitchen, ASSETS.roomLiving, ASSETS.roomBathroom, ASSETS.roomMudroom].map(
-              (src, i) => (
-                <SafeImage
-                  key={i}
-                  src={src}
-                  alt=""
-                  fallbackLabel=""
-                  className="hero-carousel-item w-full h-full object-cover object-center"
-                />
-              ),
-            )}
-          </div>
+      {/* Hero: copy on the left, photo in a soft rounded frame on the right */}
+      <section id="top" className="relative scroll-mt-20 overflow-x-clip">
+        <div className="max-w-[1160px] mx-auto px-6 pt-10 pb-10 sm:pt-14 sm:pb-12 lg:pt-16 lg:pb-14 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
+          <div className="lg:col-span-6 space-y-5">
+            <p className="inline-flex items-center gap-2 rounded-full bg-accent-soft border border-accent-line/60 px-3.5 py-1.5 text-xs font-semibold uppercase tracking-[0.14em] text-accent">
+              <span aria-hidden="true" className="w-1.5 h-1.5 rounded-full bg-accent" />
+              The Cleaning Marketplace
+            </p>
 
-          {/* Floating ambient accent blobs */}
-          <div
-            className="float-blob absolute top-16 right-[18%] w-72 h-72 rounded-full opacity-[0.07] blur-3xl"
-            style={{ backgroundColor: 'var(--linx-accent)' }}
-          />
-          <div
-            className="float-blob-alt absolute bottom-20 right-[8%] w-56 h-56 rounded-full opacity-[0.05] blur-3xl"
-            style={{ backgroundColor: 'var(--linx-accent)' }}
-          />
-          {/* Soft atmospheric left-to-right canvas veil matching light & dark modes */}
-          <div
-            className="absolute inset-0"
-            style={{
-              background:
-                'linear-gradient(95deg, var(--linx-canvas) 0%, var(--linx-canvas) 36%, color-mix(in srgb, var(--linx-canvas) 82%, transparent) 52%, color-mix(in srgb, var(--linx-canvas) 14%, transparent) 72%, transparent 100%)',
-            }}
-          />
-          {/* Subtle bottom blend into canvas */}
-          <div
-            className="absolute inset-x-0 bottom-0 h-28"
-            style={{
-              background:
-                'linear-gradient(to top, var(--linx-canvas) 0%, transparent 100%)',
-            }}
-          />
-        </div>
-
-        {/* Hero Copy Column */}
-        <div className="relative z-10 max-w-[1160px] mx-auto px-6 pt-12 pb-24 sm:pt-16 sm:pb-28 lg:pt-20 lg:pb-32">
-          <div className="max-w-[540px] space-y-5">
-            <div className="flex items-center gap-4">
-              <p className="font-mono text-xs font-semibold uppercase tracking-[0.16em] text-accent whitespace-nowrap">
-                The Cleaning Marketplace
-              </p>
-              <span
-                aria-hidden="true"
-                className="h-px flex-1 max-w-[120px] bg-accent-line line-shimmer"
-              />
-            </div>
-
-            <h1 className="linx-hero-title text-[clamp(2.85rem,5.5vw,4.5rem)] leading-[0.98] font-semibold text-ink">
+            <h1 className="linx-hero-title text-[clamp(2.75rem,5.4vw,4.25rem)] leading-[0.98] font-semibold text-ink">
               <span className="hero-word inline-block" style={{ animationDelay: '0.1s' }}>Cleaning,</span>
               <br />
-              <span className="hero-word inline-block" style={{ animationDelay: '0.35s' }}>connected.</span>
+              <span className="hero-word inline-block text-accent" style={{ animationDelay: '0.35s' }}>connected.</span>
             </h1>
 
-            <p className="font-display text-base sm:text-xl font-medium text-ink leading-snug pt-1">
+            <p className="font-display text-lg sm:text-2xl font-semibold text-ink leading-snug">
               Find cleaning. Find work. Connect directly.
             </p>
 
-            <p className="text-sm sm:text-base text-ink-secondary leading-relaxed max-w-[46ch]">
+            <p className="text-[15px] sm:text-base text-ink-secondary leading-relaxed max-w-[48ch]">
               A modern marketplace connecting homeowners, property managers, and independent cleaners through direct bookings, flexible work opportunities, and smarter cleaning management.
             </p>
 
-            <div className="pt-2 flex flex-wrap items-center gap-3">
+            <div className="pt-1 flex flex-wrap items-center gap-3">
               {isSignedIn ? (
                 <button
                   type="button"
@@ -327,7 +280,7 @@ export function LandingOverview({
                   <button
                     type="button"
                     onClick={() => onOpenAuthModal('signup', 'cleaner')}
-                    className="inline-flex items-center gap-2 px-5 py-3.5 text-sm font-semibold text-ink bg-surface-solid/95 hover:bg-surface-subtle border border-line rounded-full active:scale-[0.98] transition-all whitespace-nowrap cursor-pointer"
+                    className="inline-flex items-center gap-2 px-6 py-3.5 text-sm font-semibold text-ink bg-surface-solid hover:bg-surface-subtle border border-line rounded-full shadow-2xs active:scale-[0.98] transition-all whitespace-nowrap cursor-pointer"
                   >
                     <span>I'm a cleaner</span>
                   </button>
@@ -343,31 +296,91 @@ export function LandingOverview({
                 </p>
               )}
             </div>
+
+            <ul className="pt-2 flex flex-wrap gap-x-5 gap-y-2 text-[13px] font-medium text-ink-secondary">
+              {[
+                { icon: BadgeCheck, label: 'Verified IDs' },
+                { icon: KeyRound, label: 'Locked door codes' },
+                { icon: Calendar, label: 'Airbnb & iCal sync' },
+              ].map((item) => (
+                <li key={item.label} className="inline-flex items-center gap-1.5">
+                  <item.icon className="w-4 h-4 text-accent" aria-hidden="true" />
+                  <span>{item.label}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          {/* Photo frame with the room carousel and a floating detail card */}
+          <div className="lg:col-span-6 relative">
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute -inset-6 rounded-[40px] blur-3xl opacity-70"
+              style={{
+                background:
+                  'radial-gradient(60% 60% at 70% 30%, var(--linx-ambient-a), transparent 70%), radial-gradient(50% 50% at 20% 80%, var(--linx-ambient-b), transparent 70%)',
+              }}
+            />
+            <div
+              aria-hidden="true"
+              className="relative rounded-[28px] overflow-hidden border border-line bg-surface-muted shadow-[0_30px_70px_-30px_rgba(15,23,42,0.35)] aspect-[16/11] sm:aspect-[4/3]"
+            >
+              {[ASSETS.roomKitchen, ASSETS.roomLiving, ASSETS.roomBathroom, ASSETS.roomMudroom].map(
+                (src, i) => (
+                  <SafeImage
+                    key={i}
+                    src={src}
+                    alt=""
+                    fallbackLabel=""
+                    className="hero-carousel-item w-full h-full object-cover object-center"
+                  />
+                ),
+              )}
+            </div>
+
+            <div className="absolute left-3 bottom-3 sm:-left-6 sm:bottom-8 soft-card rounded-2xl px-4 py-3 flex items-center gap-3 max-w-[260px]">
+              <span className="w-10 h-10 rounded-xl bg-emerald-500/12 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
+                <Check className="w-5 h-5" aria-hidden="true" />
+              </span>
+              <div className="leading-tight">
+                <p className="font-display text-base font-semibold text-ink">
+                  Keep {cleanerKeepPct}% + 100% of tips
+                </p>
+                <p className="text-xs text-ink-muted mt-0.5">For independent cleaners</p>
+              </div>
+            </div>
+
+            <div className="hidden sm:flex absolute right-5 top-5 soft-card rounded-full pl-2 pr-3.5 py-1.5 items-center gap-2">
+              <span className="w-6 h-6 rounded-full bg-accent-soft text-accent flex items-center justify-center">
+                <MapPin className="w-3.5 h-3.5" aria-hidden="true" />
+              </span>
+              <span className="text-xs font-semibold text-ink">New England pros nearby</span>
+            </div>
           </div>
         </div>
       </section>
 
-      {/* Overlapping Decision Card: "What brings you to Linx?" */}
+      {/* Two clear paths: "What brings you to Linx?" */}
       <section
         ref={decisionCard.ref}
         id="choose-path"
         aria-labelledby="choose-path-heading"
-        className={`relative z-20 max-w-[1040px] mx-auto px-6 -mt-14 sm:-mt-16 scroll-mt-24 reveal-blur ${decisionCard.isVisible ? 'reveal-visible' : ''}`}
+        className={`relative z-20 max-w-[1120px] mx-auto px-6 scroll-mt-24 reveal-blur ${decisionCard.isVisible ? 'reveal-visible' : ''}`}
       >
-        <div className="bg-surface-solid border border-line rounded-[28px] p-6 sm:p-9 shadow-[0_24px_64px_-24px_rgba(15,23,42,0.16)] dark:shadow-[0_24px_64px_-20px_rgba(0,0,0,0.65)] space-y-6">
-          <div className="text-center space-y-1">
+        <div className="soft-card rounded-[28px] p-5 sm:p-7 grid grid-cols-1 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,2fr)] gap-5 lg:gap-8 items-center">
+          <div className="space-y-1 text-center lg:text-left">
             <h2
               id="choose-path-heading"
-              className="font-display text-2xl sm:text-3xl font-semibold text-ink"
+              className="font-display text-2xl sm:text-[28px] font-semibold text-ink"
             >
               What brings you to Linx?
             </h2>
-            <p className="text-xs text-ink-muted">
+            <p className="text-sm text-ink-muted">
               {isSignedIn ? 'Switch to a different workspace.' : 'Create an account to get started.'}
             </p>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-5">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3 sm:gap-4">
             {/* Option 1: Customers (Homeowners & Property Managers) */}
             <button
               type="button"
@@ -376,22 +389,22 @@ export function LandingOverview({
                   ? onOpenPersona('residential')
                   : onOpenAuthModal('signup', 'residential')
               }
-              className="group relative rounded-2xl bg-accent-soft/55 hover:bg-accent-soft border border-accent-line/65 hover:border-accent px-6 py-7 text-center transition-all duration-200 hover:shadow-lg hover:-translate-y-0.5 cursor-pointer flex flex-col items-center justify-center gap-2.5"
+              className="group relative rounded-2xl bg-accent-soft/60 hover:bg-accent-soft border border-accent-line/60 hover:border-accent p-4 sm:p-5 text-left transition-all duration-200 hover:shadow-lg hover:-translate-y-0.5 cursor-pointer flex items-center gap-4"
             >
-              <span className="w-12 h-12 rounded-2xl bg-surface-solid text-accent border border-accent-line/60 flex items-center justify-center shadow-2xs group-hover:scale-110 transition-transform duration-300">
+              <span className="w-12 h-12 rounded-2xl bg-surface-solid text-accent border border-accent-line/60 flex items-center justify-center shadow-2xs shrink-0 group-hover:scale-105 transition-transform duration-300">
                 <Home className="w-6 h-6" aria-hidden="true" />
               </span>
-              <div className="space-y-1 max-w-[32ch]">
+              <div className="min-w-0 flex-1 space-y-0.5">
                 <p className="font-display text-lg font-semibold text-ink">
                   I need cleaning
                 </p>
-                <p className="text-xs sm:text-sm text-ink-secondary leading-snug">
+                <p className="text-sm text-ink-secondary leading-snug">
                   Homeowners &amp; property managers — book home cleans, deep cleans, or Airbnb turnovers.
                 </p>
               </div>
               <span
                 aria-hidden="true"
-                className="sm:absolute sm:right-5 sm:top-1/2 sm:-translate-y-1/2 w-9 h-9 rounded-full bg-surface-solid border border-line group-hover:border-accent group-hover:text-accent text-ink-secondary flex items-center justify-center transition-colors shadow-2xs mt-1 sm:mt-0"
+                className="w-9 h-9 rounded-full bg-surface-solid border border-line group-hover:border-accent group-hover:bg-accent group-hover:text-white text-ink-secondary flex items-center justify-center transition-colors shadow-2xs shrink-0"
               >
                 <ArrowRight className="w-4 h-4" />
               </span>
@@ -405,22 +418,22 @@ export function LandingOverview({
                   ? onOpenPersona('cleaner')
                   : onOpenAuthModal('signup', 'cleaner')
               }
-              className="group relative rounded-2xl bg-accent-soft/55 hover:bg-accent-soft border border-accent-line/65 hover:border-accent px-6 py-7 text-center transition-all duration-200 hover:shadow-lg hover:-translate-y-0.5 cursor-pointer flex flex-col items-center justify-center gap-2.5"
+              className="group relative rounded-2xl bg-emerald-500/[0.07] hover:bg-emerald-500/[0.12] border border-emerald-500/25 hover:border-emerald-500/60 p-4 sm:p-5 text-left transition-all duration-200 hover:shadow-lg hover:-translate-y-0.5 cursor-pointer flex items-center gap-4"
             >
-              <span className="w-12 h-12 rounded-2xl bg-surface-solid text-accent border border-accent-line/60 flex items-center justify-center shadow-2xs group-hover:scale-110 transition-transform duration-300">
+              <span className="w-12 h-12 rounded-2xl bg-surface-solid text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 flex items-center justify-center shadow-2xs shrink-0 group-hover:scale-105 transition-transform duration-300">
                 <Briefcase className="w-6 h-6" aria-hidden="true" />
               </span>
-              <div className="space-y-1 max-w-[32ch]">
+              <div className="min-w-0 flex-1 space-y-0.5">
                 <p className="font-display text-lg font-semibold text-ink">
                   I’m a cleaner
                 </p>
-                <p className="text-xs sm:text-sm text-ink-secondary leading-snug">
+                <p className="text-sm text-ink-secondary leading-snug">
                   Browse open local jobs, set your own schedule, and keep {cleanerKeepPct}% + 100% of direct tips.
                 </p>
               </div>
               <span
                 aria-hidden="true"
-                className="sm:absolute sm:right-5 sm:top-1/2 sm:-translate-y-1/2 w-9 h-9 rounded-full bg-surface-solid border border-line group-hover:border-accent group-hover:text-accent text-ink-secondary flex items-center justify-center transition-colors shadow-2xs mt-1 sm:mt-0"
+                className="w-9 h-9 rounded-full bg-surface-solid border border-line group-hover:border-emerald-600 group-hover:bg-emerald-600 group-hover:text-white text-ink-secondary flex items-center justify-center transition-colors shadow-2xs shrink-0"
               >
                 <ArrowRight className="w-4 h-4" />
               </span>
@@ -429,9 +442,9 @@ export function LandingOverview({
         </div>
       </section>
 
-      {/* 4-Column Value Pillar Strip with Hairline Dividers */}
-      <section aria-label="Why Linx" className="max-w-[1080px] mx-auto px-6 py-14 sm:py-16">
-        <div ref={valuePillars.ref} className="grid grid-cols-2 lg:grid-cols-4 gap-y-8 lg:divide-x divide-line">
+      {/* Feature cards */}
+      <section aria-label="Why Linx" className="max-w-[1120px] mx-auto px-6 pt-6 sm:pt-8">
+        <div ref={valuePillars.ref} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           {[
             { icon: ShieldCheck, title: 'Clear Verification', desc: 'Separate ID, background, and insurance checks—plus locked door codes.' },
             { icon: Zap, title: 'Direct Connections', desc: 'Message and book solo pros directly with transparent platform fees.' },
@@ -440,16 +453,16 @@ export function LandingOverview({
           ].map((pillar, i) => (
             <div
               key={pillar.title}
-              className={`px-4 flex flex-col items-center text-center gap-2.5 ${i % 2 === 0 ? 'reveal-left' : 'reveal-right'} ${valuePillars.isVisible ? 'reveal-visible' : ''}`}
+              className={`soft-card soft-card-hover rounded-3xl p-5 sm:p-6 flex flex-col gap-3 ${i % 2 === 0 ? 'reveal-left' : 'reveal-right'} ${valuePillars.isVisible ? 'reveal-visible' : ''}`}
               style={{ transitionDelay: `${valuePillars.delays[i]}ms` }}
             >
-              <span className="w-12 h-12 rounded-full bg-accent-soft text-accent flex items-center justify-center group-hover:scale-110 transition-transform">
+              <span className="w-11 h-11 rounded-2xl bg-accent-soft text-accent flex items-center justify-center">
                 <pillar.icon className="w-5 h-5" aria-hidden="true" />
               </span>
-              <h3 className="font-display text-sm sm:text-base font-semibold text-ink">
+              <h3 className="font-display text-lg font-semibold text-ink">
                 {pillar.title}
               </h3>
-              <p className="text-xs text-ink-secondary max-w-[22ch]">
+              <p className="text-sm text-ink-secondary leading-relaxed">
                 {pillar.desc}
               </p>
             </div>
@@ -457,30 +470,37 @@ export function LandingOverview({
         </div>
       </section>
 
-      {/* Clean, Scannable How It Works Section */}
+      {/* How It Works: two soft cards with numbered steps */}
       <section
         ref={howItWorks.ref}
         id="how-it-works"
-        className="max-w-[1120px] mx-auto px-6 pb-16 sm:pb-20 space-y-8 scroll-mt-20"
+        className="max-w-[1120px] mx-auto px-6 py-14 sm:py-16 space-y-8 scroll-mt-20"
       >
-        <div className="text-center max-w-xl mx-auto space-y-2">
-          <p className="font-mono text-xs font-semibold uppercase tracking-[0.16em] text-accent">
+        <div className="text-center max-w-xl mx-auto space-y-3">
+          <p className="inline-flex items-center rounded-full bg-accent-soft px-3 py-1 text-xs font-semibold uppercase tracking-[0.14em] text-accent">
             How Linx Works
           </p>
-          <h2 className="font-display text-2xl sm:text-3xl font-semibold text-ink">
+          <h2 className="font-display text-3xl sm:text-4xl font-semibold text-ink">
             Simple for both sides of the clean.
           </h2>
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
           {/* Customer Journey */}
-          <div className={`glass-panel rounded-3xl p-6 sm:p-7 space-y-5 reveal-left ${howItWorks.isVisible ? 'reveal-visible' : ''}`}>
-            <div className="flex items-center justify-between gap-3 pb-3 border-b border-line-soft">
+          <div
+            className={`rounded-[28px] p-6 sm:p-7 space-y-6 border border-accent-line/50 reveal-left ${howItWorks.isVisible ? 'reveal-visible' : ''}`}
+            style={{
+              background:
+                'linear-gradient(160deg, var(--linx-accent-soft) 0%, var(--linx-surface-solid) 75%)',
+              boxShadow: 'var(--linx-card-shadow)',
+            }}
+          >
+            <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
-                <p className="font-mono text-xs font-semibold uppercase tracking-[0.12em] text-accent">
+                <p className="text-xs font-semibold uppercase tracking-[0.12em] text-accent">
                   For Homeowners &amp; Hosts
                 </p>
-                <h3 className="font-display text-lg font-semibold text-ink mt-0.5">
+                <h3 className="font-display text-xl sm:text-2xl font-semibold text-ink mt-1">
                   Book and manage cleans with clarity
                 </h3>
               </div>
@@ -491,37 +511,45 @@ export function LandingOverview({
                     ? onOpenPersona('residential', 'post_job')
                     : onOpenAuthModal('signup', 'residential')
                 }
-                className="text-xs font-semibold text-accent hover:underline whitespace-nowrap cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-cta-ink bg-cta hover:bg-cta-hover rounded-full whitespace-nowrap transition-colors cursor-pointer"
               >
-                {isSignedIn ? 'Get a quote →' : 'Get started →'}
+                <span>{isSignedIn ? 'Get a quote' : 'Get started'}</span>
+                <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
               </button>
             </div>
-            <div className="space-y-4">
+            <ol className="space-y-3">
               {CUSTOMER_STEPS.map((step, i) => (
-                <div key={step.num} className="flex items-start gap-3.5">
+                <li key={step.num} className="flex items-start gap-4 rounded-2xl bg-surface-solid/80 border border-line-soft p-4">
                   <span
-                    className={`font-mono text-xs font-semibold text-accent pt-0.5 shrink-0 ${howItWorks.isVisible ? 'step-pop' : ''}`}
+                    className={`w-8 h-8 rounded-full bg-accent text-white text-sm font-semibold flex items-center justify-center shrink-0 tabular-nums ${howItWorks.isVisible ? 'step-pop' : ''}`}
                     style={{ animationDelay: `${0.3 + i * 0.15}s` }}
                   >
-                    {step.num}
+                    {i + 1}
                   </span>
-                  <div className="space-y-0.5">
-                    <p className="text-sm font-semibold text-ink">{step.title}</p>
-                    <p className="text-xs text-ink-secondary leading-relaxed">{step.detail}</p>
+                  <div className="space-y-1">
+                    <p className="text-[15px] font-semibold text-ink">{step.title}</p>
+                    <p className="text-sm text-ink-secondary leading-relaxed">{step.detail}</p>
                   </div>
-                </div>
+                </li>
               ))}
-            </div>
+            </ol>
           </div>
 
           {/* Cleaner Journey */}
-          <div className={`glass-panel rounded-3xl p-6 sm:p-7 space-y-5 reveal-right ${howItWorks.isVisible ? 'reveal-visible' : ''}`}>
-            <div className="flex items-center justify-between gap-3 pb-3 border-b border-line-soft">
+          <div
+            className={`rounded-[28px] p-6 sm:p-7 space-y-6 border border-emerald-500/25 reveal-right ${howItWorks.isVisible ? 'reveal-visible' : ''}`}
+            style={{
+              background:
+                'linear-gradient(160deg, rgba(16, 185, 129, 0.09) 0%, var(--linx-surface-solid) 75%)',
+              boxShadow: 'var(--linx-card-shadow)',
+            }}
+          >
+            <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
-                <p className="font-mono text-xs font-semibold uppercase tracking-[0.12em] text-emerald-600 dark:text-emerald-400">
+                <p className="text-xs font-semibold uppercase tracking-[0.12em] text-emerald-600 dark:text-emerald-400">
                   For Independent Cleaners
                 </p>
-                <h3 className="font-display text-lg font-semibold text-ink mt-0.5">
+                <h3 className="font-display text-xl sm:text-2xl font-semibold text-ink mt-1">
                   Pick the jobs that fit your week
                 </h3>
               </div>
@@ -532,39 +560,40 @@ export function LandingOverview({
                     ? onOpenPersona('cleaner')
                     : onOpenAuthModal('signup', 'cleaner')
                 }
-                className="text-xs font-semibold text-accent hover:underline whitespace-nowrap cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-700 rounded-full whitespace-nowrap transition-colors cursor-pointer"
               >
-                {isSignedIn ? 'Open board →' : 'Get started →'}
+                <span>{isSignedIn ? 'Open board' : 'Get started'}</span>
+                <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
               </button>
             </div>
-            <div className="space-y-4">
+            <ol className="space-y-3">
               {CLEANER_STEPS.map((step, i) => (
-                <div key={step.num} className="flex items-start gap-3.5">
+                <li key={step.num} className="flex items-start gap-4 rounded-2xl bg-surface-solid/80 border border-line-soft p-4">
                   <span
-                    className={`font-mono text-xs font-semibold text-emerald-600 dark:text-emerald-400 pt-0.5 shrink-0 ${howItWorks.isVisible ? 'step-pop' : ''}`}
+                    className={`w-8 h-8 rounded-full bg-emerald-600 text-white text-sm font-semibold flex items-center justify-center shrink-0 tabular-nums ${howItWorks.isVisible ? 'step-pop' : ''}`}
                     style={{ animationDelay: `${0.3 + i * 0.15}s` }}
                   >
-                    {step.num}
+                    {i + 1}
                   </span>
-                  <div className="space-y-0.5">
-                    <p className="text-sm font-semibold text-ink">{step.title}</p>
-                    <p className="text-xs text-ink-secondary leading-relaxed">{step.detail}</p>
+                  <div className="space-y-1">
+                    <p className="text-[15px] font-semibold text-ink">{step.title}</p>
+                    <p className="text-sm text-ink-secondary leading-relaxed">{step.detail}</p>
                   </div>
-                </div>
+                </li>
               ))}
-            </div>
+            </ol>
           </div>
         </div>
       </section>
 
-      {/* Coastal Community & Short-Term Rental Automation Showcase */}
-      <section
-        id="community"
-        className="relative overflow-hidden pt-4 pb-20 sm:pb-24 scroll-mt-20"
-      >
-        <div ref={community.ref} className="max-w-[1120px] mx-auto px-6 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-center">
+      {/* Community & short-term rental showcase, framed as one soft panel */}
+      <section id="community" className="max-w-[1120px] mx-auto px-6 scroll-mt-20">
+        <div
+          ref={community.ref}
+          className="soft-card rounded-[32px] p-3 sm:p-4 grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-10 items-center"
+        >
           <div className={`lg:col-span-6 reveal-left ${community.isVisible ? 'reveal-visible' : ''}`}>
-            <div className="rounded-3xl overflow-hidden border border-line shadow-[0_24px_60px_-22px_rgba(11,18,32,0.22)] aspect-[4/3]">
+            <div className="rounded-[24px] overflow-hidden aspect-[16/10] lg:aspect-[5/4]">
               <SafeImage
                 src={ASSETS.coastalLighthouse}
                 alt="New England coastal lighthouse overlooking the Atlantic at sunset"
@@ -574,26 +603,20 @@ export function LandingOverview({
             </div>
           </div>
 
-          <div className={`lg:col-span-6 space-y-5 reveal-right ${community.isVisible ? 'reveal-visible' : ''}`}>
-            <div className="flex items-center gap-4">
-              <p className="font-mono text-xs font-semibold uppercase tracking-[0.16em] text-accent whitespace-nowrap">
-                A Stronger Cleaning Community
-              </p>
-              <span
-                aria-hidden="true"
-                className="h-px flex-1 max-w-[120px] bg-accent-line"
-              />
-            </div>
+          <div className={`lg:col-span-6 space-y-5 px-3 pb-5 lg:px-2 lg:pb-0 lg:pr-8 reveal-right ${community.isVisible ? 'reveal-visible' : ''}`}>
+            <p className="inline-flex items-center rounded-full bg-accent-soft px-3 py-1 text-xs font-semibold uppercase tracking-[0.14em] text-accent">
+              A Stronger Cleaning Community
+            </p>
 
             <h2 className="linx-hero-title text-3xl sm:text-4xl leading-[1.04] font-semibold text-ink">
               A marketplace built for you.
             </h2>
 
-            <p className="text-sm sm:text-base text-ink-secondary leading-relaxed max-w-[46ch]">
+            <p className="text-[15px] sm:text-base text-ink-secondary leading-relaxed max-w-[46ch]">
               Whether you’re booking regular home care, automating short-term rental turnovers with Airbnb &amp; iCal sync, or running your own independent cleaning business, Linx keeps schedules, access codes, and payouts in one place.
             </p>
 
-            <div className="pt-2 flex flex-wrap items-center gap-3">
+            <div className="pt-1 flex flex-wrap items-center gap-3">
               <button
                 type="button"
                 onClick={() =>
@@ -614,30 +637,13 @@ export function LandingOverview({
                     ? onOpenPersona('str_host', 'ical_sync')
                     : onOpenAuthModal('signup', 'str_host')
                 }
-                className="inline-flex items-center gap-2 px-5 py-3 text-xs font-semibold text-ink bg-surface-solid hover:bg-surface-subtle border border-line rounded-full transition-colors cursor-pointer whitespace-nowrap"
+                className="inline-flex items-center gap-2 px-5 py-3 text-sm font-semibold text-ink bg-surface-solid hover:bg-surface-subtle border border-line rounded-full transition-colors cursor-pointer whitespace-nowrap"
               >
-                <Calendar className="w-3.5 h-3.5" aria-hidden="true" />
+                <Calendar className="w-4 h-4" aria-hidden="true" />
                 <span>See Airbnb &amp; iCal Sync</span>
               </button>
             </div>
           </div>
-        </div>
-
-        {/* Soft Translucent Coastal Wave Divider */}
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-x-0 bottom-0 h-16 overflow-hidden opacity-75"
-        >
-          <svg
-            viewBox="0 0 1440 80"
-            preserveAspectRatio="none"
-            className="w-full h-full"
-          >
-            <path
-              d="M0,48 C320,8 620,76 980,32 C1180,8 1340,26 1440,38 L1440,80 L0,80 Z"
-              fill="var(--linx-accent-soft)"
-            />
-          </svg>
         </div>
       </section>
 
@@ -646,44 +652,44 @@ export function LandingOverview({
         id="pricing"
         className="max-w-[1120px] mx-auto px-6 py-14 sm:py-16 space-y-8 scroll-mt-20"
       >
-        <div className="text-center max-w-2xl mx-auto space-y-2">
-          <p className="font-mono text-xs font-semibold uppercase tracking-[0.16em] text-accent">
+        <div className="text-center max-w-2xl mx-auto space-y-3">
+          <p className="inline-flex items-center rounded-full bg-accent-soft px-3 py-1 text-xs font-semibold uppercase tracking-[0.14em] text-accent">
             Transparent Economics
           </p>
-          <h2 className="font-display text-2xl sm:text-3xl font-semibold text-ink">
+          <h2 className="font-display text-3xl sm:text-4xl font-semibold text-ink">
             Independent work. Transparent platform fees. Direct connections.
           </h2>
-          <p className="text-sm text-ink-secondary">
+          <p className="text-[15px] text-ink-secondary">
             Clear separation between optional software subscriptions and per-booking fees—no hidden agency markups.
           </p>
         </div>
 
-        <div ref={pricing.ref} className="grid grid-cols-1 md:grid-cols-3 gap-5">
+        <div ref={pricing.ref} className="grid grid-cols-1 md:grid-cols-3 gap-5 items-stretch">
           {/* Homeowners */}
           <div
-            className={`glass-panel-glow rounded-3xl p-6 flex flex-col justify-between gap-6 reveal-base hover:scale-[1.02] transition-transform duration-300 ${pricing.isVisible ? 'reveal-visible' : ''}`}
+            className={`soft-card soft-card-hover rounded-[28px] p-6 sm:p-7 flex flex-col justify-between gap-7 reveal-base ${pricing.isVisible ? 'reveal-visible' : ''}`}
             style={{ transitionDelay: `${pricing.delays[0]}ms` }}
           >
-            <div className="space-y-4">
-              <div>
-                <p className="text-xs font-semibold text-accent">Homeowners</p>
-                <p className="font-mono text-xs text-ink-muted mt-0.5">
+            <div className="space-y-5">
+              <div className="space-y-2">
+                <p className="inline-flex rounded-full bg-accent-soft px-3 py-1 text-xs font-semibold text-accent">Homeowners</p>
+                <p className="text-sm text-ink-muted">
                   Per-booking fee · $0/mo subscription
                 </p>
               </div>
-              <p className="linx-kpi text-4xl font-semibold text-ink">
+              <p className="linx-kpi text-5xl font-semibold text-ink">
                 ${FIELD_LIMITS.residentialPerJobFee}
-                <span className="font-sans text-sm font-normal tracking-normal text-ink-muted">
+                <span className="font-sans text-sm font-medium tracking-normal text-ink-muted">
                   {' '}flat / booking
                 </span>
               </p>
-              <ul className="space-y-2 text-xs text-ink-secondary">
-                <li className="flex items-start gap-2">
-                  <Check className="w-3.5 h-3.5 text-accent shrink-0 mt-0.5" aria-hidden="true" />
+              <ul className="space-y-2.5 text-sm text-ink-secondary border-t border-line-soft pt-5">
+                <li className="flex items-start gap-2.5">
+                  <Check className="w-4 h-4 text-accent shrink-0 mt-0.5" aria-hidden="true" />
                   <span>Flat ${FIELD_LIMITS.residentialPerJobFee} fee per booking regardless of clean size (or ${FIELD_LIMITS.residentialHomePassMonthly}/mo Home Pass for $0 booking fees)</span>
                 </li>
-                <li className="flex items-start gap-2">
-                  <Check className="w-3.5 h-3.5 text-accent shrink-0 mt-0.5" aria-hidden="true" />
+                <li className="flex items-start gap-2.5">
+                  <Check className="w-4 h-4 text-accent shrink-0 mt-0.5" aria-hidden="true" />
                   <span>Instant quote estimator, direct profile bookings &amp; SMS alerts included</span>
                 </li>
               </ul>
@@ -695,7 +701,7 @@ export function LandingOverview({
                   ? onOpenPersona('residential', 'post_job')
                   : onOpenAuthModal('signup', 'residential')
               }
-              className="w-full py-2.5 text-xs font-semibold text-ink bg-surface-muted hover:bg-cta hover:text-cta-ink rounded-full transition-colors cursor-pointer"
+              className="w-full py-3 text-sm font-semibold text-ink bg-surface-solid border border-line hover:bg-cta hover:border-cta hover:text-cta-ink rounded-full transition-colors cursor-pointer"
             >
               {isSignedIn ? 'Book a Home Clean' : 'Get Started'}
             </button>
@@ -703,7 +709,7 @@ export function LandingOverview({
 
           {/* Short-Term Rental Subscription Add-On */}
           <div
-            className={`relative overflow-hidden glass-focal text-white rounded-3xl p-6 flex flex-col justify-between gap-6 reveal-base hover:scale-[1.02] transition-transform duration-300 ${pricing.isVisible ? 'reveal-visible glow-pulse' : ''}`}
+            className={`relative overflow-hidden glass-focal text-white rounded-[28px] p-6 sm:p-7 flex flex-col justify-between gap-7 reveal-base ${pricing.isVisible ? 'reveal-visible' : ''}`}
             style={{ transitionDelay: `${pricing.delays[1]}ms` }}
           >
             <div
@@ -711,26 +717,26 @@ export function LandingOverview({
               className="pointer-events-none absolute -top-20 -right-20 w-56 h-56 rounded-full blur-3xl"
               style={{ backgroundColor: 'var(--linx-focal-glow)' }}
             />
-            <div className="relative space-y-4">
-              <div>
-                <p className="text-xs font-semibold text-[#7DD3FC]">Short-Term Rental Add-On</p>
-                <p className="font-mono text-xs text-slate-300 mt-0.5">
+            <div className="relative space-y-5">
+              <div className="space-y-2">
+                <p className="inline-flex rounded-full bg-white/10 border border-white/15 px-3 py-1 text-xs font-semibold text-[#7DD3FC]">Short-Term Rental Add-On</p>
+                <p className="text-sm text-slate-300">
                   Host software subscription · $0 booking fees
                 </p>
               </div>
-              <p className="linx-kpi text-4xl font-semibold text-white">
+              <p className="linx-kpi text-5xl font-semibold text-white">
                 ${FIELD_LIMITS.strMonthlyFeePerProperty}
-                <span className="font-sans text-sm font-normal tracking-normal text-slate-300">
+                <span className="font-sans text-sm font-medium tracking-normal text-slate-300">
                   {' '}/ property / mo
                 </span>
               </p>
-              <ul className="space-y-2 text-xs text-slate-200">
-                <li className="flex items-start gap-2">
-                  <Check className="w-3.5 h-3.5 text-[#7DD3FC] shrink-0 mt-0.5" aria-hidden="true" />
+              <ul className="space-y-2.5 text-sm text-slate-200 border-t border-white/10 pt-5">
+                <li className="flex items-start gap-2.5">
+                  <Check className="w-4 h-4 text-[#7DD3FC] shrink-0 mt-0.5" aria-hidden="true" />
                   <span>Replaces per-booking host fees—$0 booking surcharge on synced turnovers</span>
                 </li>
-                <li className="flex items-start gap-2">
-                  <Check className="w-3.5 h-3.5 text-[#7DD3FC] shrink-0 mt-0.5" aria-hidden="true" />
+                <li className="flex items-start gap-2.5">
+                  <Check className="w-4 h-4 text-[#7DD3FC] shrink-0 mt-0.5" aria-hidden="true" />
                   <span>Airbnb/VRBO iCal &amp; Google Calendar auto-sync, locked door codes &amp; SMS alerts included</span>
                 </li>
               </ul>
@@ -742,7 +748,7 @@ export function LandingOverview({
                   ? onOpenPersona('str_host', 'ical_sync')
                   : onOpenAuthModal('signup', 'str_host')
               }
-              className="relative w-full py-2.5 text-xs font-semibold text-[#0B1220] bg-white hover:bg-slate-100 rounded-full transition-colors cursor-pointer"
+              className="relative w-full py-3 text-sm font-semibold text-[#0B1220] bg-white hover:bg-slate-100 rounded-full transition-colors cursor-pointer"
             >
               {isSignedIn ? 'Set Up Rental Sync' : 'Get Started'}
             </button>
@@ -750,31 +756,31 @@ export function LandingOverview({
 
           {/* Independent Cleaners */}
           <div
-            className={`glass-panel-glow rounded-3xl p-6 flex flex-col justify-between gap-6 reveal-base hover:scale-[1.02] transition-transform duration-300 ${pricing.isVisible ? 'reveal-visible' : ''}`}
+            className={`soft-card soft-card-hover rounded-[28px] p-6 sm:p-7 flex flex-col justify-between gap-7 reveal-base ${pricing.isVisible ? 'reveal-visible' : ''}`}
             style={{ transitionDelay: `${pricing.delays[2]}ms` }}
           >
-            <div className="space-y-4">
-              <div>
-                <p className="text-xs font-semibold text-emerald-600 dark:text-emerald-400">
+            <div className="space-y-5">
+              <div className="space-y-2">
+                <p className="inline-flex rounded-full bg-emerald-500/10 px-3 py-1 text-xs font-semibold text-emerald-700 dark:text-emerald-400">
                   Independent Cleaners
                 </p>
-                <p className="font-mono text-xs text-ink-muted mt-0.5">
+                <p className="text-sm text-ink-muted">
                   $0/mo to join · transaction fee only when paid
                 </p>
               </div>
-              <p className="linx-kpi text-4xl font-semibold text-ink">
+              <p className="linx-kpi text-5xl font-semibold text-ink">
                 {FIELD_LIMITS.flatCleanerFeePct}%
-                <span className="font-sans text-sm font-normal tracking-normal text-ink-muted">
+                <span className="font-sans text-sm font-medium tracking-normal text-ink-muted">
                   {' '}platform fee
                 </span>
               </p>
-              <ul className="space-y-2 text-xs text-ink-secondary">
-                <li className="flex items-start gap-2">
-                  <Check className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" aria-hidden="true" />
+              <ul className="space-y-2.5 text-sm text-ink-secondary border-t border-line-soft pt-5">
+                <li className="flex items-start gap-2.5">
+                  <Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" aria-hidden="true" />
                   <span>Keep {cleanerKeepPct}% of every completed job (board or direct profile booking) plus 100% of tips</span>
                 </li>
-                <li className="flex items-start gap-2">
-                  <Check className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" aria-hidden="true" />
+                <li className="flex items-start gap-2.5">
+                  <Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" aria-hidden="true" />
                   <span>No subscription, no lead fees, and SMS job updates included</span>
                 </li>
               </ul>
@@ -786,7 +792,7 @@ export function LandingOverview({
                   ? onOpenPersona('cleaner')
                   : onOpenAuthModal('signup', 'cleaner')
               }
-              className="w-full py-2.5 text-xs font-semibold text-ink bg-surface-muted hover:bg-cta hover:text-cta-ink rounded-full transition-colors cursor-pointer"
+              className="w-full py-3 text-sm font-semibold text-ink bg-surface-solid border border-line hover:bg-emerald-600 hover:border-emerald-600 hover:text-white rounded-full transition-colors cursor-pointer"
             >
               {isSignedIn ? 'Browse Open Jobs' : 'Get Started'}
             </button>

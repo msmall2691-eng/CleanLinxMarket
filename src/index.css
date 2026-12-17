@@ -265,6 +265,17 @@
   }
 }
 
+/* Soft UI cards: solid surface, hairline border, gentle lift */
+.soft-card {
+  background-color: var(--linx-surface-solid);
+  border: 1px solid var(--linx-line);
+  box-shadow: var(--linx-card-shadow);
+}
+
+.soft-card-hover:hover {
+  border-color: var(--linx-accent-line);
+}
+
 /* Futuristic Frosted Glass Utilities */
 .glass-panel {
   background-color: var(--linx-surface);
