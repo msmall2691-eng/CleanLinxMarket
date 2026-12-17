@@ -22,6 +22,7 @@ import { ThemeCustomizer } from './ThemeCustomizer';
 import type { WorkspaceLaunchAction, WorkspacePersona } from './WorkspaceShell';
 import type { AuthModalMode } from './AuthModal';
 import type { AuthErrorFeedback } from '../lib/authErrors';
+import { useScrollReveal, useStaggerReveal, useCountUp, useParallax } from '../hooks/useScrollReveal';
 
 interface LandingOverviewProps {
   isSignedIn: boolean;
@@ -86,6 +87,12 @@ export function LandingOverview({
   const defaultSignedInPersona: WorkspacePersona =
     isCleanerAccountRole(userRole) ? 'cleaner' : 'residential';
   const cleanerKeepPct = 100 - FIELD_LIMITS.flatCleanerFeePct;
+
+  const decisionCard = useScrollReveal({ threshold: 0.1 });
+  const valuePillars = useStaggerReveal(4, 150);
+  const howItWorks = useScrollReveal({ threshold: 0.1 });
+  const community = useScrollReveal({ threshold: 0.12 });
+  const pricing = useStaggerReveal(3, 180);
 
   return (
     <div className="min-h-screen text-ink bg-canvas">
@@ -227,16 +234,31 @@ export function LandingOverview({
 
       {/* Full-Bleed Sunlit Hero Section */}
       <section id="top" className="relative overflow-hidden">
-        {/* Background Living Room Photo anchored right */}
+        {/* Animated Room Carousel — cycles through real product shots */}
         <div aria-hidden="true" className="pointer-events-none absolute inset-0">
           <div className="absolute inset-y-0 right-0 w-full lg:w-[72%]">
-            <SafeImage
-              src={ASSETS.heroCottage}
-              alt="Bright sunlit New England coastal living room freshly cleaned"
-              fallbackLabel="Freshly Cleaned Home"
-              className="w-full h-full object-cover object-center"
-            />
+            {[ASSETS.roomKitchen, ASSETS.roomLiving, ASSETS.roomBathroom, ASSETS.roomMudroom].map(
+              (src, i) => (
+                <SafeImage
+                  key={i}
+                  src={src}
+                  alt=""
+                  fallbackLabel=""
+                  className="hero-carousel-item w-full h-full object-cover object-center"
+                />
+              ),
+            )}
           </div>
+
+          {/* Floating ambient accent blobs */}
+          <div
+            className="float-blob absolute top-16 right-[18%] w-72 h-72 rounded-full opacity-[0.07] blur-3xl"
+            style={{ backgroundColor: 'var(--linx-accent)' }}
+          />
+          <div
+            className="float-blob-alt absolute bottom-20 right-[8%] w-56 h-56 rounded-full opacity-[0.05] blur-3xl"
+            style={{ backgroundColor: 'var(--linx-accent)' }}
+          />
           {/* Soft atmospheric left-to-right canvas veil matching light & dark modes */}
           <div
             className="absolute inset-0"
@@ -264,14 +286,14 @@ export function LandingOverview({
               </p>
               <span
                 aria-hidden="true"
-                className="h-px flex-1 max-w-[120px] bg-accent-line"
+                className="h-px flex-1 max-w-[120px] bg-accent-line line-shimmer"
               />
             </div>
 
             <h1 className="linx-hero-title text-[clamp(2.85rem,5.5vw,4.5rem)] leading-[0.98] font-semibold text-ink">
-              Cleaning,
+              <span className="hero-word inline-block" style={{ animationDelay: '0.1s' }}>Cleaning,</span>
               <br />
-              connected.
+              <span className="hero-word inline-block" style={{ animationDelay: '0.35s' }}>connected.</span>
             </h1>
 
             <p className="font-display text-base sm:text-xl font-medium text-ink leading-snug pt-1">
@@ -327,9 +349,10 @@ export function LandingOverview({
 
       {/* Overlapping Decision Card: "What brings you to Linx?" */}
       <section
+        ref={decisionCard.ref}
         id="choose-path"
         aria-labelledby="choose-path-heading"
-        className="relative z-20 max-w-[1040px] mx-auto px-6 -mt-14 sm:-mt-16 scroll-mt-24"
+        className={`relative z-20 max-w-[1040px] mx-auto px-6 -mt-14 sm:-mt-16 scroll-mt-24 reveal-blur ${decisionCard.isVisible ? 'reveal-visible' : ''}`}
       >
         <div className="bg-surface-solid border border-line rounded-[28px] p-6 sm:p-9 shadow-[0_24px_64px_-24px_rgba(15,23,42,0.16)] dark:shadow-[0_24px_64px_-20px_rgba(0,0,0,0.65)] space-y-6">
           <div className="text-center space-y-1">
@@ -353,9 +376,9 @@ export function LandingOverview({
                   ? onOpenPersona('residential')
                   : onOpenAuthModal('signup', 'residential')
               }
-              className="group relative rounded-2xl bg-accent-soft/55 hover:bg-accent-soft border border-accent-line/65 hover:border-accent px-6 py-7 text-center transition-all duration-200 cursor-pointer flex flex-col items-center justify-center gap-2.5"
+              className="group relative rounded-2xl bg-accent-soft/55 hover:bg-accent-soft border border-accent-line/65 hover:border-accent px-6 py-7 text-center transition-all duration-200 hover:shadow-lg hover:-translate-y-0.5 cursor-pointer flex flex-col items-center justify-center gap-2.5"
             >
-              <span className="w-12 h-12 rounded-2xl bg-surface-solid text-accent border border-accent-line/60 flex items-center justify-center shadow-2xs group-hover:scale-105 transition-transform">
+              <span className="w-12 h-12 rounded-2xl bg-surface-solid text-accent border border-accent-line/60 flex items-center justify-center shadow-2xs group-hover:scale-110 transition-transform duration-300">
                 <Home className="w-6 h-6" aria-hidden="true" />
               </span>
               <div className="space-y-1 max-w-[32ch]">
@@ -382,9 +405,9 @@ export function LandingOverview({
                   ? onOpenPersona('cleaner')
                   : onOpenAuthModal('signup', 'cleaner')
               }
-              className="group relative rounded-2xl bg-accent-soft/55 hover:bg-accent-soft border border-accent-line/65 hover:border-accent px-6 py-7 text-center transition-all duration-200 cursor-pointer flex flex-col items-center justify-center gap-2.5"
+              className="group relative rounded-2xl bg-accent-soft/55 hover:bg-accent-soft border border-accent-line/65 hover:border-accent px-6 py-7 text-center transition-all duration-200 hover:shadow-lg hover:-translate-y-0.5 cursor-pointer flex flex-col items-center justify-center gap-2.5"
             >
-              <span className="w-12 h-12 rounded-2xl bg-surface-solid text-accent border border-accent-line/60 flex items-center justify-center shadow-2xs group-hover:scale-105 transition-transform">
+              <span className="w-12 h-12 rounded-2xl bg-surface-solid text-accent border border-accent-line/60 flex items-center justify-center shadow-2xs group-hover:scale-110 transition-transform duration-300">
                 <Briefcase className="w-6 h-6" aria-hidden="true" />
               </span>
               <div className="space-y-1 max-w-[32ch]">
@@ -408,59 +431,35 @@ export function LandingOverview({
 
       {/* 4-Column Value Pillar Strip with Hairline Dividers */}
       <section aria-label="Why Linx" className="max-w-[1080px] mx-auto px-6 py-14 sm:py-16">
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-y-8 lg:divide-x divide-line">
-          <div className="px-4 flex flex-col items-center text-center gap-2.5">
-            <span className="w-12 h-12 rounded-full bg-accent-soft text-accent flex items-center justify-center">
-              <ShieldCheck className="w-5 h-5" aria-hidden="true" />
-            </span>
-            <h3 className="font-display text-sm sm:text-base font-semibold text-ink">
-              Clear Verification
-            </h3>
-            <p className="text-xs text-ink-secondary max-w-[22ch]">
-              Separate ID, background, and insurance checks—plus locked door codes.
-            </p>
-          </div>
-
-          <div className="px-4 flex flex-col items-center text-center gap-2.5">
-            <span className="w-12 h-12 rounded-full bg-accent-soft text-accent flex items-center justify-center">
-              <Zap className="w-5 h-5" aria-hidden="true" />
-            </span>
-            <h3 className="font-display text-sm sm:text-base font-semibold text-ink">
-              Direct Connections
-            </h3>
-            <p className="text-xs text-ink-secondary max-w-[22ch]">
-              Message and book solo pros directly with transparent platform fees.
-            </p>
-          </div>
-
-          <div className="px-4 flex flex-col items-center text-center gap-2.5">
-            <span className="w-12 h-12 rounded-full bg-accent-soft text-accent flex items-center justify-center">
-              <Calendar className="w-5 h-5" aria-hidden="true" />
-            </span>
-            <h3 className="font-display text-sm sm:text-base font-semibold text-ink">
-              Smarter Scheduling
-            </h3>
-            <p className="text-xs text-ink-secondary max-w-[22ch]">
-              Instant quotes, weekly cleaner hours, and optional Airbnb &amp; iCal sync.
-            </p>
-          </div>
-
-          <div className="px-4 flex flex-col items-center text-center gap-2.5">
-            <span className="w-12 h-12 rounded-full bg-accent-soft text-accent flex items-center justify-center">
-              <MapPin className="w-5 h-5" aria-hidden="true" />
-            </span>
-            <h3 className="font-display text-sm sm:text-base font-semibold text-ink">
-              Built for Local Work
-            </h3>
-            <p className="text-xs text-ink-secondary max-w-[22ch]">
-              Live map, distance filters, and reliable New England pros nearby.
-            </p>
-          </div>
+        <div ref={valuePillars.ref} className="grid grid-cols-2 lg:grid-cols-4 gap-y-8 lg:divide-x divide-line">
+          {[
+            { icon: ShieldCheck, title: 'Clear Verification', desc: 'Separate ID, background, and insurance checks—plus locked door codes.' },
+            { icon: Zap, title: 'Direct Connections', desc: 'Message and book solo pros directly with transparent platform fees.' },
+            { icon: Calendar, title: 'Smarter Scheduling', desc: 'Instant quotes, weekly cleaner hours, and optional Airbnb & iCal sync.' },
+            { icon: MapPin, title: 'Built for Local Work', desc: 'Live map, distance filters, and reliable New England pros nearby.' },
+          ].map((pillar, i) => (
+            <div
+              key={pillar.title}
+              className={`px-4 flex flex-col items-center text-center gap-2.5 ${i % 2 === 0 ? 'reveal-left' : 'reveal-right'} ${valuePillars.isVisible ? 'reveal-visible' : ''}`}
+              style={{ transitionDelay: `${valuePillars.delays[i]}ms` }}
+            >
+              <span className="w-12 h-12 rounded-full bg-accent-soft text-accent flex items-center justify-center group-hover:scale-110 transition-transform">
+                <pillar.icon className="w-5 h-5" aria-hidden="true" />
+              </span>
+              <h3 className="font-display text-sm sm:text-base font-semibold text-ink">
+                {pillar.title}
+              </h3>
+              <p className="text-xs text-ink-secondary max-w-[22ch]">
+                {pillar.desc}
+              </p>
+            </div>
+          ))}
         </div>
       </section>
 
       {/* Clean, Scannable How It Works Section */}
       <section
+        ref={howItWorks.ref}
         id="how-it-works"
         className="max-w-[1120px] mx-auto px-6 pb-16 sm:pb-20 space-y-8 scroll-mt-20"
       >
@@ -475,7 +474,7 @@ export function LandingOverview({
 
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
           {/* Customer Journey */}
-          <div className="glass-panel rounded-3xl p-6 sm:p-7 space-y-5">
+          <div className={`glass-panel rounded-3xl p-6 sm:p-7 space-y-5 reveal-left ${howItWorks.isVisible ? 'reveal-visible' : ''}`}>
             <div className="flex items-center justify-between gap-3 pb-3 border-b border-line-soft">
               <div>
                 <p className="font-mono text-xs font-semibold uppercase tracking-[0.12em] text-accent">
@@ -498,9 +497,12 @@ export function LandingOverview({
               </button>
             </div>
             <div className="space-y-4">
-              {CUSTOMER_STEPS.map((step) => (
+              {CUSTOMER_STEPS.map((step, i) => (
                 <div key={step.num} className="flex items-start gap-3.5">
-                  <span className="font-mono text-xs font-semibold text-accent pt-0.5 shrink-0">
+                  <span
+                    className={`font-mono text-xs font-semibold text-accent pt-0.5 shrink-0 ${howItWorks.isVisible ? 'step-pop' : ''}`}
+                    style={{ animationDelay: `${0.3 + i * 0.15}s` }}
+                  >
                     {step.num}
                   </span>
                   <div className="space-y-0.5">
@@ -513,7 +515,7 @@ export function LandingOverview({
           </div>
 
           {/* Cleaner Journey */}
-          <div className="glass-panel rounded-3xl p-6 sm:p-7 space-y-5">
+          <div className={`glass-panel rounded-3xl p-6 sm:p-7 space-y-5 reveal-right ${howItWorks.isVisible ? 'reveal-visible' : ''}`}>
             <div className="flex items-center justify-between gap-3 pb-3 border-b border-line-soft">
               <div>
                 <p className="font-mono text-xs font-semibold uppercase tracking-[0.12em] text-emerald-600 dark:text-emerald-400">
@@ -536,9 +538,12 @@ export function LandingOverview({
               </button>
             </div>
             <div className="space-y-4">
-              {CLEANER_STEPS.map((step) => (
+              {CLEANER_STEPS.map((step, i) => (
                 <div key={step.num} className="flex items-start gap-3.5">
-                  <span className="font-mono text-xs font-semibold text-emerald-600 dark:text-emerald-400 pt-0.5 shrink-0">
+                  <span
+                    className={`font-mono text-xs font-semibold text-emerald-600 dark:text-emerald-400 pt-0.5 shrink-0 ${howItWorks.isVisible ? 'step-pop' : ''}`}
+                    style={{ animationDelay: `${0.3 + i * 0.15}s` }}
+                  >
                     {step.num}
                   </span>
                   <div className="space-y-0.5">
@@ -557,8 +562,8 @@ export function LandingOverview({
         id="community"
         className="relative overflow-hidden pt-4 pb-20 sm:pb-24 scroll-mt-20"
       >
-        <div className="max-w-[1120px] mx-auto px-6 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-center">
-          <div className="lg:col-span-6">
+        <div ref={community.ref} className="max-w-[1120px] mx-auto px-6 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-center">
+          <div className={`lg:col-span-6 reveal-left ${community.isVisible ? 'reveal-visible' : ''}`}>
             <div className="rounded-3xl overflow-hidden border border-line shadow-[0_24px_60px_-22px_rgba(11,18,32,0.22)] aspect-[4/3]">
               <SafeImage
                 src={ASSETS.coastalLighthouse}
@@ -569,7 +574,7 @@ export function LandingOverview({
             </div>
           </div>
 
-          <div className="lg:col-span-6 space-y-5">
+          <div className={`lg:col-span-6 space-y-5 reveal-right ${community.isVisible ? 'reveal-visible' : ''}`}>
             <div className="flex items-center gap-4">
               <p className="font-mono text-xs font-semibold uppercase tracking-[0.16em] text-accent whitespace-nowrap">
                 A Stronger Cleaning Community
@@ -653,9 +658,12 @@ export function LandingOverview({
           </p>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+        <div ref={pricing.ref} className="grid grid-cols-1 md:grid-cols-3 gap-5">
           {/* Homeowners */}
-          <div className="glass-panel-glow rounded-3xl p-6 flex flex-col justify-between gap-6">
+          <div
+            className={`glass-panel-glow rounded-3xl p-6 flex flex-col justify-between gap-6 reveal-base hover:scale-[1.02] transition-transform duration-300 ${pricing.isVisible ? 'reveal-visible' : ''}`}
+            style={{ transitionDelay: `${pricing.delays[0]}ms` }}
+          >
             <div className="space-y-4">
               <div>
                 <p className="text-xs font-semibold text-accent">Homeowners</p>
@@ -694,7 +702,10 @@ export function LandingOverview({
           </div>
 
           {/* Short-Term Rental Subscription Add-On */}
-          <div className="relative overflow-hidden glass-focal text-white rounded-3xl p-6 flex flex-col justify-between gap-6">
+          <div
+            className={`relative overflow-hidden glass-focal text-white rounded-3xl p-6 flex flex-col justify-between gap-6 reveal-base hover:scale-[1.02] transition-transform duration-300 ${pricing.isVisible ? 'reveal-visible glow-pulse' : ''}`}
+            style={{ transitionDelay: `${pricing.delays[1]}ms` }}
+          >
             <div
               aria-hidden="true"
               className="pointer-events-none absolute -top-20 -right-20 w-56 h-56 rounded-full blur-3xl"
@@ -738,7 +749,10 @@ export function LandingOverview({
           </div>
 
           {/* Independent Cleaners */}
-          <div className="glass-panel-glow rounded-3xl p-6 flex flex-col justify-between gap-6">
+          <div
+            className={`glass-panel-glow rounded-3xl p-6 flex flex-col justify-between gap-6 reveal-base hover:scale-[1.02] transition-transform duration-300 ${pricing.isVisible ? 'reveal-visible' : ''}`}
+            style={{ transitionDelay: `${pricing.delays[2]}ms` }}
+          >
             <div className="space-y-4">
               <div>
                 <p className="text-xs font-semibold text-emerald-600 dark:text-emerald-400">
