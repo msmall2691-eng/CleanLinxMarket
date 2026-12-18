@@ -1,4 +1,5 @@
-import type { ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
+import { useStaggerReveal } from '../../hooks/useScrollReveal';
 import { Check, Search } from 'lucide-react';
 import { FIELD_LIMITS, NEW_ENGLAND_LOCATIONS } from '../../types/linx';
 import {
@@ -30,7 +31,7 @@ function Tile({
   children?: ReactNode;
 }) {
   return (
-    <div className={`soft-card soft-card-hover rounded-3xl p-4 sm:p-5 flex flex-col gap-3 ${className}`}>
+    <div className={`reveal-base soft-card soft-card-hover rounded-3xl p-4 sm:p-5 flex flex-col gap-3 ${className}`}>
       <div className="space-y-0.5">
         <h3 className="font-display text-base sm:text-lg font-semibold text-ink leading-snug">{title}</h3>
         <p className="text-sm text-ink-secondary leading-snug">{line}</p>
@@ -42,26 +43,59 @@ function Tile({
 
 const chip = 'inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold whitespace-nowrap';
 
+// Ticks the "Cleaning" row forward so the board feels live. Holds still under reduced motion.
+function useLiveProgress() {
+  const [pct, setPct] = useState(62);
+  useEffect(() => {
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+    const id = window.setInterval(() => setPct((p) => (p >= 96 ? 38 : p + 2)), 900);
+    return () => window.clearInterval(id);
+  }, []);
+  return pct;
+}
+
 function ReadyBoardPreview() {
+  const pct = useLiveProgress();
+  const minsLeft = Math.max(5, Math.round(((100 - pct) / 100) * 180 / 5) * 5);
   const rows = [
-    { name: 'Harbor Loft', state: 'Ready', tone: 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-400', bar: 100 },
-    { name: 'Pine Street Cottage', state: 'Cleaning', tone: 'bg-accent-soft text-accent', bar: 60 },
-    { name: 'Beach Road Suite', state: 'Needs a clean', tone: 'bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300', bar: 0 },
+    { name: 'Harbor Loft', state: 'Ready', ready: true, bar: 100 },
+    { name: 'Pine Street Cottage', state: `Done in ${minsLeft} min`, ready: false, bar: pct },
+    { name: 'Beach Road Suite', state: 'Needs a clean', ready: false, bar: 0 },
   ];
   return (
-    <ul aria-hidden="true" className="mt-auto space-y-2">
-      {rows.map((r) => (
-        <li key={r.name} className="rounded-2xl border border-line-soft bg-surface-solid/70 px-3 py-2.5">
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-sm font-semibold text-ink truncate">{r.name}</span>
-            <span className={`${chip} ${r.tone}`}>{r.state}</span>
+    <div aria-hidden="true" className="mt-auto space-y-2">
+      <div className="grid grid-cols-3 gap-2 text-center">
+        {[
+          ['1', 'Ready'],
+          ['1', 'Cleaning'],
+          ['1', 'Up next'],
+        ].map(([n, label]) => (
+          <div key={label} className="rounded-2xl bg-surface-subtle/70 py-2">
+            <p className="font-display text-xl font-semibold text-ink tabular-nums">{n}</p>
+            <p className="text-xs text-ink-muted">{label}</p>
           </div>
-          <div className="mt-2 h-1.5 rounded-full bg-surface-subtle overflow-hidden">
-            <div className="h-full rounded-full bg-[linear-gradient(90deg,var(--linx-accent),#14B8A6)]" style={{ width: `${r.bar}%` }} />
-          </div>
-        </li>
-      ))}
-    </ul>
+        ))}
+      </div>
+      <ul className="space-y-2">
+        {rows.map((r) => (
+          <li key={r.name} className="rounded-2xl border border-line-soft bg-surface-solid/70 px-3 py-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-sm font-semibold text-ink truncate">{r.name}</span>
+              <span className={`${chip} tabular-nums ${r.ready ? 'bg-accent text-white' : 'bg-surface-subtle text-ink-secondary'}`}>
+                {r.ready && <Check className="w-3 h-3" />}
+                {r.state}
+              </span>
+            </div>
+            <div className="mt-2 h-1.5 rounded-full bg-surface-subtle overflow-hidden">
+              <div
+                className="h-full rounded-full bg-accent transition-[width] duration-700 ease-out motion-reduce:transition-none"
+                style={{ width: `${r.bar}%` }}
+              />
+            </div>
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }
 
@@ -85,11 +119,11 @@ function ReportPreview() {
     <ul aria-hidden="true" className="mt-auto space-y-1.5 text-xs text-ink-secondary">
       {['Kitchen', 'Bathroom', 'Bedrooms'].map((room) => (
         <li key={room} className="flex items-center gap-1.5">
-          <Check className="w-3.5 h-3.5 text-emerald-600" />
+          <Check className="w-3.5 h-3.5 text-accent" />
           {room}
         </li>
       ))}
-      <li className={`${chip} bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300`}>Running low: paper towels</li>
+      <li className={`${chip} bg-surface-subtle text-ink-secondary`}>Running low: paper towels</li>
     </ul>
   );
 }
@@ -103,7 +137,7 @@ function BackupPreview() {
       </p>
       <p className="flex items-center justify-between gap-2 font-semibold text-ink">
         <span>Ana L.</span>
-        <span className={`${chip} bg-emerald-500/12 text-emerald-700 dark:text-emerald-400`}>Asked next</span>
+        <span className={`${chip} bg-accent-soft text-accent`}>Asked next</span>
       </p>
     </div>
   );
@@ -115,7 +149,7 @@ function TurnoverPreview() {
       <div className="flex h-8 rounded-xl overflow-hidden text-xs font-semibold">
         <span className="flex-[2] bg-surface-subtle text-ink-muted flex items-center px-2">Guest out 10 AM</span>
         <span className="flex-[3] bg-accent text-white flex items-center justify-center">Clean 10:30 to 1:30</span>
-        <span className="flex-[2] bg-[#DDF5F0] dark:bg-[#14B8A6]/15 text-[#0B7A69] dark:text-[#5EEAD4] flex items-center justify-end px-2">Next in 4 PM</span>
+        <span className="flex-[2] bg-accent-soft text-accent flex items-center justify-end px-2">Next in 4 PM</span>
       </div>
     </div>
   );
@@ -152,8 +186,13 @@ function QuickAskPreview() {
 
 export function FeatureTiles({ role }: { role: Role }) {
   const isHost = role === 'host';
+  const reveal = useStaggerReveal(1, 0);
   return (
-    <div key={role} className="audience-swap grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+    <div
+      ref={reveal.ref}
+      key={role}
+      className={`feature-tiles grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 ${reveal.isVisible ? 'is-shown' : ''}`}
+    >
       {isHost ? (
         <Tile className="col-span-2 lg:row-span-2" title="Ready board" line="Every rental's state at a glance, with a finish time during a clean.">
           <ReadyBoardPreview />
@@ -193,7 +232,7 @@ export function FeatureTiles({ role }: { role: Role }) {
       <Tile className="col-span-2" title="Quick ask bar" line="Press Ctrl or Cmd + K to jump anywhere or start a booking.">
         <QuickAskPreview />
       </Tile>
-      <div className="col-span-2 soft-card soft-card-hover rounded-3xl p-4 sm:p-5 flex items-center gap-4">
+      <div className="reveal-base col-span-2 soft-card soft-card-hover rounded-3xl p-4 sm:p-5 flex items-center gap-4">
         <div className="min-w-0 flex-1 space-y-1">
           <h3 className="font-display text-base sm:text-lg font-semibold text-ink leading-snug">
             {NEW_ENGLAND_LOCATIONS.length} towns across New England

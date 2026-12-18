@@ -27,6 +27,9 @@ const CLEANERS = [
   { initials: 'AL', name: 'Ana L.', where: 'Wells · 11 mi', detail: 'Turnovers, laundry', price: '$165' },
 ] as const;
 
+const HOST_STEPS = ['Find a cleaner', 'Book in a tap', 'Track the clean'] as const;
+const CLEANER_STEPS = ['Find a job', 'Claim it', 'Get paid'] as const;
+
 const JOBS = [
   { title: 'Beach Road Suite', where: 'Kennebunk · 2 bd / 1 ba', when: 'Sat 10 AM to 4 PM', keep: `$${CLEANER_KEEPS}` },
   { title: 'Pine Street Cottage', where: 'Saco · 3 bd / 2 ba', when: 'Sun 11 AM to 3 PM', keep: '$198' },
@@ -95,10 +98,10 @@ export function HeroMatchDemo({ role }: { role: HeroDemoRole }) {
             <HomeHostIcon className="w-3.5 h-3.5" />
             Hosts
           </span>
-          <span className="relative flex-1 h-px bg-[linear-gradient(90deg,var(--linx-accent),var(--linx-mint,#14B8A6))] opacity-60">
+          <span className="relative flex-1 h-px bg-accent opacity-40">
             <LinxMark className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-6 h-6 rounded-lg shadow-xs" />
           </span>
-          <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold ${!isHost ? 'bg-[#0B7A69] text-white' : 'bg-surface-solid text-ink-secondary border border-line'}`}>
+          <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold ${!isHost ? 'bg-accent text-white' : 'bg-surface-solid text-ink-secondary border border-line'}`}>
             <CleanerKitIcon className="w-3.5 h-3.5" />
             Cleaners
           </span>
@@ -127,9 +130,7 @@ export function HeroMatchDemo({ role }: { role: HeroDemoRole }) {
                 key={lead}
                 className={`flex items-center gap-3 rounded-2xl border px-3 py-2.5 transition-colors duration-500 ${
                   first && done
-                    ? isHost
-                      ? 'border-accent/50 bg-accent-soft'
-                      : 'border-[#14B8A6]/50 bg-[#DDF5F0]/70 dark:bg-[#14B8A6]/10'
+                    ? 'border-accent/50 bg-accent-soft'
                     : 'border-line-soft bg-surface-solid/70'
                 }`}
               >
@@ -138,7 +139,7 @@ export function HeroMatchDemo({ role }: { role: HeroDemoRole }) {
                     {row.initials}
                   </span>
                 ) : (
-                  <span className="w-10 h-10 rounded-xl bg-[#DDF5F0] dark:bg-[#14B8A6]/15 text-[#0B7A69] dark:text-[#5EEAD4] flex items-center justify-center shrink-0">
+                  <span className="w-10 h-10 rounded-xl bg-accent-soft text-accent flex items-center justify-center shrink-0">
                     <HomeHostIcon className="w-5 h-5" />
                   </span>
                 )}
@@ -146,7 +147,7 @@ export function HeroMatchDemo({ role }: { role: HeroDemoRole }) {
                   <p className="flex items-center gap-1.5 text-sm font-semibold text-ink">
                     <span className="truncate">{lead}</span>
                     {'initials' in row && (
-                      <span className="inline-flex items-center gap-0.5 rounded-full bg-emerald-500/12 px-1.5 py-0.5 text-xs font-semibold text-emerald-700 dark:text-emerald-400 whitespace-nowrap">
+                      <span className="inline-flex items-center gap-0.5 rounded-full bg-accent-soft px-1.5 py-0.5 text-xs font-semibold text-accent whitespace-nowrap">
                         <Check className="w-3 h-3" />
                         ID checked
                       </span>
@@ -161,13 +162,9 @@ export function HeroMatchDemo({ role }: { role: HeroDemoRole }) {
                   {first ? (
                     <span
                       className={`mt-1 inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold transition-colors duration-500 ${
-                        done
-                          ? 'bg-emerald-600 text-white'
-                          : step === 1
-                            ? 'bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300'
-                            : isHost
-                              ? 'bg-accent text-white'
-                              : 'bg-[#0B7A69] text-white'
+                        step === 1
+                          ? 'bg-surface-subtle text-ink-secondary border border-line'
+                          : 'bg-accent text-white'
                       }`}
                     >
                       {done && <Check className="w-3 h-3" />}
@@ -181,6 +178,27 @@ export function HeroMatchDemo({ role }: { role: HeroDemoRole }) {
             );
           })}
         </ul>
+
+        {/* How it works, in three steps that follow the demo */}
+        <ol className="mt-3 grid grid-cols-3 gap-2">
+          {(isHost ? HOST_STEPS : CLEANER_STEPS).map((label, i) => (
+            <li
+              key={label}
+              className={`flex items-center gap-2 rounded-2xl px-2.5 py-2 text-xs font-semibold transition-colors duration-500 motion-reduce:transition-none ${
+                i === step ? 'bg-accent text-white' : 'bg-surface-subtle/70 text-ink-secondary'
+              }`}
+            >
+              <span
+                className={`w-5 h-5 rounded-full flex items-center justify-center shrink-0 tabular-nums ${
+                  i === step ? 'bg-white/25' : 'bg-surface-solid border border-line'
+                }`}
+              >
+                {i + 1}
+              </span>
+              <span className="truncate">{label}</span>
+            </li>
+          ))}
+        </ol>
       </div>
 
       {/* The other side hears about it right away */}
@@ -190,7 +208,7 @@ export function HeroMatchDemo({ role }: { role: HeroDemoRole }) {
           done ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-2'
         }`}
       >
-        <span className="w-8 h-8 rounded-xl bg-emerald-500/12 text-emerald-700 dark:text-emerald-400 flex items-center justify-center shrink-0">
+        <span className="w-8 h-8 rounded-xl bg-accent-soft text-accent flex items-center justify-center shrink-0">
           <Check className="w-4 h-4" />
         </span>
         <p className="text-xs leading-snug text-ink">

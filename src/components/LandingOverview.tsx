@@ -24,7 +24,7 @@ import { ThemeCustomizer } from './ThemeCustomizer';
 import type { WorkspaceLaunchAction, WorkspacePersona } from './WorkspaceShell';
 import type { AuthModalMode } from './AuthModal';
 import type { AuthErrorFeedback } from '../lib/authErrors';
-import { useScrollReveal, useStaggerReveal } from '../hooks/useScrollReveal';
+import { useStaggerReveal } from '../hooks/useScrollReveal';
 import { FaqSection } from './landing/FaqSection';
 import { LinxMark } from './brand/LinxMark';
 
@@ -52,42 +52,6 @@ interface LandingOverviewProps {
   onOpenAuthModal: (mode: AuthModalMode, role?: WorkspacePersona) => void;
 }
 
-const CUSTOMER_STEPS = [
-  {
-    num: '01',
-    title: 'Post a job or pick a solo cleaner',
-    detail: 'Use the instant quote estimator for fair pricing or browse independent cleaners by service and town.',
-  },
-  {
-    num: '02',
-    title: 'Choose fixed price or compare quotes',
-    detail: 'Review verified ID, insurance, and background badges before confirming. Door codes unlock only after hiring.',
-  },
-  {
-    num: '03',
-    title: 'Track arrival & pay directly',
-    detail: 'Get live check-in SMS alerts, manage recurring or Airbnb turnovers, and release payout once clean.',
-  },
-];
-
-const CLEANER_STEPS = [
-  {
-    num: '01',
-    title: 'Set your services, towns & hours',
-    detail: 'Pick residential, deep clean, or turnover work and confirm weekly hours so off days stay hidden.',
-  },
-  {
-    num: '02',
-    title: 'Claim fixed jobs or send quotes',
-    detail: 'See full property size, estimated clean duration, and your exact net payout before accepting any job.',
-  },
-  {
-    num: '03',
-    title: 'Keep 90% of each job, plus all tips',
-    detail: 'Build repeat local clients directly with transparent 10% platform fees and automatic year-end payout logs.',
-  },
-];
-
 export function LandingOverview({
   isSignedIn,
   userDisplayName,
@@ -104,7 +68,6 @@ export function LandingOverview({
     isCleanerAccountRole(userRole) ? 'cleaner' : 'residential';
   const cleanerKeepPct = 100 - FIELD_LIMITS.flatCleanerFeePct;
 
-  const howItWorks = useScrollReveal({ threshold: 0.1 });
   const pricing = useStaggerReveal(3, 0);
 
   // After the pricing cards have faded in, drop their stagger delay so hover feels instant.
@@ -337,13 +300,11 @@ export function LandingOverview({
                   key={value}
                   type="button"
                   aria-pressed={audience === value}
-                  aria-controls="hero-demo how-it-works pricing"
+                  aria-controls="how-it-works pricing"
                   onClick={() => setAudience(value)}
                   className={`min-h-10 px-4 sm:px-5 rounded-full text-sm font-semibold transition-colors cursor-pointer whitespace-nowrap ${
                     audience === value
-                      ? value === 'host'
-                        ? 'bg-accent text-white shadow-xs'
-                        : 'bg-[#0B7A69] text-white shadow-xs'
+                      ? 'bg-accent text-white shadow-xs'
                       : 'text-ink-secondary hover:text-ink'
                   }`}
                 >
@@ -372,11 +333,7 @@ export function LandingOverview({
               <button
                 type="button"
                 onClick={startForAudience}
-                className={`inline-flex items-center gap-2.5 px-6 py-3.5 text-sm font-semibold rounded-full linx-cta-glow active:scale-[0.98] transition-all whitespace-nowrap cursor-pointer ${
-                  audience === 'cleaner'
-                    ? 'text-white bg-[#0B7A69] hover:bg-[#09695A]'
-                    : 'text-cta-ink bg-cta hover:bg-cta-hover'
-                }`}
+                className="inline-flex items-center gap-2.5 px-6 py-3.5 text-sm font-semibold text-cta-ink bg-cta hover:bg-cta-hover rounded-full linx-cta-glow active:scale-[0.98] transition-all whitespace-nowrap cursor-pointer"
               >
                 <span>
                   {isSignedIn
@@ -390,7 +347,7 @@ export function LandingOverview({
                 <ArrowRight className="w-4 h-4" aria-hidden="true" />
               </button>
               <a
-                href={audience === 'cleaner' ? '#how-it-works' : '#pricing'}
+                href="#pricing"
                 className="inline-flex items-center gap-2 px-6 py-3.5 text-sm font-semibold text-ink bg-surface-solid hover:bg-surface-subtle border border-line rounded-full shadow-2xs transition-colors whitespace-nowrap"
               >
                 {audience === 'cleaner' ? 'How pay works' : 'See pricing'}
@@ -413,7 +370,7 @@ export function LandingOverview({
             </ul>
           </div>
 
-          <div id="hero-demo" className="lg:col-span-6 pb-4">
+          <div id="how-it-works" className="lg:col-span-6 pb-4 scroll-mt-24">
             <HeroMatchDemo role={audience} />
           </div>
         </div>
@@ -422,133 +379,6 @@ export function LandingOverview({
       {/* One bento grid of glass tiles: small previews of what the app does */}
       <section aria-label="What LINX does" className="max-w-[1120px] mx-auto px-6 pt-2">
         <FeatureTiles role={audience} />
-      </section>
-
-      {/* How It Works: two soft cards with numbered steps */}
-      <section
-        ref={howItWorks.ref}
-        id="how-it-works"
-        className="max-w-[1120px] mx-auto px-6 pt-12 pb-6 sm:pt-14 sm:pb-8 space-y-7 scroll-mt-20"
-      >
-        <div className="text-center max-w-xl mx-auto space-y-3">
-          <p className="inline-flex items-center rounded-full bg-accent-soft px-3 py-1 text-xs font-semibold uppercase tracking-[0.14em] text-accent">
-            How LINX Works
-          </p>
-          <h2 className="font-display text-3xl sm:text-4xl font-semibold text-ink">
-            {audience === 'host' ? 'Booking a clean, step by step.' : 'Finding work, step by step.'}
-          </h2>
-        </div>
-
-        <div
-          key={audience}
-          className="grid grid-cols-1 gap-5 max-w-2xl mx-auto audience-swap"
-        >
-          {/* Customer Journey */}
-          {showHost && (
-          <div
-            className={`rounded-[28px] p-6 sm:p-7 flex flex-col gap-6 border border-accent-line/50 reveal-left ${howItWorks.isVisible ? 'reveal-visible' : ''}`}
-            style={{
-              background:
-                'linear-gradient(160deg, var(--linx-accent-soft) 0%, var(--linx-surface-solid) 75%)',
-              boxShadow: 'var(--linx-card-shadow)',
-            }}
-          >
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <div>
-                <p className="text-xs font-semibold uppercase tracking-[0.12em] text-accent">
-                  For Homeowners &amp; Hosts
-                </p>
-                <h3 className="font-display text-xl sm:text-2xl font-semibold text-ink mt-1">
-                  Book and manage cleans with clarity
-                </h3>
-              </div>
-            </div>
-            <ol className="space-y-3">
-              {CUSTOMER_STEPS.map((step, i) => (
-                <li key={step.num} className="flex items-start gap-4 rounded-2xl bg-surface-solid/80 border border-line-soft p-4">
-                  <span
-                    className={`w-8 h-8 rounded-full bg-accent text-white text-sm font-semibold flex items-center justify-center shrink-0 tabular-nums ${howItWorks.isVisible ? 'step-pop' : ''}`}
-                    style={{ animationDelay: `${0.3 + i * 0.15}s` }}
-                  >
-                    {i + 1}
-                  </span>
-                  <div className="space-y-1">
-                    <p className="text-[15px] font-semibold text-ink">{step.title}</p>
-                    <p className="text-sm text-ink-secondary leading-relaxed">{step.detail}</p>
-                  </div>
-                </li>
-              ))}
-            </ol>
-            <div className="mt-auto">
-                <button
-                  type="button"
-                  onClick={() =>
-                    isSignedIn
-                      ? onOpenPersona('residential', 'post_job')
-                      : onOpenAuthModal('signup', 'residential')
-                  }
-                  className="inline-flex items-center justify-center gap-1.5 min-h-11 px-5 py-2.5 text-sm font-semibold text-cta-ink bg-cta hover:bg-cta-hover rounded-full whitespace-nowrap transition-colors cursor-pointer"
-                >
-                  <span>{isSignedIn ? 'Get a quote' : 'Get started'}</span>
-                  <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
-                </button>
-            </div>
-          </div>
-          )}
-
-          {/* Cleaner Journey */}
-          {showCleaner && (
-          <div
-            className={`rounded-[28px] p-6 sm:p-7 flex flex-col gap-6 border border-emerald-500/25 reveal-right ${howItWorks.isVisible ? 'reveal-visible' : ''}`}
-            style={{
-              background:
-                'linear-gradient(160deg, rgba(16, 185, 129, 0.09) 0%, var(--linx-surface-solid) 75%)',
-              boxShadow: 'var(--linx-card-shadow)',
-            }}
-          >
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <div>
-                <p className="text-xs font-semibold uppercase tracking-[0.12em] text-emerald-700 dark:text-emerald-400">
-                  For Independent Cleaners
-                </p>
-                <h3 className="font-display text-xl sm:text-2xl font-semibold text-ink mt-1">
-                  Pick the jobs that fit your week
-                </h3>
-              </div>
-            </div>
-            <ol className="space-y-3">
-              {CLEANER_STEPS.map((step, i) => (
-                <li key={step.num} className="flex items-start gap-4 rounded-2xl bg-surface-solid/80 border border-line-soft p-4">
-                  <span
-                    className={`w-8 h-8 rounded-full bg-emerald-700 text-white text-sm font-semibold flex items-center justify-center shrink-0 tabular-nums ${howItWorks.isVisible ? 'step-pop' : ''}`}
-                    style={{ animationDelay: `${0.3 + i * 0.15}s` }}
-                  >
-                    {i + 1}
-                  </span>
-                  <div className="space-y-1">
-                    <p className="text-[15px] font-semibold text-ink">{step.title}</p>
-                    <p className="text-sm text-ink-secondary leading-relaxed">{step.detail}</p>
-                  </div>
-                </li>
-              ))}
-            </ol>
-            <div className="mt-auto">
-                <button
-                  type="button"
-                  onClick={() =>
-                    isSignedIn
-                      ? onOpenPersona('cleaner')
-                      : onOpenAuthModal('signup', 'cleaner')
-                  }
-                  className="inline-flex items-center justify-center gap-1.5 min-h-11 px-5 py-2.5 text-sm font-semibold text-white bg-emerald-700 hover:bg-emerald-800 rounded-full whitespace-nowrap transition-colors cursor-pointer"
-                >
-                  <span>{isSignedIn ? 'Open board' : 'Get started'}</span>
-                  <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
-                </button>
-            </div>
-          </div>
-          )}
-        </div>
       </section>
 
       {/* Transparent Pricing: Clear Separation of Subscriptions vs. Transaction Fees */}
@@ -577,7 +407,7 @@ export function LandingOverview({
           {/* Homeowners */}
           {showHost && (
           <div
-            className={`soft-card soft-card-hover rounded-[28px] p-6 sm:p-7 flex flex-col justify-between gap-7 reveal-base ${pricing.isVisible ? 'reveal-visible' : ''} ${pricingSettled ? 'reveal-settled' : ''}`}
+            className={`soft-card soft-card-hover rounded-3xl p-6 sm:p-7 flex flex-col justify-between gap-7 reveal-base ${pricing.isVisible ? 'reveal-visible' : ''} ${pricingSettled ? 'reveal-settled' : ''}`}
             style={pricingSettled ? undefined : { transitionDelay: `${pricing.delays[0]}ms` }}
           >
             <div className="space-y-5">
@@ -591,14 +421,14 @@ export function LandingOverview({
                   {' '}flat / booking
                 </span>
               </p>
-              <ul className="space-y-2.5 text-sm text-ink-secondary border-t border-line-soft pt-5">
-                <li className="flex items-start gap-2.5">
-                  <Check className="w-4 h-4 text-accent shrink-0 mt-0.5" aria-hidden="true" />
-                  <span>Same fee for any size clean</span>
+              <ul className="flex flex-wrap gap-2 text-sm text-ink-secondary border-t border-line-soft pt-5">
+                <li className="inline-flex items-center gap-1.5 rounded-full bg-surface-subtle/70 px-3 py-1.5">
+                  <Check className="w-4 h-4 text-accent shrink-0" aria-hidden="true" />
+                  <span>Any size clean</span>
                 </li>
-                <li className="flex items-start gap-2.5">
-                  <Check className="w-4 h-4 text-accent shrink-0 mt-0.5" aria-hidden="true" />
-                  <span>Or ${FIELD_LIMITS.residentialHomePassMonthly}/mo Home Pass for $0 fees</span>
+                <li className="inline-flex items-center gap-1.5 rounded-full bg-surface-subtle/70 px-3 py-1.5">
+                  <Check className="w-4 h-4 text-accent shrink-0" aria-hidden="true" />
+                  <span>${FIELD_LIMITS.residentialHomePassMonthly}/mo Home Pass option</span>
                 </li>
               </ul>
             </div>
@@ -619,7 +449,7 @@ export function LandingOverview({
           {/* Short-Term Rental Subscription Add-On */}
           {showHost && (
           <div
-            className={`relative overflow-hidden soft-card ring-2 ring-accent/45 shadow-[0_24px_60px_-28px_rgba(10,116,214,0.55)] rounded-[28px] p-6 sm:p-7 flex flex-col justify-between gap-7 soft-card-hover reveal-base ${pricing.isVisible ? 'reveal-visible' : ''} ${pricingSettled ? 'reveal-settled' : ''}`}
+            className={`relative overflow-hidden soft-card ring-2 ring-accent/45 shadow-[0_24px_60px_-28px_rgba(10,116,214,0.55)] rounded-3xl p-6 sm:p-7 flex flex-col justify-between gap-7 soft-card-hover reveal-base ${pricing.isVisible ? 'reveal-visible' : ''} ${pricingSettled ? 'reveal-settled' : ''}`}
             style={pricingSettled ? undefined : { transitionDelay: `${pricing.delays[1]}ms` }}
           >
             <div
@@ -641,14 +471,14 @@ export function LandingOverview({
                   {' '}/ property / mo
                 </span>
               </p>
-              <ul className="space-y-2.5 text-sm text-ink-secondary border-t border-line-soft pt-5">
-                <li className="flex items-start gap-2.5">
-                  <Check className="w-4 h-4 text-accent shrink-0 mt-0.5" aria-hidden="true" />
-                  <span>$0 booking fees on synced turnovers</span>
+              <ul className="flex flex-wrap gap-2 text-sm text-ink-secondary border-t border-line-soft pt-5">
+                <li className="inline-flex items-center gap-1.5 rounded-full bg-surface-subtle/70 px-3 py-1.5">
+                  <Check className="w-4 h-4 text-accent shrink-0" aria-hidden="true" />
+                  <span>$0 booking fees</span>
                 </li>
-                <li className="flex items-start gap-2.5">
-                  <Check className="w-4 h-4 text-accent shrink-0 mt-0.5" aria-hidden="true" />
-                  <span>Airbnb, VRBO &amp; iCal sync included</span>
+                <li className="inline-flex items-center gap-1.5 rounded-full bg-surface-subtle/70 px-3 py-1.5">
+                  <Check className="w-4 h-4 text-accent shrink-0" aria-hidden="true" />
+                  <span>Airbnb &amp; VRBO sync</span>
                 </li>
               </ul>
             </div>
@@ -669,12 +499,12 @@ export function LandingOverview({
           {/* Independent Cleaners */}
           {showCleaner && (
           <div
-            className={`soft-card soft-card-hover rounded-[28px] p-6 sm:p-7 flex flex-col justify-between gap-7 reveal-base ${pricing.isVisible ? 'reveal-visible' : ''} ${pricingSettled ? 'reveal-settled' : ''}`}
+            className={`soft-card soft-card-hover rounded-3xl p-6 sm:p-7 flex flex-col justify-between gap-7 reveal-base ${pricing.isVisible ? 'reveal-visible' : ''} ${pricingSettled ? 'reveal-settled' : ''}`}
             style={pricingSettled ? undefined : { transitionDelay: `${pricing.delays[2]}ms` }}
           >
             <div className="space-y-5">
               <div className="space-y-2">
-                <p className="inline-flex rounded-full bg-emerald-500/10 px-3 py-1 text-xs font-semibold text-emerald-700 dark:text-emerald-400">
+                <p className="inline-flex rounded-full bg-accent-soft px-3 py-1 text-xs font-semibold text-accent">
                   Independent Cleaners
                 </p>
                 <p className="text-sm text-ink-muted">Free to join, a fee only when you're paid.</p>
@@ -685,14 +515,14 @@ export function LandingOverview({
                   {' '}platform fee
                 </span>
               </p>
-              <ul className="space-y-2.5 text-sm text-ink-secondary border-t border-line-soft pt-5">
-                <li className="flex items-start gap-2.5">
-                  <Check className="w-4 h-4 text-emerald-700 dark:text-emerald-400 shrink-0 mt-0.5" aria-hidden="true" />
-                  <span>Keep {cleanerKeepPct}% of each job, plus all tips</span>
+              <ul className="flex flex-wrap gap-2 text-sm text-ink-secondary border-t border-line-soft pt-5">
+                <li className="inline-flex items-center gap-1.5 rounded-full bg-surface-subtle/70 px-3 py-1.5">
+                  <Check className="w-4 h-4 text-accent shrink-0" aria-hidden="true" />
+                  <span>All tips are yours</span>
                 </li>
-                <li className="flex items-start gap-2.5">
-                  <Check className="w-4 h-4 text-emerald-700 dark:text-emerald-400 shrink-0 mt-0.5" aria-hidden="true" />
-                  <span>No subscription or lead fees</span>
+                <li className="inline-flex items-center gap-1.5 rounded-full bg-surface-subtle/70 px-3 py-1.5">
+                  <Check className="w-4 h-4 text-accent shrink-0" aria-hidden="true" />
+                  <span>No lead fees</span>
                 </li>
               </ul>
             </div>
@@ -703,7 +533,7 @@ export function LandingOverview({
                   ? onOpenPersona('cleaner')
                   : onOpenAuthModal('signup', 'cleaner')
               }
-              className="w-full py-3 text-sm font-semibold text-ink bg-surface-solid border border-line hover:bg-emerald-700 hover:border-emerald-700 hover:text-white rounded-full transition-colors cursor-pointer"
+              className="w-full py-3 text-sm font-semibold text-ink bg-surface-solid border border-line hover:bg-cta hover:border-cta hover:text-cta-ink rounded-full transition-colors cursor-pointer"
             >
               {isSignedIn ? 'Browse Open Jobs' : 'Get Started'}
             </button>
