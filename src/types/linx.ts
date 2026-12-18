@@ -535,6 +535,8 @@ export interface Job {
   agreedPrice: number;
   platformFeePct: number;
   allowBids: boolean;
+  /** Live applications on an open job. Kept by the server; shown as "N applied". */
+  applicantCount?: number;
   source: JobSource;
   guestCheckoutNote: string;
   notes: string;

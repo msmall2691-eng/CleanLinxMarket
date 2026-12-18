@@ -14,6 +14,17 @@ interface OpenJobRowProps {
   onSelect?: () => void;
   /** Hide the host's private notes line (used by the public home page loop). */
   hideNotes?: boolean;
+  /**
+   * One-tap booking for fixed-price jobs. When locked, the button is disabled and
+   * the hint says what to finish first.
+   */
+  bookAction?: {
+    label?: string;
+    locked?: boolean;
+    hint?: string;
+    busy?: boolean;
+    onClick: () => void;
+  };
 }
 
 /** One open job on the cleaner job board. Shared by the app and the home page loop. */
@@ -25,6 +36,7 @@ export function OpenJobRow({
   invited = false,
   onSelect,
   hideNotes = false,
+  bookAction,
 }: OpenJobRowProps) {
   const estMinutes = estimateCleanMinutes(job.beds, job.baths, job.sqft, job.cleanType);
   const estDurationLabel = formatDurationMinutes(estMinutes);
@@ -33,14 +45,20 @@ export function OpenJobRow({
   const isRecurringOrTurnover = job.cleanType === 'turnover' || job.source === 'airbnb_ical';
 
   return (
-    <button
-      type="button"
-      onClick={onSelect}
-      tabIndex={onSelect ? undefined : -1}
-      className={`w-full text-left p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 transition-colors ${
-        onSelect ? 'cursor-pointer' : 'cursor-default'
-      } ${selected ? 'bg-accent-soft' : 'hover:bg-surface-subtle'}`}
+    <div
+      className={`relative w-full text-left p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 transition-colors ${
+        selected ? 'bg-accent-soft' : 'hover:bg-surface-subtle'
+      }`}
     >
+      {onSelect && (
+        <button
+          type="button"
+          onClick={onSelect}
+          aria-label={`Open ${job.propertyName} in ${job.town}`}
+          aria-pressed={selected}
+          className="absolute inset-0 w-full h-full cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent"
+        />
+      )}
       <div className="flex items-start gap-4 min-w-0 flex-1">
         <JobHouseThumb job={job} className="w-20 h-16 sm:w-24 sm:h-20" />
         <div className="space-y-1.5 min-w-0 flex-1">
@@ -115,10 +133,26 @@ export function OpenJobRow({
           Net ${cleanerNetUsd.toFixed(2).replace(/\.00$/, '')}{' '}
           <span className="font-normal text-ink-muted">(~${estHourlyNetUsd}/hr)</span>
         </p>
-        <p className="text-xs font-semibold text-accent pt-0.5">
-          {job.allowBids ? 'Open to quotes · Apply or Quote' : 'Fixed price · Claim Job'}
-        </p>
+        {bookAction && !job.allowBids ? (
+          <div className="relative z-10 pt-1.5 sm:flex sm:flex-col sm:items-end">
+            <button
+              type="button"
+              onClick={bookAction.onClick}
+              disabled={bookAction.locked || bookAction.busy}
+              className="px-4 py-2 rounded-full bg-cta hover:bg-cta-hover text-cta-ink text-sm font-semibold shadow-sm active:scale-[0.98] transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed disabled:active:scale-100"
+            >
+              {bookAction.busy ? 'Booking...' : bookAction.label || 'Book now'}
+            </button>
+            {bookAction.locked && bookAction.hint && (
+              <p className="text-xs text-ink-muted pt-1">{bookAction.hint}</p>
+            )}
+          </div>
+        ) : (
+          <p className="text-xs font-semibold text-accent pt-0.5">
+            {job.allowBids ? 'Open to quotes · Apply' : 'Fixed price · Book in one tap'}
+          </p>
+        )}
       </div>
-    </button>
+    </div>
   );
 }

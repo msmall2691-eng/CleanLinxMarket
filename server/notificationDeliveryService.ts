@@ -364,6 +364,8 @@ export async function dispatchLiveLifecycleNotification(params: {
   subject: string;
   smsBody: string;
   emailBody: string;
+  /** 'sms' skips email, for frequent nudges like a new job nearby. */
+  channels?: 'all' | 'sms';
 }): Promise<{
   smsStatus: 'sent' | 'skipped' | 'provider_unconfigured' | 'failed';
   emailStatus: 'sent' | 'skipped' | 'provider_unconfigured' | 'failed';
@@ -389,7 +391,7 @@ export async function dispatchLiveLifecycleNotification(params: {
   }
 
   let emailStatus: 'sent' | 'skipped' | 'provider_unconfigured' | 'failed' = 'skipped';
-  if (eventAllowed && prefs.emailEnabled && account?.email) {
+  if (eventAllowed && params.channels !== 'sms' && prefs.emailEnabled && account?.email) {
     const res = await sendResendEmail({
       toEmail: account.email,
       subject: params.subject,

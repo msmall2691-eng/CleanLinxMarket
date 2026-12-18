@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ArrowRight, Home, Sparkles } from 'lucide-react';
-import type { Job, Property } from '../../types/linx';
+import { getEffectiveJobPaymentStatus, type Job, type Property } from '../../types/linx';
 import { estimateCleanMinutes } from '../../lib/turnoverPricing';
 import { todayIsoDate } from '../../lib/ical';
 
-type BoardState = 'cleaning' | 'on_the_way' | 'needs_cleaner' | 'booked' | 'ready' | 'idle';
+type BoardState = 'cleaning' | 'on_the_way' | 'needs_cleaner' | 'to_pay' | 'booked' | 'ready' | 'idle';
 
 interface BoardRow {
   property: Property;
@@ -12,6 +12,8 @@ interface BoardRow {
   job: Job | null;
   detail: string;
   progress: number | null;
+  /** Open job with applications waiting: the pill becomes "N applied · Hire". */
+  applicants?: number;
 }
 
 interface ReadyBoardProps {
@@ -28,15 +30,17 @@ const STATE_ORDER: Record<BoardState, number> = {
   cleaning: 0,
   on_the_way: 1,
   needs_cleaner: 2,
-  booked: 3,
-  ready: 4,
-  idle: 5,
+  to_pay: 3,
+  booked: 4,
+  ready: 5,
+  idle: 6,
 };
 
 const STATE_LABEL: Record<BoardState, string> = {
   cleaning: 'Cleaning',
   on_the_way: 'On the way',
   needs_cleaner: 'Needs a cleaner',
+  to_pay: 'Pay',
   booked: 'Clean booked',
   ready: 'Ready',
   idle: 'No cleans yet',
@@ -46,6 +50,7 @@ const STATE_PILL: Record<BoardState, string> = {
   cleaning: 'bg-accent-soft text-accent',
   on_the_way: 'bg-accent-soft text-accent',
   needs_cleaner: 'bg-warning-soft text-warning',
+  to_pay: 'bg-cta text-cta-ink',
   booked: 'bg-surface-muted text-ink-secondary',
   ready: 'bg-success-soft text-success',
   idle: 'bg-surface-muted text-ink-muted',
@@ -55,6 +60,7 @@ const STATE_DOT: Record<BoardState, string> = {
   cleaning: 'bg-accent',
   on_the_way: 'bg-accent',
   needs_cleaner: 'bg-warning',
+  to_pay: 'bg-success',
   booked: 'bg-ink-muted',
   ready: 'bg-success',
   idle: 'bg-line-strong',
@@ -132,6 +138,7 @@ function buildRow(property: Property, jobs: Job[], now: Date): BoardRow {
         progress: null,
       };
     }
+    const applicants = upcoming.status === 'open' ? upcoming.applicantCount || 0 : 0;
     return {
       property,
       state: 'needs_cleaner',
@@ -139,8 +146,11 @@ function buildRow(property: Property, jobs: Job[], now: Date): BoardRow {
       detail:
         upcoming.status === 'pending_acceptance'
           ? `Waiting for a cleaner to accept · ${when}`
-          : `No cleaner yet · ${when}`,
+          : applicants > 0
+            ? `Pick a cleaner · ${when}`
+            : `No cleaner yet · ${when}`,
       progress: null,
+      applicants,
     };
   }
 
@@ -168,9 +178,11 @@ function buildRow(property: Property, jobs: Job[], now: Date): BoardRow {
     const when = doneAt
       ? `${formatDay(todayIsoDateFrom(doneAt))} at ${formatClock(doneAt)}`
       : formatDay(lastDone.scheduledDate);
+    const unpaid =
+      lastDone.status === 'completed' && getEffectiveJobPaymentStatus(lastDone) !== 'captured';
     return {
       property,
-      state: 'ready',
+      state: unpaid ? 'to_pay' : 'ready',
       job: lastDone,
       detail: `Cleaned by ${firstName(lastDone.assignedCleanerName)} · ${when}`,
       progress: null,
@@ -218,6 +230,7 @@ export function ReadyBoard({ properties, jobs, onOpenJob, onOpenProperties }: Re
   const readyCount = rows.filter((r) => r.state === 'ready').length;
   const liveCount = rows.filter((r) => r.state === 'cleaning' || r.state === 'on_the_way').length;
   const needsCount = rows.filter((r) => r.state === 'needs_cleaner').length;
+  const payCount = rows.filter((r) => r.state === 'to_pay').length;
   const canCollapse = rows.length > COLLAPSED_ROW_LIMIT;
   const visibleRows = canCollapse && !showAll ? rows.slice(0, COLLAPSED_ROW_LIMIT) : rows;
 
@@ -235,6 +248,7 @@ export function ReadyBoard({ properties, jobs, onOpenJob, onOpenProperties }: Re
         <div className="flex flex-wrap items-center gap-1.5 text-xs font-semibold">
           {liveCount > 0 && <span className={`px-2.5 py-1 rounded-full ${STATE_PILL.cleaning}`}>{liveCount} cleaning</span>}
           {needsCount > 0 && <span className={`px-2.5 py-1 rounded-full ${STATE_PILL.needs_cleaner}`}>{needsCount} need a cleaner</span>}
+          {payCount > 0 && <span className="px-2.5 py-1 rounded-full bg-success-soft text-success">{payCount} to pay</span>}
           <span className={`px-2.5 py-1 rounded-full ${STATE_PILL.ready}`}>{readyCount} ready</span>
         </div>
       </div>
@@ -267,8 +281,12 @@ export function ReadyBoard({ properties, jobs, onOpenJob, onOpenProperties }: Re
                   </span>
                 )}
               </span>
-              <span className={`shrink-0 text-xs font-semibold px-2.5 py-1 rounded-full ${STATE_PILL[row.state]}`}>
-                {STATE_LABEL[row.state]}
+              <span
+                className={`shrink-0 text-xs font-semibold px-2.5 py-1 rounded-full ${
+                  row.applicants ? 'bg-cta text-cta-ink' : STATE_PILL[row.state]
+                }`}
+              >
+                {row.applicants ? `${row.applicants} applied · Hire` : STATE_LABEL[row.state]}
               </span>
             </>
           );

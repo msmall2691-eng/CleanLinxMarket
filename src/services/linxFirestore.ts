@@ -1454,3 +1454,14 @@ export async function deleteUserSyncedCalendarEvent(
     handleFirestoreError(error, OperationType.DELETE, path);
   }
 }
+
+/**
+ * Book a fixed-price open job in one tap. The server checks the cleaner's ID check,
+ * payouts and calendar, then confirms the booking and tells the host.
+ */
+export async function claimJob(jobId: string): Promise<{ status: 'hired'; agreedPrice: number }> {
+  return apiFetchJson<{ status: 'hired'; agreedPrice: number }>(
+    `/api/jobs/${encodeURIComponent(jobId)}/claim`,
+    { method: 'POST' }
+  );
+}

@@ -25,6 +25,7 @@ import {
 } from 'lucide-react';
 import { createJobStripeCheckout, createJobStripeTipCheckout } from '../services/linxSaaS';
 import { useAuth } from '../context/AuthContext';
+import { FeeHelp } from './FeeHelp';
 import { BackupChainTrail } from './BackupCleanersControl';
 import { db, handleFirestoreError, OperationType } from '../lib/firebase';
 import { StreetViewPreview } from './cleaner/StreetViewPreview';
@@ -41,6 +42,7 @@ import {
   sendOfferToApplicant,
   submitCleanerReview,
   submitJobBid,
+  claimJob,
   updateJobAccessDetails,
   updateJobExecutionStatus,
   updateJobPhotoMeta,
@@ -372,6 +374,13 @@ export function JobDetailPanel({
     setActionError(null);
     setActionNotice(null);
     try {
+      // Fixed-price open jobs book in one tap: no application, no wait for the host.
+      if (!job.allowBids && !job.invitedCleanerId) {
+        await claimJob(job.id);
+        setActionNotice('Booked. It is in your schedule, and the host has been told.');
+        onJobUpdated();
+        return;
+      }
       const amount =
         bidMode === 'take_posted'
           ? job.postedPrice
@@ -1124,7 +1133,7 @@ export function JobDetailPanel({
                     <p className="text-xs text-ink-muted">
                       {job.allowBids
                         ? 'Accept the posted rate or submit your custom quote for customer review.'
-                        : 'Fixed price set by the customer—apply directly at the posted rate.'}
+                        : 'Fixed price. Book it in one tap, no waiting on the host.'}
                     </p>
                   </div>
                   {job.allowBids && (
@@ -1166,7 +1175,8 @@ export function JobDetailPanel({
                     </span>
                     <span className="text-ink-muted mx-1.5">·</span>
                     <span className="text-ink-muted">
-                      Platform fee: <strong className="font-mono text-ink">{job.platformFeePct}%</strong>
+                      Platform fee: <strong className="font-mono text-ink">{job.platformFeePct}%</strong>{' '}
+                      <FeeHelp side="cleaner" />
                     </span>
                   </div>
                   <div className="font-mono tabular-nums font-semibold text-success">
@@ -1219,11 +1229,15 @@ export function JobDetailPanel({
                   className="w-full px-4 py-2.5 text-sm font-semibold text-cta-ink bg-cta rounded-full hover:bg-cta-hover disabled:opacity-50 transition-colors cursor-pointer"
                 >
                   {submittingAction
-                    ? 'Sending...'
+                    ? !job.allowBids && !job.invitedCleanerId
+                      ? 'Booking...'
+                      : 'Sending...'
                     : bidMode === 'take_posted'
                       ? job.allowBids
                         ? `Apply at Posted Price ($${job.postedPrice})`
-                        : `Claim Fixed-Price Job ($${job.postedPrice})`
+                        : job.invitedCleanerId
+                          ? `Claim Fixed-Price Job ($${job.postedPrice})`
+                          : `Book now ($${job.postedPrice})`
                       : `Submit Quote ($${bidAmount || job.postedPrice})`}
                 </button>
               </form>
@@ -1244,7 +1258,8 @@ export function JobDetailPanel({
                   <p className="text-xs text-ink-muted mt-0.5 font-mono tabular-nums">
                     ${formatUsd(finalPrice)} cleaning
                     {hostBookingFee > 0 ? ` + $${formatUsd(hostBookingFee)} booking fee` : ' · no booking fee on your plan'}
-                    {' '}= ${formatUsd(cardTotal)}
+                    {' '}= ${formatUsd(cardTotal)}{' '}
+                    <FeeHelp side="host" />
                   </p>
                 </div>
 
@@ -1609,7 +1624,8 @@ export function JobDetailPanel({
           </div>
           <div>
             <p className="text-xs text-ink-muted">
-              Cleaner net ({100 - job.platformFeePct}%{existingTip > 0 ? ' + tip' : ''})
+              Cleaner net ({100 - job.platformFeePct}%{existingTip > 0 ? ' + tip' : ''}){' '}
+              <FeeHelp side="cleaner" />
             </p>
             <p className="font-mono tabular-nums text-lg font-semibold text-success mt-0.5">
               ${cleanerNet.toFixed(2)}

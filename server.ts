@@ -36,6 +36,7 @@ import {
   AdminMarketplaceAdapter,
   cancelCustomerJobOnBackend,
   cleanerAcceptBookingOnBackend,
+  claimFixedPriceJobOnBackend,
   cleanerDeclineBookingOnBackend,
   createMarketplaceJobOnBackend,
   deleteJobPhotoOnBackend,
@@ -86,6 +87,7 @@ import {
   verifyTwilioSignature,
 } from './server/notificationDeliveryService.ts';
 import { queueCleanerWorkAlert } from './server/cleanerAlerts.ts';
+import { queueHostAlert, queueNearbyCleanerAlerts } from './server/jobAlerts.ts';
 import {
   runScheduledIcalSyncSweep,
   syncPropertyIcalOnBackend,
@@ -737,6 +739,9 @@ export function createLinxApp(options: CreateLinxAppOptions = {}) {
           jobId: result.jobId,
           kind: 'direct_request',
         });
+      } else if (result.status === 'open') {
+        // Ready cleaners nearby get a text so the job is seen fast.
+        queueNearbyCleanerAlerts(getAdminFirestore, result.jobId, new Date().toISOString().slice(0, 10));
       }
       res.status(201).json(result);
     } catch (err: unknown) {
@@ -788,6 +793,11 @@ export function createLinxApp(options: CreateLinxAppOptions = {}) {
         idToken,
         getMarketplaceAdapter()
       );
+      queueHostAlert(getAdminFirestore, {
+        jobId: paramValue(req, 'jobId'),
+        kind: 'applied',
+        cleanerName: result.cleanerName,
+      });
       res.status(201).json(result);
     } catch (err: unknown) {
       handleBookingError(err, res, 'Unable to submit job application.');
@@ -843,15 +853,47 @@ export function createLinxApp(options: CreateLinxAppOptions = {}) {
         return;
       }
       const bidId = (req.body as { bidId?: string })?.bidId;
+      const jobId = paramValue(req, 'jobId');
       const result = await cleanerAcceptBookingOnBackend(
-        paramValue(req, 'jobId'),
+        jobId,
         bidId,
         idToken,
         getMarketplaceAdapter()
       );
+      const hired = await getMarketplaceAdapter().getJob(jobId);
+      queueHostAlert(getAdminFirestore, {
+        jobId,
+        kind: 'booked',
+        cleanerName: hired?.assignedCleanerName || 'A cleaner',
+      });
       res.status(200).json(result);
     } catch (err: unknown) {
       handleBookingError(err, res, 'Unable to accept booking.');
+    }
+  });
+
+  app.post('/api/jobs/:jobId/claim', async (req: Request, res: Response) => {
+    if (!enforceRateLimit(mutateIpLimiter, `ip:${getClientIp(req)}`, res, 'ip')) return;
+    try {
+      const idToken = extractBearerToken(req);
+      if (!enforceRateLimit(mutateUserLimiter, `tok:${hashTokenKey(idToken)}`, res, 'user')) {
+        return;
+      }
+      const jobId = paramValue(req, 'jobId');
+      const result = await claimFixedPriceJobOnBackend(jobId, idToken, getMarketplaceAdapter());
+      const job = await getMarketplaceAdapter().getJob(jobId);
+      queueHostAlert(getAdminFirestore, {
+        jobId,
+        kind: 'booked',
+        cleanerName: job?.assignedCleanerName || 'A cleaner',
+      });
+      res.status(200).json({
+        status: result.status,
+        agreedPrice: result.agreedPrice,
+        slotReservationIds: result.slotReservationIds,
+      });
+    } catch (err: unknown) {
+      handleBookingError(err, res, 'Unable to book this clean.');
     }
   });
 
