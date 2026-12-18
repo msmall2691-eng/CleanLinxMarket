@@ -514,7 +514,6 @@
 .glass-focal {
   background-color: var(--linx-focal);
   backdrop-filter: blur(26px) saturate(160%);
-  -webkit-backdrop-filter: blur(26px) saturate(160%);
   border: 1px solid var(--linx-focal-border);
   box-shadow: 0 22px 54px -20px rgba(4, 9, 20, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.14);
 }
@@ -529,7 +528,6 @@
 .linx-scrim {
   background-color: rgba(5, 9, 18, 0.55);
   backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
 }
 
 .dark .linx-scrim {
