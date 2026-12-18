@@ -45,6 +45,8 @@ interface CleanerProfileViewProps {
   onOpenInsuranceModal?: () => void;
   onOpenGoogleCalendar?: () => void;
   onSaved: () => Promise<void>;
+  /** Called after the cleaner uploads an ID photo. */
+  onIdSubmitted?: () => void;
 }
 
 const PHOTO_PRESETS = [
@@ -75,6 +77,7 @@ export function CleanerProfileView({
   onOpenInsuranceModal,
   onOpenGoogleCalendar,
   onSaved,
+  onIdSubmitted,
 }: CleanerProfileViewProps) {
   const ratingSummary = useMemo(() => computeCleanerRatingSummary(reviews), [reviews]);
   const [displayName, setDisplayName] = useState(profile?.displayName || defaultName);
@@ -694,6 +697,7 @@ export function CleanerProfileView({
               idVerified={idVerified}
               idReviewPending={Boolean(profile?.idReviewPending)}
               idRejectionNote={profile?.idRejectionNote || ''}
+              onSubmitted={onIdSubmitted}
             />
 
             <div className="bg-surface-subtle/75 border border-line rounded-2xl p-4 flex flex-col justify-between gap-3">

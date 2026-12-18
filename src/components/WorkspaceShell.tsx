@@ -169,6 +169,8 @@ import { sanitizePhotoDrafts } from '../lib/jobPhotos';
 import { computeJobFinancials } from '../lib/earnings';
 import type { AuthModalMode } from './AuthModal';
 import { getOnboardingStep } from '../lib/onboarding';
+import { HOST_STATUS_FILTER_TABS, matchesHostStatusFilter } from '../lib/hostJobFilters';
+import { pickPropertyForFirstClean } from '../lib/firstClean';
 import { HostSetupScreen } from './onboarding/HostSetupScreen';
 import { CleanerSetupScreen } from './onboarding/CleanerSetupScreen';
 import { GettingStartedChecklist } from './onboarding/GettingStartedChecklist';
@@ -539,6 +541,9 @@ export function WorkspaceShell({
 
   // The getting-started checklist shows as a card on the main screen; a user can hide it.
   const [checklistHidden, setChecklistHidden] = useState<boolean>(false);
+  // Set when the cleaner uploads an ID here, so the getting-started hint updates at once
+  // (the profile's idReviewPending flag only arrives on the next profile load).
+  const [idSubmittedThisSession, setIdSubmittedThisSession] = useState<boolean>(false);
   useEffect(() => {
     if (!uid) {
       setChecklistHidden(false);
@@ -1207,11 +1212,7 @@ export function WorkspaceShell({
     return hostJobsForCurrentMode
       .filter((j) => {
         if (hostDateFilter && j.scheduledDate !== hostDateFilter) return false;
-        if (hostStatusFilter === 'active') {
-          return !['paid', 'cancelled', 'expired'].includes(j.status);
-        }
-        if (hostStatusFilter === 'completed') return j.status === 'paid';
-        return true;
+        return matchesHostStatusFilter(j.status, hostStatusFilter);
       })
       .sort((a, b) => a.scheduledDate.localeCompare(b.scheduledDate));
   }, [hostJobsForCurrentMode, hostStatusFilter, hostDateFilter]);
@@ -1361,7 +1362,12 @@ export function WorkspaceShell({
       beds: prop.beds,
       baths: prop.baths,
       sqft: prop.sqft,
-      cleanType: prop.propertyType === 'airbnb_str' ? 'turnover' : 'standard',
+      cleanType:
+        prop.propertyType === 'airbnb_str'
+          ? 'turnover'
+          : prop.propertyType === 'commercial'
+            ? 'commercial'
+            : 'standard',
       postedPrice: prop.defaultPrice,
       notes: prop.accessNotes,
       invitedCleanerId: prop.defaultCleanerId || '',
@@ -1980,6 +1986,7 @@ export function WorkspaceShell({
       jobCount: activeView === 'cleaner' ? assignedJobs.length : hostJobs.length,
       cleanerActive: Boolean(cleanerProfile?.marketplaceActive),
       cleanerHasRate: Boolean(cleanerProfile?.hourlyGuide && cleanerProfile.hourlyGuide > 0),
+      cleanerHasServiceTowns: Boolean(cleanerProfile?.serviceTowns?.length),
     });
   }, [userAccount, loadingData, accountRole, properties.length, activeView, assignedJobs.length, hostJobs.length, cleanerProfile]);
 
@@ -2033,22 +2040,12 @@ export function WorkspaceShell({
       : checklistIsCleaner
         ? [
             {
-              id: 'profile',
-              label: 'Finish your profile',
-              hint: 'Set your hourly guide and go live so hosts can find you.',
-              done: Boolean(
-                cleanerProfile?.marketplaceActive &&
-                  cleanerProfile?.hourlyGuide &&
-                  cleanerProfile.hourlyGuide > 0
-              ),
-              action: () => setCleanerTab('profile'),
-            },
-            {
               id: 'verify',
               label: 'Upload your ID',
-              hint: cleanerProfile?.idReviewPending
-                ? 'Sent. LINX is reviewing your ID now.'
-                : 'Hosts can book you once LINX approves your government ID.',
+              hint:
+                cleanerProfile?.idReviewPending || idSubmittedThisSession
+                  ? 'Sent. LINX is reviewing your ID now.'
+                  : 'Hosts can book you once LINX approves your government ID.',
               done: Boolean(cleanerProfile?.idVerified),
               action: openIdVerification,
             },
@@ -2063,28 +2060,26 @@ export function WorkspaceShell({
             },
             {
               id: 'browse',
-              label: 'Browse open jobs',
-              hint: 'Bid on local cleans that fit your week.',
+              label: 'Find your first job',
+              hint: 'Claim or apply for a clean on the job board.',
               done: assignedJobs.length > 0,
               action: () => setCleanerTab('board'),
             },
           ]
         : [
             {
-              id: 'property',
-              label: 'Add a property',
-              hint: 'Save the home once and reuse it for every clean.',
-              done: properties.length > 0,
-              action: () => setHostTab('properties'),
-            },
-            {
               id: 'post',
               label: 'Post your first clean',
               hint: 'Pick a date, then take bids or book a cleaner directly.',
               done: hostJobs.length > 0,
               action: () => {
-                setPostPreset(undefined);
-                setShowPostModal(true);
+                const prop = pickPropertyForFirstClean(properties);
+                if (prop) {
+                  handleQuickBookProperty(prop);
+                } else {
+                  setPostPreset(undefined);
+                  setShowPostModal(true);
+                }
               },
             },
             ...(hostType === 'str_host'
@@ -3127,6 +3122,7 @@ export function WorkspaceShell({
               onSaved={async () => {
                 await Promise.all([refreshCleanerProfile(), loadStaticCollections()]);
               }}
+              onIdSubmitted={() => setIdSubmittedThisSession(true)}
             />
           )}
 
@@ -3366,11 +3362,7 @@ export function WorkspaceShell({
                 </h1>
 
                 <div className="flex items-center gap-1 p-1 bg-surface-muted/80 backdrop-blur-md border border-line-soft rounded-full">
-                  {[
-                    { key: 'active', label: 'Upcoming' },
-                    { key: 'completed', label: 'Paid' },
-                    { key: 'all', label: 'All' },
-                  ].map((tab) => (
+                  {HOST_STATUS_FILTER_TABS.map((tab) => (
                     <button
                       key={tab.key}
                       type="button"

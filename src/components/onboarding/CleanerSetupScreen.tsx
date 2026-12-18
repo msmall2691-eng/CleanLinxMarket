@@ -1,12 +1,11 @@
 import { useState } from 'react';
 import { OnboardingProgress } from './OnboardingProgress';
 import { SetupHeader } from './SetupHeader';
-import { saveCleanerProfile } from '../../services/linxFirestore';
+import { saveCleanerSetup } from '../../services/linxFirestore';
 import { TownInput, isValidTownValue } from '../TownInput';
-import { DEFAULT_WEEKLY_AVAILABILITY } from '../../data/availability';
 
 interface CleanerSetupScreenProps {
-  uid: string;
+  uid?: string;
   displayName: string;
   photoUrl: string;
   existsAlready: boolean;
@@ -15,7 +14,6 @@ interface CleanerSetupScreenProps {
 }
 
 export function CleanerSetupScreen({
-  uid,
   displayName,
   photoUrl,
   existsAlready,
@@ -43,19 +41,14 @@ export function CleanerSetupScreen({
     setSaving(true);
     setError(null);
     try {
-      await saveCleanerProfile(uid, existsAlready, {
+      // Only the fields on this screen are saved, so an existing profile keeps its
+      // bio, references, hours, experience, certifications and booking mode.
+      await saveCleanerSetup({
+        existsAlready,
         displayName,
         photoUrl,
         homeTown: homeTown.trim(),
         serviceTowns,
-        yearsExperience: 0,
-        languages: ['English'],
-        bringsSupplies: false,
-        supplyNotes: '',
-        bio: '',
-        references: [],
-        availability: DEFAULT_WEEKLY_AVAILABILITY,
-        availabilityUpdatedAt: new Date().toISOString().slice(0, 10),
         hourlyGuide: hourlyRate,
         marketplaceActive: true,
       });
@@ -76,7 +69,7 @@ export function CleanerSetupScreen({
         </div>
         <h2 className="font-display text-2xl font-bold tracking-tight text-ink mb-2">Set up your cleaner profile</h2>
         <p className="text-sm text-ink-secondary mb-6">
-          Add where you work and your rate. Hosts can find you once you save.
+          Add where you work and your rate. Next: ID check and payouts, then you can claim jobs.
         </p>
 
         <form onSubmit={handleSave} className="soft-card rounded-3xl p-6 space-y-5">
@@ -153,7 +146,7 @@ export function CleanerSetupScreen({
             disabled={saving || !canSubmit}
             className="w-full py-3 rounded-full bg-cta hover:bg-cta-hover text-cta-ink font-semibold text-sm shadow-sm active:scale-[0.98] transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed disabled:active:scale-100"
           >
-            {saving ? 'Saving...' : 'Save & go live'}
+            {saving ? 'Saving...' : 'Save & continue'}
           </button>
         </form>
       </div>
