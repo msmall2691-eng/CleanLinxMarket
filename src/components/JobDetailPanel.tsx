@@ -303,13 +303,18 @@ export function JobDetailPanel({
     const path = `jobs/${job.id}/messages`;
     const q = query(
       collection(db, 'jobs', job.id, 'messages'),
-      orderBy('createdAt', 'asc'),
+      // Newest 60, then shown oldest first, so long chats keep the latest notes.
+      orderBy('createdAt', 'desc'),
       limit(60)
     );
     const unsub = onSnapshot(
       q,
       (snap) => {
-        setMessages(snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<JobMessage, 'id'>) })));
+        setMessages(
+          snap.docs
+            .map((d) => ({ id: d.id, ...(d.data() as Omit<JobMessage, 'id'>) }))
+            .reverse()
+        );
       },
       (err) => {
         handleFirestoreError(err, OperationType.LIST, path);
