@@ -1089,114 +1089,96 @@
 .dark .linx-phone { background: linear-gradient(160deg, #233040, #16202b); }
 .dark .linx-phone-screen { background: linear-gradient(180deg, #111a24, #0d151e); }
 
-/* The 3D job map */
-.linx-map-scene {
+/* The flat job map: real southern Maine coast, glass pins */
+.linx-jobmap {
   position: relative;
-  height: 520px;
-  perspective: 1600px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-.linx-map-fit { transform-style: preserve-3d; }
-.linx-map-plane {
-  position: relative;
-  width: 760px;
-  height: 460px;
-  border-radius: 40px;
-  transform: rotateX(58deg) rotateZ(-32deg);
-  transform-style: preserve-3d;
-  transition: transform 0.6s cubic-bezier(0.2, 0.7, 0.2, 1);
+  margin: 28px auto 0;
+  max-width: 980px;
+  aspect-ratio: 145 / 110;
+  border-radius: 32px;
+  overflow: hidden;
+  border: 1px solid var(--color-line);
   background:
-    linear-gradient(rgba(10, 116, 214, 0.07) 1px, transparent 1px) 0 0 / 38px 38px,
-    linear-gradient(90deg, rgba(10, 116, 214, 0.07) 1px, transparent 1px) 0 0 / 38px 38px,
-    linear-gradient(135deg, rgba(255, 255, 255, 0.85), rgba(232, 243, 250, 0.6));
-  border: 1px solid rgba(255, 255, 255, 0.95);
-  box-shadow: 0 60px 90px -40px rgba(15, 23, 32, 0.35), 0 0 0 1px rgba(56, 189, 248, 0.18) inset;
+    radial-gradient(120% 90% at 85% 85%, rgba(56, 189, 248, 0.26), transparent 60%),
+    linear-gradient(160deg, #eef7fd, #dcecf8);
+  box-shadow: 0 40px 80px -40px rgba(15, 23, 32, 0.3);
 }
-.dark .linx-map-plane {
+.dark .linx-jobmap {
   background:
-    linear-gradient(rgba(56, 189, 248, 0.08) 1px, transparent 1px) 0 0 / 38px 38px,
-    linear-gradient(90deg, rgba(56, 189, 248, 0.08) 1px, transparent 1px) 0 0 / 38px 38px,
-    linear-gradient(135deg, rgba(30, 41, 55, 0.85), rgba(17, 26, 36, 0.7));
-  border-color: rgba(255, 255, 255, 0.1);
+    radial-gradient(120% 90% at 85% 85%, rgba(56, 189, 248, 0.16), transparent 60%),
+    linear-gradient(160deg, #13202c, #0e1822);
 }
-.linx-map-house { position: absolute; width: 70px; height: 70px; transform-style: preserve-3d; }
-.linx-map-house i { position: absolute; display: block; }
-.linx-map-top {
-  inset: 0;
-  transform: translateZ(46px);
-  border-radius: 14px;
-  background: linear-gradient(135deg, #ffffff, #ddeffb);
-  border: 1px solid rgba(255, 255, 255, 0.9);
+.linx-jobmap svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.linx-jobmap-land {
+  fill: rgba(255, 255, 255, 0.92);
+  stroke: rgba(10, 116, 214, 0.22);
+  stroke-width: 0.35;
+  stroke-linejoin: round;
 }
-.linx-map-front {
-  left: 0;
-  bottom: 0;
-  width: 70px;
-  height: 46px;
-  transform-origin: bottom;
-  transform: rotateX(-90deg);
-  border-radius: 0 0 10px 10px;
-  background: linear-gradient(#b9ddf6, #8cc7ee);
+.dark .linx-jobmap-land { fill: rgba(30, 43, 57, 0.95); stroke: rgba(56, 189, 248, 0.25); }
+.linx-jobmap-sea {
+  font-size: 3.2px;
+  font-style: italic;
+  letter-spacing: 0.3em;
+  fill: #0a74d6;
+  opacity: 0.35;
 }
-.linx-map-side {
-  right: 0;
-  top: 0;
-  width: 46px;
-  height: 70px;
-  transform-origin: right;
-  transform: rotateY(90deg);
-  border-radius: 0 10px 10px 0;
-  background: linear-gradient(90deg, #9ed2f2, #cde8f9);
-}
-.linx-map-house.is-open .linx-map-top {
-  background: linear-gradient(135deg, #e6f6ff, #7cc9f3);
-  box-shadow: 0 0 30px rgba(56, 189, 248, 0.9);
-}
-/* Labels turn back toward the viewer so they read flat */
-.linx-map-tag {
+.dark .linx-jobmap-sea { fill: #7dd3fc; }
+.linx-jobmap-pin {
   position: absolute;
-  left: 50%;
-  bottom: 50%;
-  transform: translateZ(120px) rotateZ(32deg) rotateX(-58deg) translateX(-50%);
-  transform-origin: left bottom;
+  transform: translate(-50%, calc(-100% - 8px));
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   white-space: nowrap;
-  padding: 8px 12px;
-  border-radius: 14px;
-  font-size: 13px;
+  padding: 6px 10px;
+  border-radius: 999px;
+  font-size: 12.5px;
   color: var(--color-ink);
   background: var(--color-glass);
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
   border: 1px solid var(--color-line);
-  box-shadow: 0 16px 30px -14px rgba(15, 23, 32, 0.35);
+  box-shadow: 0 12px 24px -14px rgba(15, 23, 32, 0.4);
 }
-.linx-map-tag b { font-family: var(--font-display); font-size: 13px; }
-.linx-map-ring {
+.linx-jobmap-pin b { font-family: var(--font-display); font-weight: 700; }
+.linx-jobmap-pin::after {
+  content: '';
   position: absolute;
   left: 50%;
-  top: 50%;
-  width: 70px;
-  height: 70px;
-  margin: -35px 0 0 -35px;
+  bottom: -9px;
+  width: 9px;
+  height: 9px;
+  margin-left: -4.5px;
   border-radius: 50%;
-  border: 3px solid #38bdf8;
-  animation: linx-ping 2.4s ease-out infinite;
+  background: var(--pin, #94a3b8);
+  border: 2px solid #fff;
+  box-shadow: 0 2px 6px rgba(15, 23, 32, 0.25);
 }
-.linx-map-ring-late { animation-delay: -1.2s; }
+.linx-jobmap-pin.is-open {
+  --pin: #0a74d6;
+  border-color: rgba(56, 189, 248, 0.7);
+  box-shadow: 0 0 0 4px rgba(56, 189, 248, 0.18), 0 14px 30px -12px rgba(10, 116, 214, 0.55);
+}
+.linx-jobmap-ring {
+  position: absolute;
+  width: 18px;
+  height: 18px;
+  margin: -9px 0 0 -9px;
+  border-radius: 50%;
+  border: 2px solid #38bdf8;
+  animation: linx-ping 2.4s ease-out infinite;
+  pointer-events: none;
+}
+.linx-jobmap-ring.is-late { animation-delay: -1.2s; }
 @keyframes linx-ping {
   from { transform: scale(0.6); opacity: 0.9; }
-  to { transform: scale(3); opacity: 0; }
+  to { transform: scale(3.4); opacity: 0; }
 }
-.linx-map-sample {
+.linx-jobmap-sample {
   position: absolute;
-  right: 22px;
-  bottom: 18px;
-  font-style: normal;
+  right: 18px;
+  bottom: 16px;
   font-size: 11px;
   color: var(--color-ink-muted);
   border: 1px solid var(--color-line);
@@ -1204,17 +1186,13 @@
   padding: 3px 9px;
   background: var(--color-surface-solid);
 }
-@media (max-width: 1000px) {
-  .linx-map-scene { height: 420px; }
-  .linx-map-fit { transform: scale(0.72); }
-}
 @media (max-width: 700px) {
-  .linx-map-scene { height: 300px; margin: 0 -24px; }
-  .linx-map-fit { transform: scale(0.46); }
+  .linx-jobmap { border-radius: 24px; }
+  .linx-jobmap-pin { font-size: 11px; padding: 5px 8px; gap: 4px; }
+  .linx-jobmap-pin .linx-jobmap-extra { display: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .linx-float { animation: none; }
-  .linx-map-ring { animation: none; opacity: 0.4; }
-  .linx-map-plane { transition: none; }
+  .linx-jobmap-ring { animation: none; opacity: 0.4; }
 }
