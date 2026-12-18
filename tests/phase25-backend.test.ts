@@ -861,15 +861,58 @@ describe('Phase 2.5 End-to-End Trusted Marketplace Lifecycle', () => {
         (err: unknown) => err instanceof InstantBookingError && err.code === 'DUPLICATE_BID'
       );
 
+      // 3a. With card payments on, a cleaner who can't be paid can't be hired or accept.
+      const priorStripeKey = process.env.STRIPE_SECRET_KEY;
+      const withStripeOn = async (fn: () => Promise<void>) => {
+        process.env.STRIPE_SECRET_KEY = 'sk_test_dummy_for_payout_gate';
+        try {
+          await fn();
+        } finally {
+          if (priorStripeKey === undefined) delete process.env.STRIPE_SECRET_KEY;
+          else process.env.STRIPE_SECRET_KEY = priorStripeKey;
+        }
+      };
+      const isPayoutsNotReady = (err: unknown) =>
+        err instanceof InstantBookingError && err.statusCode === 409 && err.code === 'CLEANER_PAYOUTS_NOT_READY';
+      await withStripeOn(async () => {
+        await assert.rejects(
+          () => sendCustomerOfferOnBackend(jobId, bidOut.bidId, 'tok_cust', adapter, TEST_NOW),
+          isPayoutsNotReady
+        );
+      });
+
       // 3. Customer sends offer; Cleaner accepts with authoritative agreedPrice = 215
       await sendCustomerOfferOnBackend(jobId, bidOut.bidId, 'tok_cust', adapter, TEST_NOW);
-      const acceptOut = await cleanerAcceptBookingOnBackend(
+      await withStripeOn(async () => {
+        await assert.rejects(
+          () =>
+            cleanerAcceptBookingOnBackend(
+              jobId,
+              bidOut.bidId,
+              'tok_cleaner',
+              adapter,
+              new Date('2026-07-10T12:00:00.000Z')
+            ),
+          isPayoutsNotReady
+        );
+      });
+      // Once payouts are set up, the same accept goes through with card payments on.
+      adapter.accounts.set('cleaner_hana', {
+        ...adapter.accounts.get('cleaner_hana')!,
+        stripeConnectAccountId: 'acct_test_hana',
+        stripeConnectChargesEnabled: true,
+        stripeConnectPayoutsEnabled: true,
+      });
+      let acceptOut!: Awaited<ReturnType<typeof cleanerAcceptBookingOnBackend>>;
+      await withStripeOn(async () => {
+        acceptOut = await cleanerAcceptBookingOnBackend(
         jobId,
         bidOut.bidId,
         'tok_cleaner',
         adapter,
         new Date('2026-07-10T12:00:00.000Z')
       );
+      });
       assert.equal(acceptOut.status, 'hired');
       assert.equal(acceptOut.agreedPrice, 215);
       assert.equal(acceptOut.slotReservationIds.length, 4);

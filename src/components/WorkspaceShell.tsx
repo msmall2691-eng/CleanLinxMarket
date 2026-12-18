@@ -1971,6 +1971,15 @@ export function WorkspaceShell({
               action: openIdVerification,
             },
             {
+              id: 'payouts',
+              label: 'Set up payouts',
+              hint: 'Connect your bank through Stripe so hosts can book you and pay you by card.',
+              done: Boolean(
+                userAccount?.stripeConnectChargesEnabled && userAccount?.stripeConnectPayoutsEnabled
+              ),
+              action: () => setCleanerTab('ledger'),
+            },
+            {
               id: 'browse',
               label: 'Browse open jobs',
               hint: 'Bid on local cleans that fit your week.',
@@ -3846,6 +3855,11 @@ export function WorkspaceShell({
                                 <span className="inline-flex items-center gap-1 font-medium text-success">
                                   <Check className="w-3.5 h-3.5" aria-hidden="true" />
                                   Background checked
+                                </span>
+                              )}
+                              {cleaner.payoutsReady === false && (
+                                <span className="inline-flex items-center gap-1 font-medium text-warning">
+                                  Payouts not set up yet · can't be booked
                                 </span>
                               )}
                               {(cleaner.insuranceStatus === 'verified' ||

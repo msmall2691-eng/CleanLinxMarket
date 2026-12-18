@@ -11,6 +11,7 @@ import {
 } from '../src/types/linx.ts';
 import { InstantBookingError } from './instantBookingService.ts';
 import { fromAdminSnapshot } from './adminAdapters.ts';
+import { mirrorPayoutReadyToProfile } from './payoutReadiness.ts';
 
 let cachedStripe: Stripe | null = null;
 let cachedStripeKey = '';
@@ -256,6 +257,7 @@ export async function syncCleanerConnectAccountStatus(params: {
     },
     { merge: true }
   );
+  await mirrorPayoutReadyToProfile(params.db, params.uid, chargesEnabled && payoutsEnabled);
 
   return {
     connected: true,
@@ -366,10 +368,33 @@ export async function createJobPaymentCheckoutSession(params: {
   if (!cleanerReadyForTransfer || !cleanerAccount?.stripeConnectAccountId) {
     // Without a connected account there is no destination for the cleaner's share, and
     // nothing later transfers it - so charging now would strand their pay on the platform.
+    // Tell the cleaner in the app (once per job) so the host's message is true.
+    if (job.assignedCleanerId) {
+      const notifId = `notif_payout_setup_${job.id}`;
+      await params.db
+        .collection('notifications')
+        .doc(notifId)
+        .set(
+          {
+            notificationId: notifId,
+            recipientUid: job.assignedCleanerId,
+            actorUid: params.uid,
+            type: 'verification_updated',
+            jobId: job.id,
+            title: 'Set up payouts to get paid',
+            body: `${job.hostName || 'Your host'} is ready to pay for ${job.propertyName || 'your clean'}. Open Earnings and tap "Set up payouts" so the money can reach your bank.`,
+            read: false,
+            createdAt: FieldValue.serverTimestamp(),
+            updatedAt: FieldValue.serverTimestamp(),
+          },
+          { merge: true }
+        )
+        .catch(() => undefined);
+    }
     throw new InstantBookingError(
       409,
       'CLEANER_PAYOUTS_NOT_READY',
-      'Your cleaner has not finished setting up payouts yet. We have let them know; you can pay as soon as they finish.'
+      "Your cleaner hasn't finished setting up payouts yet. We've sent them a reminder in LINX; you can pay as soon as they finish."
     );
   }
 
@@ -954,6 +979,11 @@ export async function processVerifiedStripeWebhook(params: {
           updatedAt: FieldValue.serverTimestamp(),
         },
         { merge: true }
+      );
+      await mirrorPayoutReadyToProfile(
+        params.db,
+        uid,
+        Boolean(acct.charges_enabled) && Boolean(acct.payouts_enabled)
       );
     }
   } else if (
