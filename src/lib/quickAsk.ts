@@ -90,8 +90,10 @@ export function normalizeQuickAsk(text: string): string {
 }
 
 function tokenize(text: string): string[] {
+  // Split on spaces and hyphens, but keep a full date like 2026-12-24 in one piece.
   return normalizeQuickAsk(text)
-    .split(/[\s\-]+/)
+    .split(/\s+/)
+    .flatMap((word) => (/^\d{4}-\d{2}-\d{2}$/.test(word) ? [word] : word.split('-')))
     .filter(Boolean);
 }
 

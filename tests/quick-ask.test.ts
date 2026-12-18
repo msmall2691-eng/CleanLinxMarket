@@ -73,6 +73,10 @@ describe('dates', () => {
     assert.equal((parseQuickAskWhen('jan 3', TODAY).date as { date: string }).date, '2027-01-03');
     assert.equal((parseQuickAskWhen('december 2', TODAY).date as { date: string }).date, '2027-12-02');
     assert.equal(parseQuickAskWhen('2/30', TODAY).date, undefined);
+    assert.equal(
+      (parseQuickAskWhen('deep clean 2026-12-24', TODAY).date as { date: string }).date,
+      '2026-12-24'
+    );
   });
 
   test('weeks and months', () => {
