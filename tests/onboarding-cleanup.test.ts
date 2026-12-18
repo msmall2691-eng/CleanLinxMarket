@@ -397,9 +397,42 @@ describe('Task 6 – getting-started checklist and calmer dashboard', () => {
   });
 
   it('simulated SMS hidden in production', () => {
+    const smsSrc = fs.readFileSync('src/lib/smsSimulation.ts', 'utf8');
     assert.ok(
-      WORKSPACE_SRC.includes('import.meta.env.DEV'),
-      'SmsSimulationToast/SmsInboxModal should be guarded by import.meta.env.DEV'
+      /SMS_SIMULATION_ENABLED[\s\S]*env\?\.DEV/.test(smsSrc),
+      'smsSimulation should export SMS_SIMULATION_ENABLED tied to the dev build'
+    );
+    assert.ok(
+      WORKSPACE_SRC.includes('if (!SMS_SIMULATION_ENABLED) return;'),
+      'simulated texts should never be created outside the dev build'
+    );
+    assert.ok(
+      WORKSPACE_SRC.includes('{SMS_SIMULATION_ENABLED && (\n        <SmsSimulationToast'),
+      'the simulated SMS toast should only render in the dev build'
+    );
+    assert.ok(
+      WORKSPACE_SRC.includes('showSimulation={SMS_SIMULATION_ENABLED}'),
+      'the alerts modal should hide the simulation tools for real users'
+    );
+    assert.strictEqual(
+      (WORKSPACE_SRC.match(/smsPrefs=\{SMS_SIMULATION_ENABLED \? smsPrefs : undefined\}/g) || []).length,
+      3,
+      'job panels should not get simulated SMS settings outside the dev build'
+    );
+  });
+
+  it('checklist is a card inside the workspace, not a screen that hides it', () => {
+    assert.ok(
+      !/return \(\s*<GettingStartedChecklist/.test(WORKSPACE_SRC),
+      'WorkspaceShell should not return the checklist as a full screen'
+    );
+    assert.ok(
+      WORKSPACE_SRC.includes('variant="card"') && WORKSPACE_SRC.includes('onDismiss={hideChecklist}'),
+      'checklist should render as a dismissible card in the workspace'
+    );
+    assert.ok(
+      WORKSPACE_SRC.includes('done: Boolean(cleanerProfile?.idVerified)'),
+      'cleaner verify step should track the ID approval that gates booking'
     );
   });
 

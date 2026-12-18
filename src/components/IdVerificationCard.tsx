@@ -48,7 +48,10 @@ export function IdVerificationCard({ idVerified, idReviewPending, idRejectionNot
   };
 
   return (
-    <div className="bg-surface-subtle/75 border border-line rounded-2xl p-4 flex flex-col justify-between gap-3">
+    <div
+      id="linx-id-verification"
+      className="scroll-mt-24 bg-surface-subtle/75 border border-line rounded-2xl p-4 flex flex-col justify-between gap-3"
+    >
       <div>
         <p className="text-sm font-bold text-ink">
           Government ID <span className="text-xs font-semibold text-accent">Required</span>
