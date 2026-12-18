@@ -329,7 +329,7 @@ export function BackgroundCheckModal({
                   <div className="flex items-start gap-2">
                     <Lock className="w-3.5 h-3.5 text-accent shrink-0 mt-0.5" aria-hidden="true" />
                     <span>
-                      Linx never stores your SSN or raw ID numbers. You only verify once as a solo
+                      LINX never stores your SSN or raw ID numbers. You only verify once as a solo
                       individual.
                     </span>
                   </div>

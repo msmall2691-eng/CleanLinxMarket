@@ -164,7 +164,7 @@ export function AuthModal({
       ref={dialogRef}
       role="dialog"
       aria-modal="true"
-      aria-label={mode === 'signup' ? 'Create your Linx account' : 'Sign in to Linx'}
+      aria-label={mode === 'signup' ? 'Create your LINX account' : 'Sign in to LINX'}
       className="fixed inset-0 z-50 linx-scrim flex items-center justify-center p-4"
       onClick={(e) => {
         if (e.target === e.currentTarget && !signingIn) onClose();
@@ -179,7 +179,7 @@ export function AuthModal({
             </div>
             <div>
               <h2 className="font-display text-xl font-semibold tracking-tight text-ink">
-                {mode === 'signup' ? 'Create your Linx account' : 'Welcome back'}
+                {mode === 'signup' ? 'Create your LINX account' : 'Welcome back'}
               </h2>
               <p className="text-xs text-ink-muted">
                 {mode === 'signup'
@@ -331,7 +331,7 @@ export function AuthModal({
                     className="accent-accent mt-0.5 w-4 h-4 shrink-0 cursor-pointer"
                   />
                   <span>
-                    I agree to the Linx{' '}
+                    I agree to the LINX{' '}
                     <button
                       type="button"
                       onClick={() => setLegalModalTab('terms')}

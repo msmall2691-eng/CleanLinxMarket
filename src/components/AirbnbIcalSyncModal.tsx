@@ -210,7 +210,7 @@ export function AirbnbIcalSyncModal({
         setFetchNote(
           synced.upcomingEvents.length > 0
             ? `Server-side sync loaded ${synced.upcomingEvents.length} upcoming checkout(s) directly from your feed.`
-            : `Connected to feed via Linx server (${synced.totalEvents} total events, 0 upcoming checkouts found).`
+            : `Connected to feed via LINX server (${synced.totalEvents} total events, 0 upcoming checkouts found).`
         );
         return;
       }

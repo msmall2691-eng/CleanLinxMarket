@@ -574,48 +574,23 @@
  * depends on rule order (the old rules declared .reveal-visible before
  * .reveal-left/right/blur, so those sections stayed at opacity 0 forever).
  */
+/* One calm entrance for every section: a short fade with a small rise.
+ * No sideways slides (they pushed the page wider than a phone screen) and no blur. */
 .reveal-base,
-.reveal-scale {
-  transition: opacity 0.7s cubic-bezier(0.16, 1, 0.3, 1),
-              transform 0.7s cubic-bezier(0.16, 1, 0.3, 1);
-}
-
+.reveal-scale,
 .reveal-left,
-.reveal-right {
-  transition: opacity 0.8s cubic-bezier(0.16, 1, 0.3, 1),
-              transform 0.8s cubic-bezier(0.16, 1, 0.3, 1);
-}
-
+.reveal-right,
 .reveal-blur {
-  transition: opacity 0.8s cubic-bezier(0.16, 1, 0.3, 1),
-              transform 0.8s cubic-bezier(0.16, 1, 0.3, 1),
-              filter 0.8s cubic-bezier(0.16, 1, 0.3, 1);
+  transition: opacity 0.5s ease-out, transform 0.5s ease-out;
 }
 
-.reveal-armed .reveal-base:not(.reveal-visible) {
-  opacity: 0;
-  transform: translateY(24px);
-}
-
-.reveal-armed .reveal-scale:not(.reveal-visible) {
-  opacity: 0;
-  transform: scale(0.96) translateY(16px);
-}
-
-.reveal-armed .reveal-left:not(.reveal-visible) {
-  opacity: 0;
-  transform: translateX(-40px);
-}
-
-.reveal-armed .reveal-right:not(.reveal-visible) {
-  opacity: 0;
-  transform: translateX(40px);
-}
-
+.reveal-armed .reveal-base:not(.reveal-visible),
+.reveal-armed .reveal-scale:not(.reveal-visible),
+.reveal-armed .reveal-left:not(.reveal-visible),
+.reveal-armed .reveal-right:not(.reveal-visible),
 .reveal-armed .reveal-blur:not(.reveal-visible) {
   opacity: 0;
-  transform: scale(0.97);
-  filter: blur(8px);
+  transform: translateY(12px);
 }
 
 /* Once a revealed card has finished its entrance, hover lift should feel quick again */
@@ -629,19 +604,17 @@
 @keyframes hero-word-rise {
   from {
     opacity: 0;
-    transform: translateY(100%) rotateX(-10deg);
-    filter: blur(4px);
+    transform: translateY(12px);
   }
   to {
     opacity: 1;
-    transform: translateY(0) rotateX(0);
-    filter: blur(0);
+    transform: translateY(0);
   }
 }
 
 .hero-word {
   display: inline-block;
-  animation: hero-word-rise 0.8s cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: hero-word-rise 0.6s ease-out both;
 }
 
 /* Shimmer line accent */
@@ -668,13 +641,12 @@
 
 /* Step number pop-in */
 @keyframes step-pop {
-  0% { transform: scale(0) rotate(-20deg); opacity: 0; }
-  60% { transform: scale(1.15) rotate(2deg); opacity: 1; }
-  100% { transform: scale(1) rotate(0); opacity: 1; }
+  from { opacity: 0; }
+  to { opacity: 1; }
 }
 
 .step-pop {
-  animation: step-pop 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+  animation: step-pop 0.4s ease-out both;
 }
 
 /* Floating ambient blobs for hero */

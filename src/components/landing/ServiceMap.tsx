@@ -37,7 +37,7 @@ export function ServiceMap({ className = '' }: { className?: string }) {
         className="w-full h-auto"
       >
         <title id="service-map-title">
-          {`Map of New England with the ${towns.length} towns on Linx marked`}
+          {`Map of New England with the ${towns.length} towns on LINX marked`}
         </title>
         <g>
           {NE_STATE_PATHS.map((s) => (
@@ -83,7 +83,7 @@ export function ServiceMap({ className = '' }: { className?: string }) {
         </g>
       </svg>
       <figcaption className="sr-only">
-        Towns on Linx: {towns.join('; ')}.
+        Towns on LINX: {towns.join('; ')}.
       </figcaption>
     </figure>
   );

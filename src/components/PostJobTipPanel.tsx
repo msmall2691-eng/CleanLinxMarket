@@ -55,7 +55,7 @@ export function PostJobTipPanel({
                   : `Direct tip sent to ${cleanerLabel}`}
               </p>
               <p className="text-xs text-ink-muted mt-0.5">
-                100% pass-through · $0 Linx fee
+                100% pass-through · $0 LINX fee
                 {job.tippedAt ? ` · ${job.tippedAt}` : ''}
               </p>
             </div>
@@ -113,7 +113,7 @@ export function PostJobTipPanel({
               Send a direct tip to {cleanerLabel}
             </p>
             <p className="text-xs text-ink-muted mt-0.5">
-              Optional · 100% pass-through ($0 Linx fee)
+              Optional · 100% pass-through ($0 LINX fee)
             </p>
           </div>
         </div>

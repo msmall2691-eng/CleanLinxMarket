@@ -31,7 +31,7 @@ export function CleanerCertificationsBadge({
           type="button"
           onClick={onClick}
           className={`inline-flex items-center gap-1 font-semibold rounded-full bg-emerald-500/12 text-emerald-700 dark:text-emerald-400 border border-emerald-500/25 ${paddingClass} ${onClick ? 'cursor-pointer hover:bg-emerald-500/20' : 'cursor-default'}`}
-          title="Self-reported eco-friendly cleaning training (not independently verified by Linx)"
+          title="Self-reported eco-friendly cleaning training (not independently verified by LINX)"
         >
           <Leaf className={iconSize} aria-hidden="true" />
           <span>Eco-Friendly (Self-Reported)</span>
@@ -43,7 +43,7 @@ export function CleanerCertificationsBadge({
           type="button"
           onClick={onClick}
           className={`inline-flex items-center gap-1 font-semibold rounded-full bg-sky-500/12 text-sky-700 dark:text-sky-300 border border-sky-500/25 ${paddingClass} ${onClick ? 'cursor-pointer hover:bg-sky-500/20' : 'cursor-default'}`}
-          title="Self-reported deep clean & turnover specialty (not independently verified by Linx)"
+          title="Self-reported deep clean & turnover specialty (not independently verified by LINX)"
         >
           <Sparkles className={iconSize} aria-hidden="true" />
           <span>Deep Clean (Self-Reported)</span>
@@ -55,7 +55,7 @@ export function CleanerCertificationsBadge({
           type="button"
           onClick={onClick}
           className={`inline-flex items-center gap-1 font-semibold rounded-full bg-amber-500/12 text-amber-700 dark:text-amber-400 border border-amber-500/25 ${paddingClass} ${onClick ? 'cursor-pointer hover:bg-amber-500/20' : 'cursor-default'}`}
-          title="Self-reported OSHA safety training (not independently verified by Linx)"
+          title="Self-reported OSHA safety training (not independently verified by LINX)"
         >
           <Shield className={iconSize} aria-hidden="true" />
           <span>OSHA Safety (Self-Reported)</span>

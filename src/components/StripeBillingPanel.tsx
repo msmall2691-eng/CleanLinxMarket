@@ -165,7 +165,7 @@ export function StripeBillingPanel({
               </div>
               <p className="text-xs text-ink-secondary max-w-2xl leading-relaxed">
                 Receive 90% of every completed clean plus 100% of customer tips directly to your
-                bank account via Stripe Connect Express. Linx never stores your bank credentials.
+                bank account via Stripe Connect Express. LINX never stores your bank credentials.
               </p>
             </div>
           </div>

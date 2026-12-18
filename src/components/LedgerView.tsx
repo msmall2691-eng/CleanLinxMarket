@@ -121,7 +121,7 @@ export function LedgerView({
           'Clean Type',
           'Status',
           'Base Clean Gross USD',
-          'Linx Platform Fee USD (Deductible)',
+          'LINX Platform Fee USD (Deductible)',
           'Direct Tip USD (0% Fee)',
           'Net Payout USD',
         ],
@@ -265,7 +265,7 @@ export function LedgerView({
             </div>
             <div className="glass-panel-glow rounded-2xl p-5">
               <p className="text-xs font-medium text-ink-muted">
-                Deductible Linx fee (flat {FIELD_LIMITS.flatCleanerFeePct}%)
+                Deductible LINX fee (flat {FIELD_LIMITS.flatCleanerFeePct}%)
               </p>
               <p className="font-mono tabular-nums text-2xl font-bold text-ink mt-1">
                 ${totalFee.toFixed(2)}

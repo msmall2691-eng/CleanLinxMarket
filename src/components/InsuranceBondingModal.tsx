@@ -366,7 +366,7 @@ export function InsuranceBondingModal({
                   <ShieldAlert className="w-7 h-7 text-ink-muted mx-auto" aria-hidden="true" />
                   <p className="text-sm font-semibold text-ink">No insurance policy on file</p>
                   <p className="text-xs text-ink-secondary max-w-md mx-auto">
-                    This cleaner has not submitted a Certificate of Insurance (COI) on Linx yet.
+                    This cleaner has not submitted a Certificate of Insurance (COI) on LINX yet.
                   </p>
                 </div>
               ) : (
@@ -534,7 +534,7 @@ export function InsuranceBondingModal({
             <form onSubmit={handleSubmitPolicyForReview} className="space-y-6">
               <div className="bg-[#FFF7ED] dark:bg-orange-950/40 border border-[#FED7AA] dark:border-orange-800/60 rounded-2xl p-4 text-xs text-[#9A3412] dark:text-orange-200 leading-relaxed">
                 Submitting your policy marks it as{' '}
-                <strong className="font-semibold">Pending Review</strong>. Linx does not
+                <strong className="font-semibold">Pending Review</strong>. LINX does not
                 auto-verify or generate placeholder certificates—verified status is only applied
                 once third-party COI verification is connected and confirms active coverage.
               </div>

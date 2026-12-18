@@ -57,10 +57,10 @@ export function LegacyRoleMigrationModal({
             id="legacy-role-migration-title"
             className="font-display text-xl font-semibold tracking-tight text-ink"
           >
-            Choose your primary Linx account type
+            Choose your primary LINX account type
           </h2>
           <p className="text-xs text-ink-secondary leading-relaxed">
-            Linx now separates <strong className="font-semibold text-ink">Customer</strong> and{' '}
+            LINX now separates <strong className="font-semibold text-ink">Customer</strong> and{' '}
             <strong className="font-semibold text-ink">Cleaner</strong> accounts to keep
             permissions, job applications, and private property access strictly separated.
           </p>

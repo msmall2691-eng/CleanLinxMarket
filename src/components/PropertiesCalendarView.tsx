@@ -1427,7 +1427,7 @@ export function PropertiesCalendarView({
 
                         <div className="glass-panel rounded-2xl p-4 space-y-1">
                           <p className="text-xs font-semibold text-ink-muted">
-                            Linx Cleaner Fee ({editPricing.cleanerFeePct}%)
+                            LINX Cleaner Fee ({editPricing.cleanerFeePct}%)
                           </p>
                           <p className="font-mono tabular-nums text-xl font-bold text-ink">
                             ${editPricing.cleanerFeeUsd}

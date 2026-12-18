@@ -177,7 +177,7 @@ export function AdminOperationsModal({ onClose }: AdminOperationsModalProps) {
       ref={dialogRef}
       role="dialog"
       aria-modal="true"
-      aria-label="Linx Platform Operations Console"
+      aria-label="LINX Platform Operations Console"
       className="fixed inset-0 z-50 linx-scrim flex items-center justify-center p-4"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
@@ -192,7 +192,7 @@ export function AdminOperationsModal({ onClose }: AdminOperationsModalProps) {
             </div>
             <div>
               <h2 className="font-display text-lg font-bold text-ink">
-                Linx Operations Console
+                LINX Operations Console
               </h2>
               <p className="text-xs text-ink-muted">
                 Cleaner verification reviews, Stripe refunds, and live integration readiness

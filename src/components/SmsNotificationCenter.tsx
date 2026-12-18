@@ -60,7 +60,7 @@ export function SmsSimulationToast({
               </div>
               <div className="min-w-0">
                 <p className="text-xs font-bold tracking-wide text-white truncate">
-                  Messages · Linx Alerts
+                  Messages · LINX Alerts
                 </p>
                 <p className="text-xs text-ink-muted truncate font-mono tabular-nums">
                   Simulated SMS to {sms.recipientPhone} · {sms.sentAtLabel}
@@ -319,7 +319,7 @@ export function SmsInboxModal({
               </div>
 
               <p className="text-xs text-ink-muted leading-relaxed">
-                By opting in, you agree to receive automated job status SMS updates from Linx. Msg
+                By opting in, you agree to receive automated job status SMS updates from LINX. Msg
                 &amp; data rates may apply. Reply <strong>STOP</strong> at any time to unsubscribe.
                 {livePrefs?.smsOptedOutViaStop ? ' (Currently opted out via STOP.)' : ''}
               </p>

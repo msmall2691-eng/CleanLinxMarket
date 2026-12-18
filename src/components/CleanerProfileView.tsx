@@ -331,7 +331,7 @@ export function CleanerProfileView({
                   <span>One person, one calendar, one payout</span>
                   <span aria-hidden="true">·</span>
                   <span className="font-mono tabular-nums font-medium text-ink">
-                    {completedJobsCount} completed jobs on Linx
+                    {completedJobsCount} completed jobs on LINX
                   </span>
                   {ratingSummary.reviewCount > 0 && (
                     <>
@@ -944,7 +944,7 @@ export function CleanerProfileView({
               Verified Homeowner Reviews
             </h3>
             <p className="text-xs text-ink-muted mt-0.5">
-              Earned strictly from completed Linx jobs.
+              Earned strictly from completed LINX jobs.
             </p>
           </div>
           {ratingSummary.reviewCount > 0 && (
