@@ -158,17 +158,47 @@ export function normalizeTownName(town: string): string {
   return town.trim().toLowerCase().replace(/\s+/g, ' ');
 }
 
+export type TownCoords = { lat: number; lng: number };
+export type TownCoordsResolver = (town: string) => TownCoords | null;
+
+const BUILT_IN_TOWN_COORDS_BY_NAME = new Map<string, TownCoords>(
+  Object.entries(NEW_ENGLAND_TOWN_COORDS).map(([k, v]) => [normalizeTownName(k), v])
+);
+
+let townCoordsResolver: TownCoordsResolver | null = null;
+
+/**
+ * Plug in a lookup for towns outside the built-in New England table. The server
+ * registers its US town directory at start-up so booking checks work for any US
+ * town; the browser keeps only the built-in table (unknown towns get no distance).
+ */
+export function setTownCoordsResolver(resolver: TownCoordsResolver | null): void {
+  townCoordsResolver = resolver;
+}
+
+export function getTownCoords(town: string): TownCoords | null {
+  const norm = normalizeTownName(town);
+  if (!norm) return null;
+  const builtIn = BUILT_IN_TOWN_COORDS_BY_NAME.get(norm);
+  if (builtIn) return builtIn;
+  if (!townCoordsResolver) return null;
+  try {
+    const resolved = townCoordsResolver(town);
+    return resolved && Number.isFinite(resolved.lat) && Number.isFinite(resolved.lng)
+      ? resolved
+      : null;
+  } catch {
+    return null;
+  }
+}
+
 export function distanceMilesBetweenTowns(townA: string, townB: string): number | null {
   const normA = normalizeTownName(townA);
   const normB = normalizeTownName(townB);
   if (normA === normB) return 0;
 
-  const entryA = Object.entries(NEW_ENGLAND_TOWN_COORDS).find(
-    ([k]) => normalizeTownName(k) === normA
-  )?.[1];
-  const entryB = Object.entries(NEW_ENGLAND_TOWN_COORDS).find(
-    ([k]) => normalizeTownName(k) === normB
-  )?.[1];
+  const entryA = getTownCoords(townA);
+  const entryB = getTownCoords(townB);
   if (!entryA || !entryB) return null;
 
   const toRad = (deg: number) => (deg * Math.PI) / 180;

@@ -146,6 +146,7 @@ import { InsuranceBondingModal } from './InsuranceBondingModal';
 import { InstantQuoteCalculatorWidget } from './InstantQuoteCalculatorWidget';
 import { ThemeCustomizer } from './ThemeCustomizer';
 import { NewEnglandTownOptions } from './NewEnglandTownOptions';
+import { CommittedTownInput } from './TownInput';
 import { GoogleCalendarModal } from './GoogleCalendarModal';
 import {
   GoogleCalendarAuthError,
@@ -2645,17 +2646,18 @@ export function WorkspaceShell({
                     <option value="deep">Deep clean</option>
                     <option value="move_out">Move-out clean</option>
                   </select>
-                  <select
+                  <CommittedTownInput
                     aria-label="Base city or town for distance radius"
                     value={radiusOriginTown}
-                    onChange={(e) => {
+                    onCommit={(town) => {
                       setRadiusOriginTouched(true);
-                      setRadiusOriginTown(e.target.value);
+                      setRadiusOriginTown(town);
                     }}
-                    className="min-w-0 w-full sm:w-auto px-3.5 py-2 text-base sm:text-sm bg-surface-solid/90 backdrop-blur-md border border-line rounded-full focus:outline-none focus:border-accent"
-                  >
-                    <NewEnglandTownOptions extraLocations={openJobExtraLocations} />
-                  </select>
+                    extraLocations={openJobExtraLocations}
+                    placeholder="Base town, like Saco, ME"
+                    className="min-w-0 w-full sm:w-48"
+                    inputClassName="w-full px-3.5 py-2 text-base sm:text-sm bg-surface-solid/90 backdrop-blur-md border border-line rounded-full text-ink placeholder:text-ink-muted focus:outline-none focus:border-accent"
+                  />
                   <select
                     aria-label="Maximum distance radius in miles"
                     value={radiusMiles}
@@ -3716,17 +3718,21 @@ export function WorkspaceShell({
                       extraLocations={cleanerDirectoryExtraLocations}
                     />
                   </select>
-                  <select
+                  <CommittedTownInput
                     aria-label="Property city or town for cleaner radius search"
                     value={hostRadiusOriginTown}
-                    onChange={(e) => {
+                    onCommit={(town) => {
                       setHostRadiusOriginTouched(true);
-                      setHostRadiusOriginTown(e.target.value);
+                      setHostRadiusOriginTown(town);
                     }}
-                    className="min-w-0 w-full sm:w-auto px-3.5 py-2 text-base sm:text-sm bg-surface-solid/90 backdrop-blur-md border border-line rounded-full focus:outline-none focus:border-accent"
-                  >
-                    <NewEnglandTownOptions extraLocations={cleanerDirectoryExtraLocations} />
-                  </select>
+                    extraLocations={[
+                      ...propertiesForCurrentMode.map((p) => p.town),
+                      ...cleanerDirectoryExtraLocations,
+                    ]}
+                    placeholder="Property town, like Saco, ME"
+                    className="min-w-0 w-full sm:w-48"
+                    inputClassName="w-full px-3.5 py-2 text-base sm:text-sm bg-surface-solid/90 backdrop-blur-md border border-line rounded-full text-ink placeholder:text-ink-muted focus:outline-none focus:border-accent"
+                  />
                   <select
                     aria-label="Maximum distance radius for cleaners"
                     value={hostRadiusMiles}

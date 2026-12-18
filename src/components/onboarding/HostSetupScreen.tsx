@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { OnboardingProgress } from './OnboardingProgress';
 import { SetupHeader } from './SetupHeader';
 import { createProperty } from '../../services/linxFirestore';
-import { NewEnglandTownOptions } from '../NewEnglandTownOptions';
+import { TownInput, isValidTownValue } from '../TownInput';
 import { FIELD_LIMITS } from '../../types/linx';
 import type { PropertyType } from '../../types/linx';
 
@@ -35,7 +35,7 @@ export function HostSetupScreen({
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!town.trim() || !streetAddress.trim()) return;
+    if (!isValidTownValue(town) || !streetAddress.trim()) return;
     setSaving(true);
     setError(null);
     try {
@@ -99,16 +99,8 @@ export function HostSetupScreen({
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-ink-secondary mb-1">Town *</label>
-            <select
-              required
-              value={town}
-              onChange={(e) => setTown(e.target.value)}
-              className="w-full px-3.5 py-2.5 text-base sm:text-sm bg-surface-solid/90 border border-line-strong rounded-xl text-ink"
-            >
-              <option value="">Select a town</option>
-              <NewEnglandTownOptions />
-            </select>
+            <label htmlFor="setup-town" className="block text-xs font-semibold text-ink-secondary mb-1">Town *</label>
+            <TownInput id="setup-town" required value={town} onChange={setTown} />
           </div>
 
           <div>

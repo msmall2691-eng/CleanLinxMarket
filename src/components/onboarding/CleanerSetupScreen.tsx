@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { OnboardingProgress } from './OnboardingProgress';
 import { SetupHeader } from './SetupHeader';
 import { saveCleanerProfile } from '../../services/linxFirestore';
-import { NewEnglandTownOptions } from '../NewEnglandTownOptions';
+import { TownInput, isValidTownValue } from '../TownInput';
 import { DEFAULT_WEEKLY_AVAILABILITY } from '../../data/availability';
 
 interface CleanerSetupScreenProps {
@@ -24,6 +24,7 @@ export function CleanerSetupScreen({
 }: CleanerSetupScreenProps) {
   const [homeTown, setHomeTown] = useState('');
   const [serviceTowns, setServiceTowns] = useState<string[]>([]);
+  const [serviceTownDraft, setServiceTownDraft] = useState('');
   const [hourlyRate, setHourlyRate] = useState<number>(0);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -34,7 +35,7 @@ export function CleanerSetupScreen({
     );
   };
 
-  const canSubmit = homeTown.trim() && serviceTowns.length >= 1 && hourlyRate > 0;
+  const canSubmit = isValidTownValue(homeTown) && serviceTowns.length >= 1 && hourlyRate > 0;
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -80,35 +81,30 @@ export function CleanerSetupScreen({
 
         <form onSubmit={handleSave} className="soft-card rounded-3xl p-6 space-y-5">
           <div>
-            <label className="block text-xs font-semibold text-ink-secondary mb-1">Home town *</label>
-            <select
+            <label htmlFor="cleaner-setup-home-town" className="block text-xs font-semibold text-ink-secondary mb-1">Home town *</label>
+            <TownInput
+              id="cleaner-setup-home-town"
               required
               value={homeTown}
-              onChange={(e) => setHomeTown(e.target.value)}
-              className="w-full px-3.5 py-2.5 text-base sm:text-sm bg-surface-solid/90 border border-line-strong rounded-xl text-ink"
-            >
-              <option value="">Select your town</option>
-              <NewEnglandTownOptions />
-            </select>
+              onChange={setHomeTown}
+            />
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-ink-secondary mb-1">
-              Service towns * (select at least 1)
+            <label htmlFor="cleaner-setup-service-town" className="block text-xs font-semibold text-ink-secondary mb-1">
+              Service towns * (add at least 1)
             </label>
-            <div className="max-h-48 overflow-y-auto border border-line-strong rounded-xl p-3 bg-surface-solid/90 space-y-1">
-              <select
-                className="w-full px-2 py-1.5 text-base sm:text-sm bg-transparent border-none text-ink-secondary"
-                value=""
-                onChange={(e) => {
-                  if (e.target.value && !serviceTowns.includes(e.target.value)) {
-                    setServiceTowns((prev) => [...prev, e.target.value]);
-                  }
+            <div className="border border-line-strong rounded-xl p-3 bg-surface-solid/90 space-y-1">
+              <TownInput
+                id="cleaner-setup-service-town"
+                value={serviceTownDraft}
+                onChange={setServiceTownDraft}
+                onPick={(town) => {
+                  setServiceTowns((prev) => (prev.includes(town) ? prev : [...prev, town]));
                 }}
-              >
-                <option value="">Add a town...</option>
-                <NewEnglandTownOptions />
-              </select>
+                placeholder="Add a town, like Biddeford, ME"
+                inputClassName="w-full px-2 py-1.5 text-base sm:text-sm bg-transparent border-none text-ink placeholder:text-ink-muted"
+              />
               {serviceTowns.length > 0 && (
                 <div className="flex flex-wrap gap-1.5 mt-2">
                   {serviceTowns.map((t) => (
