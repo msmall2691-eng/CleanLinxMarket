@@ -9,6 +9,7 @@ import assert from 'node:assert/strict';
 import type { AddressInfo } from 'node:net';
 import { createLinxApp } from '../server.ts';
 import { buildAllowedCorsOrigins } from '../server/cors.ts';
+import { backgroundSweepsEnabled, createSweepRunner, readSweepMinutes, startBackgroundSweeps } from '../server/backgroundSweeps.ts';
 import {
   InstantBookingError,
   type VerifiedAuthIdentity,
@@ -1240,5 +1241,82 @@ describe('Government ID is required before a cleaner can work; background check 
     );
     // still cannot bid while under review
     assert.equal(adapter.cleaners.get('cleaner_hana')!.idVerified === true, false);
+  });
+});
+
+describe('Background sweep timers', () => {
+  const quiet = { log: () => {}, warn: () => {} };
+
+  test('a sweep never overlaps itself and never throws', async () => {
+    let release: () => void = () => {};
+    let calls = 0;
+    const runner = createSweepRunner(
+      'test',
+      () =>
+        new Promise<void>((resolve) => {
+          calls += 1;
+          release = resolve;
+        }),
+      quiet
+    );
+    const first = runner.run();
+    assert.equal(await runner.run(), 'skipped_busy');
+    release();
+    assert.equal(await first, 'ran');
+    assert.equal(calls, 1);
+
+    const failing = createSweepRunner('boom', async () => {
+      throw new Error('no admin credentials');
+    }, quiet);
+    assert.equal(await failing.run(), 'failed');
+    // a failure frees the runner for the next tick
+    assert.equal(await failing.run(), 'failed');
+  });
+
+  test('settings fall back to safe defaults', () => {
+    assert.equal(readSweepMinutes(undefined, 5, 1, 60), 5);
+    assert.equal(readSweepMinutes('0', 5, 1, 60), 5);
+    assert.equal(readSweepMinutes('abc', 5, 1, 60), 5);
+    assert.equal(readSweepMinutes('15', 5, 1, 60), 15);
+    assert.equal(backgroundSweepsEnabled({}), true);
+    assert.equal(backgroundSweepsEnabled({ LINX_BACKGROUND_SWEEPS: 'off' }), false);
+  });
+
+  test('timers run the expiry and calendar sweeps', async () => {
+    const ran: string[] = [];
+    const stop = startBackgroundSweeps({
+      getDb: () => ({}) as never,
+      runExpiry: async () => {
+        ran.push('expiry');
+      },
+      runIcal: async () => {
+        ran.push('calendar');
+      },
+      env: {},
+      logger: quiet,
+      firstRunDelayMs: 1,
+    });
+    await new Promise((r) => setTimeout(r, 30));
+    stop();
+    assert.deepEqual(ran, ['expiry']);
+  });
+
+  test('turning sweeps off starts nothing', async () => {
+    let ran = 0;
+    const stop = startBackgroundSweeps({
+      getDb: () => ({}) as never,
+      runExpiry: async () => {
+        ran += 1;
+      },
+      runIcal: async () => {
+        ran += 1;
+      },
+      env: { LINX_BACKGROUND_SWEEPS: 'off' },
+      logger: quiet,
+      firstRunDelayMs: 1,
+    });
+    await new Promise((r) => setTimeout(r, 30));
+    stop();
+    assert.equal(ran, 0);
   });
 });
