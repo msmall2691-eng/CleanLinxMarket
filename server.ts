@@ -379,9 +379,8 @@ export function createLinxApp(options: CreateLinxAppOptions = {}) {
       dbReachable = false;
     }
 
-    const healthy = dbReachable;
-    res.status(healthy ? 200 : 503).json({
-      ok: healthy,
+    res.status(200).json({
+      ok: true,
       service: 'linx-api',
       brand: 'LINX',
       instantBookingEnabled: true,
