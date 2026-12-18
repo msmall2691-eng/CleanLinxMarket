@@ -25,6 +25,7 @@ import {
   X,
 } from 'lucide-react';
 import { createJobStripeCheckout } from '../services/linxSaaS';
+import { BackupChainTrail } from './BackupCleanersControl';
 import { db, handleFirestoreError, OperationType } from '../lib/firebase';
 import {
   addJobPhoto,
@@ -1427,6 +1428,9 @@ export function JobDetailPanel({
               </div>
             )}
 
+            {/* Backup cleaner chain: who passed and who has the request now */}
+            <BackupChainTrail job={job} />
+
             {/* Direct Booking Request awaiting cleaner acceptance */}
             {job.status === 'pending_acceptance' && (
               <div className="bg-accent-soft/70 border border-accent-line rounded-2xl p-4 space-y-2.5">
@@ -1447,6 +1451,7 @@ export function JobDetailPanel({
                 </div>
                 <p className="text-xs text-ink-secondary leading-relaxed">
                   {availableCleaners.find((c) => c.uid === job.invitedCleanerId)?.displayName ||
+                    job.backupCurrentCleanerName ||
                     'Your selected cleaner'}{' '}
                   must review and accept this request before the appointment is confirmed. Private
                   street address and door codes remain locked until acceptance.

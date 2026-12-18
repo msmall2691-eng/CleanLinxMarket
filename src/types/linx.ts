@@ -506,6 +506,14 @@ export interface Property {
   updatedAt?: Timestamp | unknown;
 }
 
+/** One step of a property's backup-cleaner chain where a cleaner passed on a job. */
+export interface JobBackupPass {
+  cleanerId: string;
+  cleanerName: string;
+  reason: 'declined' | 'expired';
+  at: string;
+}
+
 export interface Job {
   id: string;
   hostId: string;
@@ -565,6 +573,14 @@ export interface Job {
   stateCode?: string;
   externalBookingUid?: string;
   feedChannel?: 'manual' | 'airbnb' | 'vrbo' | 'google_calendar';
+  /** Server-written: cleaners in the property's backup chain who passed on this job, oldest first. */
+  backupPasses?: JobBackupPass[];
+  /** Server-written: name of the cleaner the chain most recently offered this job to. */
+  backupCurrentCleanerName?: string;
+  /** Server-written: chain position of the current offer (0 preferred, 1 first backup, 2 second backup). */
+  backupStep?: number;
+  /** Server-written: true once every cleaner in the chain passed and the request closed. */
+  backupChainExhausted?: boolean;
 
   createdAt?: Timestamp | unknown;
   updatedAt?: Timestamp | unknown;
