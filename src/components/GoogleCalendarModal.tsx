@@ -717,7 +717,7 @@ export function GoogleCalendarModal({
       role="dialog"
       aria-modal="true"
       aria-label="Google Calendar Sync & Share"
-      className="fixed inset-0 z-50 bg-[#050912]/55 backdrop-blur-md flex items-center justify-center p-4"
+      className="fixed inset-0 z-50 linx-scrim flex items-center justify-center p-4"
       onClick={(e) => {
         if (e.target === e.currentTarget && !mutating) onClose();
       }}
@@ -1622,7 +1622,7 @@ export function GoogleCalendarModal({
             role="alertdialog"
             aria-modal="true"
             aria-label="Confirm Google Calendar change"
-            className="absolute inset-0 z-10 bg-[#050912]/60 backdrop-blur-md flex items-center justify-center p-5"
+            className="absolute inset-0 z-10 linx-scrim flex items-center justify-center p-5"
           >
             <div className="glass-modal rounded-3xl w-full max-w-md p-6 space-y-4">
               <div className="flex items-start gap-3">

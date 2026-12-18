@@ -68,12 +68,12 @@ export function CleanerSetupScreen({
       <div className="mb-8">
         <OnboardingProgress persona="cleaner" current={2} />
       </div>
-      <h2 className="text-2xl font-semibold text-ink mb-2">Set up your cleaner profile</h2>
+      <h2 className="font-display text-2xl font-bold tracking-tight text-ink mb-2">Set up your cleaner profile</h2>
       <p className="text-sm text-ink-secondary mb-8">
         Tell us where you work and your rate. You'll appear in search results once you save.
       </p>
 
-      <form onSubmit={handleSave} className="space-y-5">
+      <form onSubmit={handleSave} className="soft-card rounded-3xl p-6 space-y-5">
         <div>
           <label className="block text-xs font-semibold text-ink-secondary mb-1">Home town *</label>
           <select
@@ -143,7 +143,7 @@ export function CleanerSetupScreen({
         </div>
 
         {error && (
-          <p className="text-sm text-red-600 bg-red-50 rounded-xl px-4 py-2">{error}</p>
+          <p className="text-sm text-red-600 dark:text-red-400 bg-red-500/10 border border-red-500/20 rounded-xl px-4 py-2">{error}</p>
         )}
 
         <button

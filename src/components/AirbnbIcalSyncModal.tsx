@@ -318,7 +318,7 @@ export function AirbnbIcalSyncModal({
       role="dialog"
       aria-modal="true"
       aria-label="Airbnb & iCal Sync Configuration"
-      className="fixed inset-0 z-50 bg-[#050912]/55 backdrop-blur-md flex items-center justify-center p-4"
+      className="fixed inset-0 z-50 linx-scrim flex items-center justify-center p-4"
       onClick={(e) => {
         if (e.target === e.currentTarget && !saving) onClose();
       }}

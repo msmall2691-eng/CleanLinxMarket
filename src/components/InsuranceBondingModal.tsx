@@ -241,15 +241,15 @@ export function InsuranceBondingModal({
       role="dialog"
       aria-modal="true"
       aria-labelledby="insurance-modal-title"
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-ink/60 backdrop-blur-md overflow-y-auto"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 linx-scrim overflow-y-auto"
       onClick={onClose}
     >
       <div
-        className="relative w-full max-w-2xl bg-surface-solid border border-line-strong rounded-3xl shadow-2xl overflow-hidden my-6 transition-all"
+        className="relative w-full max-w-2xl glass-modal rounded-3xl overflow-hidden my-6 transition-all"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header Ribbon */}
-        <div className="px-6 py-5 border-b border-line bg-glass backdrop-blur-xl flex items-start justify-between gap-4">
+        <div className="px-6 py-5 border-b border-line-soft flex items-start justify-between gap-4">
           <div className="space-y-1">
             <div className="flex items-center gap-2">
               <span
@@ -303,7 +303,7 @@ export function InsuranceBondingModal({
             aria-label="Close modal"
             className="p-2 text-ink-muted hover:text-ink rounded-xl hover:bg-surface-muted transition-colors cursor-pointer"
           >
-            <X className="w-5 h-5" />
+            <X className="w-4 h-4" />
           </button>
         </div>
 
@@ -730,7 +730,7 @@ export function InsuranceBondingModal({
       {/* Full Certificate Lightbox Modal */}
       {showFullCertificate && hasUploadedCertificate && (
         <div
-          className="fixed inset-0 z-60 flex items-center justify-center p-4 bg-ink/80 backdrop-blur-lg"
+          className="fixed inset-0 z-60 flex items-center justify-center p-4 linx-scrim"
           onClick={() => setShowFullCertificate(false)}
         >
           <div

@@ -377,7 +377,7 @@ export function MessagingDrawer({
       role="dialog"
       aria-modal="true"
       aria-label="Job Coordination Messages"
-      className="fixed inset-0 z-50 flex justify-end bg-[#050912]/55 backdrop-blur-md"
+      className="fixed inset-0 z-50 flex justify-end linx-scrim"
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
@@ -405,7 +405,7 @@ export function MessagingDrawer({
             aria-label="Close messaging drawer"
             className="p-2 text-ink-muted hover:text-ink rounded-xl hover:bg-surface-muted transition-colors shrink-0 cursor-pointer"
           >
-            <X className="w-5 h-5" />
+            <X className="w-4 h-4" />
           </button>
         </div>
 

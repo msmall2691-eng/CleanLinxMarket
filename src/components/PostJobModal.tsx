@@ -390,7 +390,7 @@ export function PostJobModal({
       role="dialog"
       aria-modal="true"
       aria-labelledby="post-job-title"
-      className="fixed inset-0 z-50 bg-[#050912]/55 backdrop-blur-md flex items-center justify-center p-4 overflow-y-auto"
+      className="fixed inset-0 z-50 linx-scrim flex items-center justify-center p-4 overflow-y-auto"
     >
       <div className="glass-modal rounded-3xl max-w-2xl w-full my-8 overflow-hidden">
         <div className="px-6 py-5 border-b border-line-soft flex items-center justify-between gap-4">
@@ -410,7 +410,7 @@ export function PostJobModal({
             type="button"
             onClick={onClose}
             aria-label="Close modal"
-            className="p-2 text-ink-muted hover:text-ink rounded-xl hover:bg-surface-muted cursor-pointer"
+            className="p-2 text-ink-muted hover:text-ink rounded-xl hover:bg-surface-muted transition-colors cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>

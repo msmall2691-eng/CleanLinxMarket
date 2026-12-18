@@ -224,7 +224,7 @@ export function SmsInboxModal({
       role="dialog"
       aria-modal="true"
       aria-label={showSimulation ? 'Homeowner SMS notifications and simulation settings' : 'Text and email alerts'}
-      className="fixed inset-0 z-50 bg-[#050912]/55 backdrop-blur-md flex items-center justify-center p-4"
+      className="fixed inset-0 z-50 linx-scrim flex items-center justify-center p-4"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}

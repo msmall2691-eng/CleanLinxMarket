@@ -237,7 +237,7 @@ export function BackgroundCheckModal({
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
-      className="fixed inset-0 z-50 bg-[#050912]/55 backdrop-blur-md flex items-center justify-center p-4 overflow-y-auto"
+      className="fixed inset-0 z-50 linx-scrim flex items-center justify-center p-4 overflow-y-auto"
     >
       <div className="glass-modal rounded-3xl max-w-xl w-full overflow-hidden my-auto">
         {/* Modal Header */}
@@ -283,9 +283,9 @@ export function BackgroundCheckModal({
             type="button"
             onClick={onClose}
             aria-label="Close background check modal"
-            className="p-1.5 text-ink-muted hover:text-ink rounded-lg hover:bg-surface-subtle transition-colors shrink-0 cursor-pointer"
+            className="p-2 text-ink-muted hover:text-ink rounded-xl hover:bg-surface-muted transition-colors cursor-pointer shrink-0"
           >
-            <X className="w-5 h-5" aria-hidden="true" />
+            <X className="w-4 h-4" aria-hidden="true" />
           </button>
         </div>
 
