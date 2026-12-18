@@ -9,6 +9,7 @@ import assert from 'node:assert/strict';
 import type { AddressInfo } from 'node:net';
 import { createLinxApp } from '../server.ts';
 import { buildAllowedCorsOrigins } from '../server/cors.ts';
+import { buildCleanerAlertMessage } from '../server/cleanerAlerts.ts';
 import {
   InstantBookingError,
   type VerifiedAuthIdentity,
@@ -1240,5 +1241,52 @@ describe('Government ID is required before a cleaner can work; background check 
     );
     // still cannot bid while under review
     assert.equal(adapter.cleaners.get('cleaner_hana')!.idVerified === true, false);
+  });
+});
+
+describe('Cleaner text and email alerts', () => {
+  const job = {
+    propertyName: 'Keystone Cottage',
+    town: 'Kennebunk',
+    scheduledDate: '2026-12-20',
+    timeWindow: '11:00 AM - 3:00 PM',
+    hostName: 'Meg',
+    agreedPrice: 0,
+    postedPrice: 140,
+  };
+
+  test('a direct request names the host, place, time, pay and reply deadline', () => {
+    const msg = buildCleanerAlertMessage('direct_request', job, '2026-12-19T17:00:00.000Z');
+    assert.match(msg.subject, /New cleaning request: Keystone Cottage/);
+    assert.match(msg.body, /Meg asked you to clean Keystone Cottage in Kennebunk/);
+    assert.match(msg.body, /2026-12-20, 11:00 AM - 3:00 PM · \$140/);
+    assert.match(msg.body, /accept or pass by Dec 19, 12:00 PM ET/);
+  });
+
+  test('an offer uses the bid amount, not the posted price', () => {
+    const msg = buildCleanerAlertMessage('offer', job, undefined, 125);
+    assert.match(msg.body, /\$125/);
+    assert.doesNotMatch(msg.body, /\$140/);
+    assert.doesNotMatch(msg.body, /accept or pass by/);
+  });
+
+  test('instant bookings and backup turns read clearly', () => {
+    assert.match(
+      buildCleanerAlertMessage('instant_booking', job).body,
+      /booked you to clean .* It's on your schedule now/
+    );
+    assert.match(
+      buildCleanerAlertMessage('backup_request', job, '2026-12-19T17:00:00.000Z').body,
+      /You're a backup cleaner for Keystone Cottage in Kennebunk .* it's your turn/
+    );
+  });
+
+  test('alerts never include door codes or notes', () => {
+    const msg = buildCleanerAlertMessage('direct_request', {
+      ...job,
+      // extra fields on the job doc must not leak into the text
+      ...({ accessCode: '4321', notes: 'lockbox 4321' } as Record<string, string>),
+    });
+    assert.doesNotMatch(msg.body, /4321/);
   });
 });

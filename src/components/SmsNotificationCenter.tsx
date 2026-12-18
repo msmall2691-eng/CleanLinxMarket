@@ -126,6 +126,8 @@ interface SmsInboxModalProps {
   isSignedIn?: boolean;
   /** Show the local SMS preview tools. Off for real users, who only see live alert settings. */
   showSimulation?: boolean;
+  /** Who is reading: cleaners get alerts about new requests and offers. */
+  audience?: 'host' | 'cleaner';
   prefs: SmsPreferences;
   history: SimulatedSmsNotification[];
   sampleJob: Job | null;
@@ -138,6 +140,7 @@ interface SmsInboxModalProps {
 export function SmsInboxModal({
   isSignedIn = false,
   showSimulation = true,
+  audience = 'host',
   prefs,
   history,
   sampleJob,
@@ -239,7 +242,9 @@ export function SmsInboxModal({
             <p className="text-xs text-ink-muted mt-0.5">
               {showSimulation
                 ? 'Automatic texts when your cleaner taps On My Way or Arrived'
-                : 'Get a text or email when your cleaner is on the way, arrives and finishes'}
+                : audience === 'cleaner'
+                  ? 'Get a text or email when a host books you, sends a request or offer, or a backup request reaches you'
+                  : 'Get a text or email when your cleaner is on the way, arrives and finishes'}
             </p>
           </div>
           <button
@@ -319,7 +324,7 @@ export function SmsInboxModal({
               </div>
 
               <p className="text-xs text-ink-muted leading-relaxed">
-                By opting in, you agree to receive automated job status SMS updates from LINX. Msg
+                By opting in, you agree to receive automated job alerts and status SMS updates from LINX. Msg
                 &amp; data rates may apply. Reply <strong>STOP</strong> at any time to unsubscribe.
                 {livePrefs?.smsOptedOutViaStop ? ' (Currently opted out via STOP.)' : ''}
               </p>

@@ -84,6 +84,7 @@ import {
   saveUserNotificationPreferences,
   verifyTwilioSignature,
 } from './server/notificationDeliveryService.ts';
+import { queueCleanerWorkAlert } from './server/cleanerAlerts.ts';
 import {
   runScheduledIcalSyncSweep,
   syncPropertyIcalOnBackend,
@@ -587,6 +588,11 @@ export function createLinxApp(options: CreateLinxAppOptions = {}) {
       }
       const payload = req.body as InstantBookingRequestPayload;
       const booking = await executeInstantBooking(payload, idToken, getBookingAdapter());
+      queueCleanerWorkAlert(getAdminFirestore, {
+        cleanerId: booking.assignedCleanerId,
+        jobId: booking.jobId,
+        kind: 'instant_booking',
+      });
       res.status(201).json(booking);
     } catch (err: unknown) {
       handleBookingError(err, res, 'Unable to complete instant booking right now.');
@@ -654,6 +660,13 @@ export function createLinxApp(options: CreateLinxAppOptions = {}) {
         idToken,
         getMarketplaceAdapter()
       );
+      if (result.bookingType === 'direct_request') {
+        // The job's invited cleaner gets a text/email, not just an in-app note.
+        queueCleanerWorkAlert(getAdminFirestore, {
+          jobId: result.jobId,
+          kind: 'direct_request',
+        });
+      }
       res.status(201).json(result);
     } catch (err: unknown) {
       handleBookingError(err, res, 'Unable to create cleaning job right now.');
@@ -731,13 +744,21 @@ export function createLinxApp(options: CreateLinxAppOptions = {}) {
     try {
       const idToken = extractBearerToken(req);
       const bidId = String((req.body as { bidId?: string })?.bidId || '');
+      const jobId = paramValue(req, 'jobId');
       const result = await sendCustomerOfferOnBackend(
-        paramValue(req, 'jobId'),
+        jobId,
         bidId,
         idToken,
         getMarketplaceAdapter()
       );
-      res.status(200).json(result);
+      queueCleanerWorkAlert(getAdminFirestore, {
+        cleanerId: result.cleanerId,
+        jobId,
+        kind: 'offer',
+        acceptanceExpiresAt: result.acceptanceExpiresAt,
+        priceOverride: result.offerAmount,
+      });
+      res.status(200).json({ acceptanceExpiresAt: result.acceptanceExpiresAt });
     } catch (err: unknown) {
       handleBookingError(err, res, 'Unable to send offer to cleaner.');
     }
