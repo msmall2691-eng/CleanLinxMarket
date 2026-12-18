@@ -68,8 +68,8 @@ export function HostSetupScreen({
           <OnboardingProgress persona="host" current={2} />
         </div>
         <h2 className="font-display text-2xl font-bold tracking-tight text-ink mb-2">Set up your first property</h2>
-        <p className="text-sm text-ink-secondary mb-8">
-          Tell us about the place you need cleaned. Only the cleaner you hire sees the street address. You can add a gate code and access notes later.
+        <p className="text-sm text-ink-secondary mb-6">
+          Only the cleaner you hire sees the street address. You can add a gate code later.
         </p>
 
         <form onSubmit={handleSave} className="soft-card rounded-3xl p-6 space-y-5">

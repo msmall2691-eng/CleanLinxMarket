@@ -74,7 +74,7 @@ export function LegacyRoleMigrationModal({
           </div>
 
           {errorMsg && (
-            <div className="bg-[#FEF2F2] dark:bg-red-950/45 border border-[#FECACA] dark:border-red-800/60 rounded-xl px-4 py-3 text-xs font-medium text-[#B91C1C] dark:text-red-300">
+            <div className="bg-danger-soft border border-danger-line rounded-xl px-4 py-3 text-xs font-medium text-danger">
               {errorMsg}
             </div>
           )}

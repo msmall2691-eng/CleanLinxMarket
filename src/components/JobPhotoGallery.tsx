@@ -241,7 +241,7 @@ export function JobPhotoGallery({
             </p>
             <label
               htmlFor={`detail-add-photo-${jobId}`}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-cta-ink bg-cta rounded-lg hover:bg-cta-hover transition-colors whitespace-nowrap ${
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-cta-ink bg-cta rounded-xl hover:bg-cta-hover transition-colors whitespace-nowrap ${
                 uploading ? 'opacity-50 pointer-events-none' : 'cursor-pointer'
               }`}
             >
@@ -262,7 +262,7 @@ export function JobPhotoGallery({
                   type="button"
                   disabled={uploading}
                   onClick={() => void handleAddSample(preset.id)}
-                  className="px-2.5 py-1 text-xs font-medium text-ink bg-surface border border-line hover:border-accent-line rounded-lg cursor-pointer"
+                  className="px-2.5 py-1 text-xs font-medium text-ink bg-surface border border-line hover:border-accent-line rounded-xl cursor-pointer"
                 >
                   + {preset.roomLabel}
                 </button>
@@ -271,7 +271,7 @@ export function JobPhotoGallery({
           </div>
 
           {uploadError && (
-            <p className="text-xs text-[#DC2626] dark:text-red-400">{uploadError}</p>
+            <p className="text-xs text-danger">{uploadError}</p>
           )}
         </div>
       )}
@@ -311,7 +311,7 @@ export function JobPhotoGallery({
               />
               <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/35 to-transparent flex flex-col justify-between p-2.5">
                 <div className="flex justify-end">
-                  <span className="p-1 rounded-md bg-black/50 text-white opacity-0 group-hover:opacity-100 transition-opacity">
+                  <span className="p-1 rounded-xl bg-black/50 text-white opacity-0 group-hover:opacity-100 transition-opacity">
                     <Maximize2 className="w-3 h-3" aria-hidden="true" />
                   </span>
                 </div>
@@ -369,7 +369,7 @@ export function JobPhotoGallery({
                         )
                       }
                       aria-label="Previous photo"
-                      className="p-1.5 text-ink-muted hover:text-ink hover:bg-surface-muted rounded-lg cursor-pointer"
+                      className="p-1.5 text-ink-muted hover:text-ink hover:bg-surface-muted rounded-xl cursor-pointer"
                     >
                       <ChevronLeft className="w-4 h-4" />
                     </button>
@@ -379,7 +379,7 @@ export function JobPhotoGallery({
                         setLightboxIndex((lightboxIndex + 1) % sortedPhotos.length)
                       }
                       aria-label="Next photo"
-                      className="p-1.5 text-ink-muted hover:text-ink hover:bg-surface-muted rounded-lg cursor-pointer"
+                      className="p-1.5 text-ink-muted hover:text-ink hover:bg-surface-muted rounded-xl cursor-pointer"
                     >
                       <ChevronRight className="w-4 h-4" />
                     </button>
@@ -389,7 +389,7 @@ export function JobPhotoGallery({
                   type="button"
                   onClick={() => setLightboxIndex(null)}
                   aria-label="Close photo viewer"
-                  className="p-1.5 text-ink-muted hover:text-ink hover:bg-surface-muted rounded-lg cursor-pointer"
+                  className="p-1.5 text-ink-muted hover:text-ink hover:bg-surface-muted rounded-xl cursor-pointer"
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -417,7 +417,7 @@ export function JobPhotoGallery({
                       <select
                         value={editRoomLabel}
                         onChange={(e) => setEditRoomLabel(e.target.value)}
-                        className="w-full px-3 py-2 text-xs bg-surface-subtle border border-line-strong rounded-lg text-ink"
+                        className="w-full px-3 py-2 text-xs bg-surface-subtle border border-line-strong rounded-xl text-ink"
                       >
                         {ROOM_CATEGORY_OPTIONS.map((room) => (
                           <option key={room} value={room}>
@@ -439,7 +439,7 @@ export function JobPhotoGallery({
                         value={editFocusArea}
                         onChange={(e) => setEditFocusArea(e.target.value)}
                         placeholder="Describe exact surfaces or focus priorities..."
-                        className="w-full px-3 py-2 text-xs bg-surface-subtle border border-line-strong rounded-lg text-ink"
+                        className="w-full px-3 py-2 text-xs bg-surface-subtle border border-line-strong rounded-xl text-ink"
                       />
                     </div>
                   </div>
@@ -454,7 +454,7 @@ export function JobPhotoGallery({
                     <button
                       type="submit"
                       disabled={savingMeta}
-                      className="px-3.5 py-1.5 text-xs font-semibold text-cta-ink bg-cta rounded-lg hover:bg-cta-hover disabled:opacity-50 cursor-pointer"
+                      className="px-3.5 py-1.5 text-xs font-semibold text-cta-ink bg-cta rounded-xl hover:bg-cta-hover disabled:opacity-50 cursor-pointer"
                     >
                       {savingMeta ? 'Saving...' : 'Save Note'}
                     </button>
@@ -477,7 +477,7 @@ export function JobPhotoGallery({
                         <button
                           type="button"
                           onClick={() => setEditingMeta(true)}
-                          className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-ink bg-surface-subtle border border-line rounded-lg hover:border-accent-line cursor-pointer whitespace-nowrap"
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-ink bg-surface-subtle border border-line rounded-xl hover:border-accent-line cursor-pointer whitespace-nowrap"
                         >
                           <Pencil className="w-3 h-3" aria-hidden="true" />
                           <span>Edit Note</span>
@@ -488,7 +488,7 @@ export function JobPhotoGallery({
                           type="button"
                           disabled={savingMeta}
                           onClick={() => void handleRemoveActivePhoto()}
-                          className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-[#DC2626] dark:text-red-400 bg-surface-subtle border border-line rounded-lg hover:border-red-400 cursor-pointer whitespace-nowrap"
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-danger bg-surface-subtle border border-line rounded-xl hover:border-danger cursor-pointer whitespace-nowrap"
                         >
                           <Trash2 className="w-3 h-3" aria-hidden="true" />
                           <span>Remove</span>
@@ -507,7 +507,7 @@ export function JobPhotoGallery({
                       key={thumb.id}
                       type="button"
                       onClick={() => setLightboxIndex(idx)}
-                      className={`relative w-16 aspect-[4/3] rounded-lg overflow-hidden border shrink-0 cursor-pointer transition-all ${
+                      className={`relative w-16 aspect-[4/3] rounded-xl overflow-hidden border shrink-0 cursor-pointer transition-all ${
                         idx === lightboxIndex
                           ? 'border-accent ring-2 ring-accent/40'
                           : 'border-line opacity-65 hover:opacity-100'

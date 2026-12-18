@@ -230,7 +230,7 @@ export function BackupCleanersControl({ property, cleaners }: BackupCleanersCont
               role="status"
               aria-live="polite"
               className={`text-xs ${
-                status?.tone === 'error' ? 'text-[#DC2626] dark:text-red-400' : 'text-ink-muted'
+                status?.tone === 'error' ? 'text-danger' : 'text-ink-muted'
               }`}
             >
               {status?.text || ''}

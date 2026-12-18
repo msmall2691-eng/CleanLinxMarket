@@ -45,18 +45,18 @@ const STATE_LABEL: Record<BoardState, string> = {
 const STATE_PILL: Record<BoardState, string> = {
   cleaning: 'bg-accent-soft text-accent',
   on_the_way: 'bg-accent-soft text-accent',
-  needs_cleaner: 'bg-[var(--linx-warm-soft)] text-[var(--linx-warm-ink)]',
+  needs_cleaner: 'bg-warning-soft text-warning',
   booked: 'bg-surface-muted text-ink-secondary',
-  ready: 'bg-[#E3F4EA] text-[#17703F] dark:bg-emerald-950/50 dark:text-emerald-300',
+  ready: 'bg-success-soft text-success',
   idle: 'bg-surface-muted text-ink-muted',
 };
 
 const STATE_DOT: Record<BoardState, string> = {
   cleaning: 'bg-accent',
   on_the_way: 'bg-accent',
-  needs_cleaner: 'bg-[var(--linx-warm)]',
+  needs_cleaner: 'bg-warning',
   booked: 'bg-ink-muted',
-  ready: 'bg-[#22A05B]',
+  ready: 'bg-success',
   idle: 'bg-line-strong',
 };
 

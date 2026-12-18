@@ -114,7 +114,7 @@ export function CleanReportCard({ job, photos, messages }: CleanReportCardProps)
         <span
           className={`shrink-0 inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium ${
             isPaid
-              ? 'bg-emerald-50 text-[#047857] dark:bg-emerald-950/40 dark:text-emerald-300'
+              ? 'bg-success-soft text-success'
               : 'bg-accent-soft text-accent'
           }`}
         >
@@ -199,10 +199,10 @@ export function CleanReportCard({ job, photos, messages }: CleanReportCardProps)
         </div>
       )}
 
-      {/* Running low (apricot) */}
+      {/* Running low */}
       {runningLow && (
         <div
-          className="flex items-start gap-2.5 rounded-2xl border px-3.5 py-3 border-[var(--linx-warm-line,#38BDF8)] bg-[var(--linx-warm-soft,#DDF5F0)] text-[var(--linx-warm-ink,#0B7A69)] dark:border-amber-700/50 dark:bg-amber-950/35 dark:text-amber-200"
+          className="flex items-start gap-2.5 rounded-2xl border px-3.5 py-3 border-warning-line bg-warning-soft text-warning"
           role="note"
         >
           <ShoppingBasket className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />

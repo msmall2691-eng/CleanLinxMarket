@@ -279,14 +279,14 @@ export function AdminOperationsModal({ onClose }: AdminOperationsModalProps) {
         {/* Body */}
         <div className="p-6 overflow-y-auto space-y-5">
           {errorMsg && (
-            <div className="flex items-start gap-2 text-xs text-[#B91C1C] dark:text-red-300 bg-[#FEF2F2] dark:bg-red-950/40 border border-[#FECACA] dark:border-red-800/50 rounded-xl px-4 py-3">
+            <div className="flex items-start gap-2 text-xs text-danger bg-danger-soft border border-danger-line rounded-xl px-4 py-3">
               <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
               <span>{errorMsg}</span>
             </div>
           )}
 
           {noticeMsg && (
-            <div className="flex items-start gap-2 text-xs text-[#047857] dark:text-emerald-300 bg-[#ECFDF5] dark:bg-emerald-950/40 border border-[#A7F3D0] dark:border-emerald-800/50 rounded-xl px-4 py-3">
+            <div className="flex items-start gap-2 text-xs text-success bg-success-soft border border-success-line rounded-xl px-4 py-3">
               <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
               <span>{noticeMsg}</span>
             </div>
@@ -303,13 +303,13 @@ export function AdminOperationsModal({ onClose }: AdminOperationsModalProps) {
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-3.5">
                     <div className="bg-surface-subtle border border-line rounded-2xl p-4">
                       <p className="text-xs text-ink-muted">Verified Cleaners</p>
-                      <p className="font-mono tabular-nums text-2xl font-bold text-[#047857] dark:text-emerald-400 mt-1">
+                      <p className="font-mono tabular-nums text-2xl font-bold text-success mt-1">
                         {overview.counts.verifiedCleaners}/{overview.counts.totalCleaners}
                       </p>
                     </div>
                     <div className="bg-surface-subtle border border-line rounded-2xl p-4">
                       <p className="text-xs text-ink-muted">Pending Reviews</p>
-                      <p className="font-mono tabular-nums text-2xl font-bold text-[#C2410C] dark:text-[#FB923C] mt-1">
+                      <p className="font-mono tabular-nums text-2xl font-bold text-warning mt-1">
                         {overview.counts.pendingVerifications}
                       </p>
                     </div>
@@ -350,8 +350,8 @@ export function AdminOperationsModal({ onClose }: AdminOperationsModalProps) {
                           <span
                             className={`font-semibold ${
                               item.ok
-                                ? 'text-[#047857] dark:text-emerald-400'
-                                : 'text-[#C2410C] dark:text-[#FB923C]'
+                                ? 'text-success'
+                                : 'text-warning'
                             }`}
                           >
                             {item.ok ? 'Configured' : 'Env Needed'}
@@ -413,7 +413,7 @@ export function AdminOperationsModal({ onClose }: AdminOperationsModalProps) {
                   </div>
 
                   {funnelError ? (
-                    <p className="text-xs text-[#B91C1C] dark:text-red-300">{funnelError}</p>
+                    <p className="text-xs text-danger">{funnelError}</p>
                   ) : !funnel ? (
                     <p className="text-sm text-ink-muted py-8 text-center">Loading sign-up numbers...</p>
                   ) : (
@@ -525,7 +525,7 @@ export function AdminOperationsModal({ onClose }: AdminOperationsModalProps) {
                 <div className="space-y-3">
                   {verifications.length === 0 ? (
                     <div className="bg-surface-subtle border border-line rounded-2xl p-10 text-center space-y-1">
-                      <ShieldCheck className="w-7 h-7 text-[#047857] mx-auto" aria-hidden="true" />
+                      <ShieldCheck className="w-7 h-7 text-success mx-auto" aria-hidden="true" />
                       <p className="text-sm font-semibold text-ink">
                         Verification queue is clear
                       </p>
@@ -552,13 +552,13 @@ export function AdminOperationsModal({ onClose }: AdminOperationsModalProps) {
                               </p>
                             </div>
                             <div className="flex flex-wrap gap-2 text-xs font-semibold">
-                              <span className="px-2.5 py-1 rounded-lg bg-surface-solid border border-line">
+                              <span className="px-2.5 py-1 rounded-xl bg-surface-solid border border-line">
                                 ID: {item.idVerified ? 'verified' : 'unverified'}
                               </span>
-                              <span className="px-2.5 py-1 rounded-lg bg-surface-solid border border-line">
+                              <span className="px-2.5 py-1 rounded-xl bg-surface-solid border border-line">
                                 BG Check: {item.backgroundCheckStatus}
                               </span>
-                              <span className="px-2.5 py-1 rounded-lg bg-surface-solid border border-line">
+                              <span className="px-2.5 py-1 rounded-xl bg-surface-solid border border-line">
                                 Insurance: {item.insuranceStatus}
                               </span>
                             </div>
@@ -739,7 +739,7 @@ export function AdminOperationsModal({ onClose }: AdminOperationsModalProps) {
                               type="button"
                               disabled={busy}
                               onClick={() => void handleRefundJob(job)}
-                              className="px-4 py-2 text-xs font-semibold text-[#DC2626] bg-[#FEF2F2] hover:bg-[#FEE2E2] border border-[#FECACA] rounded-full disabled:opacity-60 cursor-pointer shrink-0"
+                              className="px-4 py-2 text-xs font-semibold text-danger bg-danger-soft hover:bg-danger-soft border border-danger-line rounded-full disabled:opacity-60 cursor-pointer shrink-0"
                             >
                               {busy ? 'Refunding...' : 'Issue Full Stripe Refund'}
                             </button>
@@ -786,7 +786,7 @@ function CredentialRow(props: {
             type="button"
             disabled={props.busy}
             onClick={props.onApprove}
-            className="inline-flex items-center gap-1 px-3 py-1.5 font-semibold text-white bg-[#059669] hover:bg-[#047857] rounded-full disabled:opacity-60 cursor-pointer"
+            className="inline-flex items-center gap-1 px-3 py-1.5 font-semibold text-cta-ink bg-cta hover:bg-cta-hover rounded-full disabled:opacity-60 cursor-pointer"
           >
             <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
             {props.approveLabel || 'Approve'}
@@ -797,7 +797,7 @@ function CredentialRow(props: {
             type="button"
             disabled={props.busy}
             onClick={props.onReject}
-            className="inline-flex items-center gap-1 px-3 py-1.5 font-semibold text-[#DC2626] bg-[#FEF2F2] hover:bg-[#FEE2E2] border border-[#FECACA] rounded-full disabled:opacity-60 cursor-pointer"
+            className="inline-flex items-center gap-1 px-3 py-1.5 font-semibold text-danger bg-danger-soft hover:bg-danger-soft border border-danger-line rounded-full disabled:opacity-60 cursor-pointer"
           >
             <XCircle className="w-3.5 h-3.5" aria-hidden="true" />
             Reject

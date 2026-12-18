@@ -122,14 +122,13 @@ export function AccountRoleModal({
                 </p>
                 <p className="text-xs text-ink-muted mt-0.5 leading-snug">
                   {isCleaner
-                    ? 'Independent cleaning professional & solo business workspace.'
-                    : 'Homeowner, property manager, short-term rental host, or commercial property account.'}
+                    ? 'For independent cleaners.'
+                    : 'For homeowners, rental hosts and property managers.'}
                 </p>
               </div>
             </div>
             <p className="text-xs text-ink-muted leading-snug">
-              Account types cannot be switched in settings so Customer and Cleaner permissions stay
-              strictly separated.
+              Account types can't be switched in settings.
             </p>
           </div>
 
@@ -172,7 +171,7 @@ export function AccountRoleModal({
               onClick={() => {
                 void onSignOut().then(() => onClose());
               }}
-              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-[#DC2626] dark:text-red-400 hover:bg-[#FEF2F2] dark:hover:bg-red-950/50 rounded-xl transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-danger hover:bg-danger-soft rounded-xl transition-colors cursor-pointer"
             >
               <LogOut className="w-3.5 h-3.5" aria-hidden="true" />
               <span>Sign Out</span>

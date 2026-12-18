@@ -40,8 +40,8 @@ export function StarRatingDisplay({
           key={n}
           className={`${iconClass} ${
             n <= rounded
-              ? 'fill-[#F59E0B] text-[#F59E0B]'
-              : 'fill-transparent text-[#D4D4D8]'
+              ? 'fill-[#F59E0B] text-warning'
+              : 'fill-transparent text-line-strong'
           }`}
           aria-hidden="true"
         />
@@ -88,8 +88,8 @@ export function InteractiveStarPicker({
             <Star
               className={`${iconClass} transition-colors ${
                 filled
-                  ? 'fill-[#F59E0B] text-[#F59E0B]'
-                  : 'fill-transparent text-[#D4D4D8] hover:text-[#F59E0B]'
+                  ? 'fill-[#F59E0B] text-warning'
+                  : 'fill-transparent text-line-strong hover:text-warning'
               }`}
               aria-hidden="true"
             />
@@ -220,8 +220,8 @@ export function CleanerReviewForm({
           <button
             type="button"
             onClick={() => setWouldRebook(true)}
-            className={`px-3 py-1 text-xs font-semibold rounded-lg transition-colors cursor-pointer whitespace-nowrap ${
-              wouldRebook ? 'bg-surface-solid text-[#047857] dark:text-emerald-400 shadow-xs' : 'text-ink-muted'
+            className={`px-3 py-1 text-xs font-semibold rounded-xl transition-colors cursor-pointer whitespace-nowrap ${
+              wouldRebook ? 'bg-surface-solid text-success shadow-xs' : 'text-ink-muted'
             }`}
           >
             Yes
@@ -229,7 +229,7 @@ export function CleanerReviewForm({
           <button
             type="button"
             onClick={() => setWouldRebook(false)}
-            className={`px-3 py-1 text-xs font-semibold rounded-lg transition-colors cursor-pointer whitespace-nowrap ${
+            className={`px-3 py-1 text-xs font-semibold rounded-xl transition-colors cursor-pointer whitespace-nowrap ${
               !wouldRebook ? 'bg-surface-solid text-ink shadow-xs' : 'text-ink-muted'
             }`}
           >
@@ -311,7 +311,7 @@ export function CleanerRatingBreakdown({
       </div>
       <div>
         <p className="text-ink-muted">Would rebook</p>
-        <p className="font-mono tabular-nums text-sm font-bold text-[#047857] dark:text-emerald-400 mt-0.5">
+        <p className="font-mono tabular-nums text-sm font-bold text-success mt-0.5">
           {summary.wouldRebookPct}%
         </p>
       </div>
@@ -361,7 +361,7 @@ export function ReviewCard({
         {review.wouldRebook && (
           <>
             <span aria-hidden="true">·</span>
-            <span className="inline-flex items-center gap-1 font-semibold text-[#047857] dark:text-emerald-400">
+            <span className="inline-flex items-center gap-1 font-semibold text-success">
               <Check className="w-3 h-3" aria-hidden="true" />
               Would book again
             </span>
