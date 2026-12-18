@@ -167,6 +167,7 @@ import { HostSetupScreen } from './onboarding/HostSetupScreen';
 import { CleanerSetupScreen } from './onboarding/CleanerSetupScreen';
 import { GettingStartedChecklist } from './onboarding/GettingStartedChecklist';
 import { LinxMark } from './brand/LinxMark';
+import { LinxBuddy } from './brand/LinxBuddy';
 
 export type WorkspacePersona = 'str_host' | 'residential' | 'cleaner';
 export type WorkspaceLaunchAction =
@@ -2435,6 +2436,7 @@ export function WorkspaceShell({
                     </div>
                   ) : filteredOpenJobs.length === 0 ? (
                     <div className="glass-panel rounded-3xl p-10 text-center space-y-3">
+                      <LinxBuddy className="w-20 h-auto mx-auto text-ink" />
                       <p className="text-base font-semibold text-ink">
                         No open jobs near you yet
                       </p>
@@ -2653,6 +2655,7 @@ export function WorkspaceShell({
                 <div className={selectedJob ? 'xl:col-span-7' : 'xl:col-span-12'}>
                   {myActiveCleanerJobs.length === 0 ? (
                     <div className="glass-panel rounded-3xl p-10 text-center space-y-3">
+                      <LinxBuddy className="w-20 h-auto mx-auto text-ink" />
                       <p className="text-base font-semibold text-ink">
                         No hired jobs on your calendar yet
                       </p>
@@ -2990,6 +2993,7 @@ export function WorkspaceShell({
                     </div>
                   ) : filteredHostJobs.length === 0 ? (
                     <div className="glass-panel rounded-3xl p-10 text-center space-y-3">
+                      <LinxBuddy className="w-20 h-auto mx-auto text-ink" />
                       <p className="text-base font-semibold text-ink">
                         No cleans in this view yet
                       </p>
