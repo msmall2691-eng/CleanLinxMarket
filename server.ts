@@ -92,6 +92,7 @@ import {
 } from './server/icalSyncService.ts';
 import { startBackgroundSweeps } from './server/backgroundSweeps.ts';
 import { getPublicStats } from './server/publicStatsService.ts';
+import { getPublicNearby, NEARBY_RADIUS_MILES, type NearbyKind } from './server/publicNearbyService.ts';
 import {
   lookup as lookupTownCoords,
   search as searchTowns,
@@ -332,6 +333,10 @@ export function createLinxApp(options: CreateLinxAppOptions = {}) {
     maxRequests: 60,
     windowMs,
   });
+  const nearbyIpLimiter = new SlidingWindowRateLimiter({
+    maxRequests: 30,
+    windowMs,
+  });
 
   function enforceRateLimit(
     limiter: SlidingWindowRateLimiter,
@@ -431,6 +436,25 @@ export function createLinxApp(options: CreateLinxAppOptions = {}) {
       return;
     }
     res.status(200).json({ towns: searchTowns(q, TOWN_SEARCH_MAX_RESULTS) });
+  });
+
+  // Public "Look near you": real open jobs or bookable cleaners within 25 miles of one town.
+  // Town-level facts only (no names, streets, notes or ids); cleaners show as initials.
+  app.get('/api/public/nearby', async (req: Request, res: Response) => {
+    if (!enforceRateLimit(nearbyIpLimiter, `ip:${getClientIp(req)}`, res, 'ip')) return;
+    const town = (typeof req.query.town === 'string' ? req.query.town : '').trim().slice(0, TOWN_QUERY_MAX_LENGTH);
+    const kind: NearbyKind = req.query.kind === 'cleaners' ? 'cleaners' : 'jobs';
+    res.set('Cache-Control', 'public, max-age=120');
+    if (town.length < TOWN_QUERY_MIN_LENGTH) {
+      res.status(200).json({ town, known: false, radiusMiles: NEARBY_RADIUS_MILES, kind, items: [] });
+      return;
+    }
+    try {
+      const today = new Date().toISOString().slice(0, 10);
+      res.status(200).json(await getPublicNearby(getAdminFirestore(), town, kind, today));
+    } catch {
+      res.status(200).json({ town, known: false, radiusMiles: NEARBY_RADIUS_MILES, kind, items: [], unavailable: true });
+    }
   });
 
   // Authenticated non-sensitive integration readiness + admin role discovery
