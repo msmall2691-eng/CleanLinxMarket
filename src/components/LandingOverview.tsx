@@ -187,7 +187,7 @@ export function LandingOverview({
   };
 
   return (
-    <div className="min-h-screen text-ink bg-canvas overflow-x-clip">
+    <div className="landing-glass min-h-screen text-ink bg-canvas overflow-x-clip">
       <a href="#main" className="skip-link">
         Skip to main content
       </a>
@@ -1057,7 +1057,7 @@ export function LandingOverview({
           {/* Short-Term Rental Subscription Add-On */}
           {showHost && (
           <div
-            className={`relative overflow-hidden glass-focal text-white rounded-[28px] p-6 sm:p-7 flex flex-col justify-between gap-7 soft-card-hover reveal-base ${pricing.isVisible ? 'reveal-visible' : ''} ${pricingSettled ? 'reveal-settled' : ''}`}
+            className={`relative overflow-hidden soft-card ring-1 ring-accent-line rounded-[28px] p-6 sm:p-7 flex flex-col justify-between gap-7 soft-card-hover reveal-base ${pricing.isVisible ? 'reveal-visible' : ''} ${pricingSettled ? 'reveal-settled' : ''}`}
             style={pricingSettled ? undefined : { transitionDelay: `${pricing.delays[1]}ms` }}
           >
             <div
@@ -1067,24 +1067,24 @@ export function LandingOverview({
             />
             <div className="relative space-y-5">
               <div className="space-y-2">
-                <p className="inline-flex rounded-full bg-white/10 border border-white/15 px-3 py-1 text-xs font-semibold text-[var(--linx-warm-line)]">Short-Term Rental Add-On</p>
-                <p className="text-sm text-slate-300">
+                <p className="inline-flex rounded-full bg-[var(--linx-warm-soft)] px-3 py-1 text-xs font-semibold text-[var(--linx-warm-ink)]">Short-term rental add-on</p>
+                <p className="text-sm text-ink-muted">
                   Host software subscription · $0 booking fees
                 </p>
               </div>
-              <p className="linx-kpi text-5xl font-semibold text-white">
+              <p className="linx-kpi text-5xl font-semibold text-ink">
                 ${FIELD_LIMITS.strMonthlyFeePerProperty}
-                <span className="font-sans text-sm font-medium tracking-normal text-slate-300">
+                <span className="font-sans text-sm font-medium tracking-normal text-ink-muted">
                   {' '}/ property / mo
                 </span>
               </p>
-              <ul className="space-y-2.5 text-sm text-slate-200 border-t border-white/10 pt-5">
+              <ul className="space-y-2.5 text-sm text-ink-secondary border-t border-line-soft pt-5">
                 <li className="flex items-start gap-2.5">
-                  <Check className="w-4 h-4 text-[var(--linx-warm-line)] shrink-0 mt-0.5" aria-hidden="true" />
+                  <Check className="w-4 h-4 text-accent shrink-0 mt-0.5" aria-hidden="true" />
                   <span>Replaces per-booking host fees—$0 booking surcharge on synced turnovers</span>
                 </li>
                 <li className="flex items-start gap-2.5">
-                  <Check className="w-4 h-4 text-[var(--linx-warm-line)] shrink-0 mt-0.5" aria-hidden="true" />
+                  <Check className="w-4 h-4 text-accent shrink-0 mt-0.5" aria-hidden="true" />
                   <span>Airbnb/VRBO iCal &amp; Google Calendar auto-sync, locked door codes &amp; SMS alerts included</span>
                 </li>
               </ul>
@@ -1096,7 +1096,7 @@ export function LandingOverview({
                   ? onOpenPersona('str_host', 'ical_sync')
                   : onOpenAuthModal('signup', 'str_host')
               }
-              className="relative w-full py-3 text-sm font-semibold text-[#0B1220] bg-white hover:bg-slate-100 rounded-full transition-colors cursor-pointer"
+              className="relative w-full py-3 text-sm font-semibold text-cta-ink bg-cta hover:bg-cta-hover rounded-full transition-colors cursor-pointer"
             >
               {isSignedIn ? 'Set Up Rental Sync' : 'Get Started'}
             </button>

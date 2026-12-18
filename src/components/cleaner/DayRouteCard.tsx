@@ -429,9 +429,9 @@ export function DayRouteCard({ jobs, homeTown, onSelectJob }: DayRouteCardProps)
                   </dd>
                 )}
               </div>
-              <div className="rounded-2xl px-3 py-2.5 border border-[var(--linx-warm-line,#F7B57A)] bg-[var(--linx-warm-soft,#FFE9D6)]">
-                <dt className="text-xs font-medium text-[var(--linx-warm-ink,#9A4A12)]">Take-home</dt>
-                <dd className="linx-kpi text-lg font-semibold text-[var(--linx-warm-ink,#9A4A12)] leading-tight">
+              <div className="rounded-2xl px-3 py-2.5 border border-[var(--linx-warm-line,#38BDF8)] bg-[var(--linx-warm-soft,#DDF5F0)]">
+                <dt className="text-xs font-medium text-[var(--linx-warm-ink,#0B7A69)]">Take-home</dt>
+                <dd className="linx-kpi text-lg font-semibold text-[var(--linx-warm-ink,#0B7A69)] leading-tight">
                   {formatUsd(totals.pay)}
                 </dd>
               </div>
