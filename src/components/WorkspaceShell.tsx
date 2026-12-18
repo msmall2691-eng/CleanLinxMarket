@@ -36,6 +36,7 @@ import {
 import { db, handleFirestoreError, OperationType } from '../lib/firebase';
 import { useAuth } from '../context/AuthContext';
 import {
+  claimJob,
   createJobWithAccess,
   deleteUserCalendarRule,
   listCleanerProfiles,
@@ -71,6 +72,7 @@ import {
   type DayKey,
   type HostType,
   type Job,
+  getEffectiveJobPaymentStatus,
   type JobAccessDetails,
   type JobMessage,
   type JobPhoto,
@@ -174,7 +176,8 @@ import { HOST_STATUS_FILTER_TABS, matchesHostStatusFilter } from '../lib/hostJob
 import { pickPropertyForFirstClean } from '../lib/firstClean';
 import { HostSetupScreen } from './onboarding/HostSetupScreen';
 import { CleanerSetupScreen } from './onboarding/CleanerSetupScreen';
-import { GettingStartedChecklist } from './onboarding/GettingStartedChecklist';
+import { SetupStrip, type SetupStripStep } from './onboarding/SetupStrip';
+import { CleanerAreaMap } from './AreaMap';
 import { LinxMark } from './brand/LinxMark';
 import { LinxBuddy } from './brand/LinxBuddy';
 import { QuickAskBar, isMacLike } from './QuickAskBar';
@@ -352,6 +355,8 @@ export function WorkspaceShell({
 
   // Selection & modals
   const [selectedJobId, setSelectedJobId] = useState<string | null>(null);
+  const [claimingJobId, setClaimingJobId] = useState<string | null>(null);
+  const [claimNotice, setClaimNotice] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null);
   const [showPostModal, setShowPostModal] = useState(false);
   const [postPreset, setPostPreset] = useState<{
     propertyId?: string;
@@ -2027,6 +2032,36 @@ export function WorkspaceShell({
   // Getting-started steps. These render as a card inside the workspace (not a separate
   // screen) so every step's button can open the tab or pop-up it points at.
   const checklistIsCleaner = isCleanerAccountRole(accountRole);
+  const cleanerIdReady = Boolean(cleanerProfile?.idVerified);
+  const cleanerPayoutReady = Boolean(
+    userAccount?.stripeConnectChargesEnabled && userAccount?.stripeConnectPayoutsEnabled
+  );
+  const bookLockHint = !cleanerIdReady
+    ? cleanerProfile?.idReviewPending || idSubmittedThisSession
+      ? 'Books once your ID is approved'
+      : 'Finish your ID check to book'
+    : !cleanerPayoutReady
+      ? 'Set up payouts to book'
+      : '';
+  const handleClaimJob = async (job: Job) => {
+    if (claimingJobId) return;
+    setClaimingJobId(job.id);
+    setClaimNotice(null);
+    try {
+      await claimJob(job.id);
+      setClaimNotice({
+        kind: 'ok',
+        text: `Booked: ${job.propertyName}, ${formatReadableDate(job.scheduledDate)}. It's in your schedule.`,
+      });
+    } catch (err) {
+      setClaimNotice({
+        kind: 'error',
+        text: err instanceof Error ? err.message : 'Could not book this clean. Please try again.',
+      });
+    } finally {
+      setClaimingJobId(null);
+    }
+  };
   const openIdVerification = () => {
     setCleanerTab('profile');
     window.setTimeout(() => {
@@ -2035,69 +2070,108 @@ export function WorkspaceShell({
         ?.scrollIntoView({ behavior: 'smooth', block: 'center' });
     }, 120);
   };
-  const checklistItems =
-    onboardingStep !== 'checklist'
-      ? []
-      : checklistIsCleaner
-        ? [
-            {
-              id: 'verify',
-              label: 'Upload your ID',
-              hint:
-                cleanerProfile?.idReviewPending || idSubmittedThisSession
-                  ? 'Sent. LINX is reviewing your ID now.'
-                  : 'Hosts can book you once LINX approves your government ID.',
-              done: Boolean(cleanerProfile?.idVerified),
-              action: openIdVerification,
-            },
-            {
-              id: 'payouts',
-              label: 'Set up payouts',
-              hint: 'Connect your bank through Stripe so hosts can book you and pay you by card.',
-              done: Boolean(
-                userAccount?.stripeConnectChargesEnabled && userAccount?.stripeConnectPayoutsEnabled
-              ),
-              action: () => setCleanerTab('ledger'),
-            },
-            {
-              id: 'browse',
-              label: 'Find your first job',
-              hint: 'Claim or apply for a clean on the job board.',
-              done: assignedJobs.length > 0,
-              action: () => setCleanerTab('board'),
-            },
-          ]
-        : [
-            {
-              id: 'post',
-              label: 'Post your first clean',
-              hint: 'Pick a date, then take bids or book a cleaner directly.',
-              done: hostJobs.length > 0,
-              action: () => {
-                const prop = pickPropertyForFirstClean(properties);
-                if (prop) {
-                  handleQuickBookProperty(prop);
-                } else {
-                  setPostPreset(undefined);
-                  setShowPostModal(true);
-                }
-              },
-            },
-            ...(hostType === 'str_host'
-              ? [
-                  {
-                    id: 'calendar',
-                    label: 'Connect Airbnb calendar',
-                    hint: 'Bring in your bookings so turnovers line up with checkouts.',
-                    done: properties.some((p) => Boolean(p.icalUrl)),
-                    action: () => openIcalSyncModal(null),
-                  },
-                ]
-              : []),
-          ];
-  const showChecklistCard =
-    onboardingStep === 'checklist' && Boolean(user && userAccount) && !checklistHidden;
-
+  const firstCleanAction = () => {
+    const prop = pickPropertyForFirstClean(properties);
+    if (prop) {
+      handleQuickBookProperty(prop);
+    } else {
+      setPostPreset(undefined);
+      setShowPostModal(true);
+    }
+  };
+  const openHostJobs = () => {
+    setSelectedJobId(null);
+    setHostDateFilter(null);
+    setHostTab('jobs');
+  };
+  const setupSteps: SetupStripStep[] = checklistIsCleaner
+    ? [
+        {
+          id: 'profile',
+          label: 'Profile',
+          done: true,
+          hint: '',
+          actionLabel: '',
+          action: () => setCleanerTab('profile'),
+        },
+        {
+          id: 'id',
+          label: 'ID',
+          done: cleanerIdReady,
+          waiting: Boolean(cleanerProfile?.idReviewPending || idSubmittedThisSession),
+          hint:
+            cleanerProfile?.idReviewPending || idSubmittedThisSession
+              ? 'LINX is checking your ID. You can set up payouts meanwhile.'
+              : 'Upload a photo ID so hosts can book you.',
+          actionLabel: cleanerProfile?.idReviewPending || idSubmittedThisSession ? 'View' : 'Upload ID',
+          action: openIdVerification,
+        },
+        {
+          id: 'payouts',
+          label: 'Payouts',
+          done: cleanerPayoutReady,
+          hint: 'Connect your bank with Stripe so you get paid after each clean.',
+          actionLabel: 'Set up',
+          action: () => setCleanerTab('ledger'),
+        },
+        {
+          id: 'jobs',
+          label: 'Jobs',
+          done: assignedJobs.length > 0,
+          hint:
+            cleanerIdReady && cleanerPayoutReady
+              ? 'Tap Book now on a fixed-price job, or apply to one open to quotes.'
+              : 'Look at jobs near you now. Booking opens once setup is done.',
+          actionLabel: 'See jobs',
+          action: () => setCleanerTab('board'),
+        },
+      ]
+    : [
+        {
+          id: 'place',
+          label: 'Place',
+          done: properties.length > 0,
+          hint: 'Add your place once: address and size. Paste your Airbnb calendar link if you have one.',
+          actionLabel: 'Add place',
+          action: () => setHostTab('properties'),
+        },
+        {
+          id: 'post',
+          label: 'Post',
+          done: hostJobs.length > 0,
+          hint: 'Your place is filled in. Pick a date, a time and a price.',
+          actionLabel: 'Post a clean',
+          action: firstCleanAction,
+        },
+        {
+          id: 'pick',
+          label: 'Pick',
+          done: hostJobs.some((j) => Boolean(j.assignedCleanerId)),
+          hint: 'You get a text when a cleaner applies. Open the clean and tap Hire.',
+          actionLabel: 'See cleans',
+          action: openHostJobs,
+        },
+        {
+          id: 'track',
+          label: 'Track',
+          done: hostJobs.some((j) => ['on_the_way', 'arrived', 'completed', 'paid'].includes(j.status)),
+          hint: 'Your cleaner taps On my way, Arrived and Done. You see each step here.',
+          actionLabel: 'See cleans',
+          action: openHostJobs,
+        },
+        {
+          id: 'pay',
+          label: 'Pay',
+          done: hostJobs.some(
+            (j) => j.status === 'paid' || getEffectiveJobPaymentStatus(j) === 'captured'
+          ),
+          hint: 'When the clean is done, tap Pay on its row.',
+          actionLabel: 'See cleans',
+          action: openHostJobs,
+        },
+      ];
+  const showSetupStrip =
+    Boolean(user && userAccount) && !checklistHidden && setupSteps.some((step) => !step.done);
   // Quick ask only moves around the app or opens an existing form prefilled. Anything that
   // posts, books, pays or sends still waits for the person to press its own button.
   const runQuickAsk = (action: QuickAskAction) => {
@@ -2452,14 +2526,9 @@ export function WorkspaceShell({
 
       {/* Centered Full-Bleed Bento Workspace Canvas */}
       <main className="flex-1 w-full max-w-[1320px] mx-auto px-4 sm:px-6 py-6 sm:py-8 pb-[calc(7.5rem+env(safe-area-inset-bottom))] lg:pb-12">
-        {showChecklistCard && (
+        {showSetupStrip && (
           <div className="mb-6">
-            <GettingStartedChecklist
-              variant="card"
-              persona={checklistIsCleaner ? 'cleaner' : 'host'}
-              items={checklistItems}
-              onDismiss={hideChecklist}
-            />
+            <SetupStrip steps={setupSteps} onDismiss={hideChecklist} />
           </div>
         )}
         {/* CLEANER: OPEN JOB BOARD COCKPIT */}
@@ -2678,6 +2747,14 @@ export function WorkspaceShell({
 
               <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
                 <div className={selectedJob ? 'xl:col-span-7' : 'xl:col-span-12'}>
+                  {boardDisplayMode === 'list' && (cleanerProfile?.homeTown || radiusOriginTown) && (
+                    <div className="mb-4">
+                      <CleanerAreaMap
+                        town={cleanerProfile?.homeTown || radiusOriginTown}
+                        onOpenMap={() => setBoardDisplayMode('map')}
+                      />
+                    </div>
+                  )}
                   {boardDisplayMode === 'map' ? (
                     <div className="space-y-4">
                       {!loadingData && filteredOpenJobs.length === 0 && (
@@ -2788,6 +2865,27 @@ export function WorkspaceShell({
                       </div>
                     </div>
                   ) : (
+                    <>
+                    {claimNotice && (
+                      <div
+                        role={claimNotice.kind === 'error' ? 'alert' : 'status'}
+                        className={`mb-3 flex items-start justify-between gap-3 rounded-2xl px-4 py-3 text-sm ${
+                          claimNotice.kind === 'error'
+                            ? 'bg-danger-soft text-danger border border-danger-line'
+                            : 'bg-success-soft text-success border border-success-line'
+                        }`}
+                      >
+                        <span>{claimNotice.text}</span>
+                        <button
+                          type="button"
+                          onClick={() => setClaimNotice(null)}
+                          aria-label="Dismiss"
+                          className="shrink-0 cursor-pointer opacity-70 hover:opacity-100"
+                        >
+                          <X className="w-4 h-4" aria-hidden="true" />
+                        </button>
+                      </div>
+                    )}
                     <div className="glass-panel rounded-3xl overflow-hidden divide-y divide-line-soft">
                       {filteredOpenJobs.map((job) => (
                         <OpenJobRow
@@ -2802,9 +2900,20 @@ export function WorkspaceShell({
                           selected={selectedJobId === job.id}
                           invited={job.invitedCleanerId === uid}
                           onSelect={() => setSelectedJobId(job.id)}
+                          bookAction={
+                            job.invitedCleanerId
+                              ? undefined
+                              : {
+                                  locked: Boolean(bookLockHint),
+                                  hint: bookLockHint,
+                                  busy: claimingJobId === job.id,
+                                  onClick: () => handleClaimJob(job),
+                                }
+                          }
                         />
                       ))}
                     </div>
+                    </>
                   )}
                 </div>
 

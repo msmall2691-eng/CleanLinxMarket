@@ -362,17 +362,14 @@ describe('Task 5 – one setup screen', () => {
 
 // ─── Task 6: Getting-started checklist and calmer dashboard ───
 
-const CHECKLIST_SRC = fs.readFileSync('src/components/onboarding/GettingStartedChecklist.tsx', 'utf8');
+const CHECKLIST_SRC = fs.readFileSync('src/components/onboarding/SetupStrip.tsx', 'utf8');
 
 describe('Task 6 – getting-started checklist and calmer dashboard', () => {
-  it('checklist replaces cockpit for new accounts', () => {
+  it('a thin setup strip shows until every setup step is done', () => {
+    assert.ok(WORKSPACE_SRC.includes('<SetupStrip'), 'WorkspaceShell should render SetupStrip');
     assert.ok(
-      WORKSPACE_SRC.includes('GettingStartedChecklist'),
-      'WorkspaceShell should render GettingStartedChecklist'
-    );
-    assert.ok(
-      WORKSPACE_SRC.includes("onboardingStep === 'checklist'"),
-      'WorkspaceShell should gate checklist on onboardingStep === checklist'
+      WORKSPACE_SRC.includes('setupSteps.some((step) => !step.done)'),
+      'the strip should hide once every step is done'
     );
   });
 
@@ -423,24 +420,21 @@ describe('Task 6 – getting-started checklist and calmer dashboard', () => {
 
   it('checklist is a card inside the workspace, not a screen that hides it', () => {
     assert.ok(
-      !/return \(\s*<GettingStartedChecklist/.test(WORKSPACE_SRC),
-      'WorkspaceShell should not return the checklist as a full screen'
+      !/return \(\s*<SetupStrip/.test(WORKSPACE_SRC),
+      'WorkspaceShell should not return the setup steps as a full screen'
     );
     assert.ok(
-      WORKSPACE_SRC.includes('variant="card"') && WORKSPACE_SRC.includes('onDismiss={hideChecklist}'),
-      'checklist should render as a dismissible card in the workspace'
+      WORKSPACE_SRC.includes('onDismiss={hideChecklist}'),
+      'setup steps should be dismissible inside the workspace'
     );
     assert.ok(
-      WORKSPACE_SRC.includes('done: Boolean(cleanerProfile?.idVerified)'),
-      'cleaner verify step should track the ID approval that gates booking'
+      WORKSPACE_SRC.includes('Boolean(cleanerProfile?.idVerified)') &&
+        WORKSPACE_SRC.includes('done: cleanerIdReady'),
+      'cleaner ID step should track the ID approval that gates booking'
     );
   });
 
-  it('GettingStartedChecklist component exists with correct interface', () => {
-    assert.ok(
-      CHECKLIST_SRC.includes("persona: 'host' | 'cleaner'"),
-      'GettingStartedChecklist should accept persona prop'
-    );
+  it('SetupStrip component exists with correct interface', () => {
     assert.ok(
       CHECKLIST_SRC.includes('done: boolean'),
       'Checklist items should have done boolean'

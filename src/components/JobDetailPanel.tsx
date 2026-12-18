@@ -41,6 +41,7 @@ import {
   sendOfferToApplicant,
   submitCleanerReview,
   submitJobBid,
+  claimJob,
   updateJobAccessDetails,
   updateJobExecutionStatus,
   updateJobPhotoMeta,
@@ -372,6 +373,13 @@ export function JobDetailPanel({
     setActionError(null);
     setActionNotice(null);
     try {
+      // Fixed-price open jobs book in one tap: no application, no wait for the host.
+      if (!job.allowBids && !job.invitedCleanerId) {
+        await claimJob(job.id);
+        setActionNotice('Booked. It is in your schedule, and the host has been told.');
+        onJobUpdated();
+        return;
+      }
       const amount =
         bidMode === 'take_posted'
           ? job.postedPrice
@@ -1124,7 +1132,7 @@ export function JobDetailPanel({
                     <p className="text-xs text-ink-muted">
                       {job.allowBids
                         ? 'Accept the posted rate or submit your custom quote for customer review.'
-                        : 'Fixed price set by the customer—apply directly at the posted rate.'}
+                        : 'Fixed price. Book it in one tap, no waiting on the host.'}
                     </p>
                   </div>
                   {job.allowBids && (
@@ -1219,11 +1227,15 @@ export function JobDetailPanel({
                   className="w-full px-4 py-2.5 text-sm font-semibold text-cta-ink bg-cta rounded-full hover:bg-cta-hover disabled:opacity-50 transition-colors cursor-pointer"
                 >
                   {submittingAction
-                    ? 'Sending...'
+                    ? !job.allowBids && !job.invitedCleanerId
+                      ? 'Booking...'
+                      : 'Sending...'
                     : bidMode === 'take_posted'
                       ? job.allowBids
                         ? `Apply at Posted Price ($${job.postedPrice})`
-                        : `Claim Fixed-Price Job ($${job.postedPrice})`
+                        : job.invitedCleanerId
+                          ? `Claim Fixed-Price Job ($${job.postedPrice})`
+                          : `Book now ($${job.postedPrice})`
                       : `Submit Quote ($${bidAmount || job.postedPrice})`}
                 </button>
               </form>
