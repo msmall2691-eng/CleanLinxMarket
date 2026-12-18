@@ -62,12 +62,12 @@ export function IdVerificationCard({ idVerified, idReviewPending, idRejectionNot
             : "Upload a clear photo of your driver's license, state ID, or passport. LINX reviews it before you can apply to or accept jobs. Only LINX staff can see it."}
         </p>
         {rejected && (
-          <p className="text-xs text-[#B91C1C] dark:text-red-400 mt-2" role="status">
+          <p className="text-xs text-danger mt-2" role="status">
             Not approved: {idRejectionNote}
           </p>
         )}
         {error && (
-          <p className="text-xs text-[#B91C1C] dark:text-red-400 mt-2" role="alert">
+          <p className="text-xs text-danger mt-2" role="alert">
             {error}
           </p>
         )}
@@ -76,9 +76,9 @@ export function IdVerificationCard({ idVerified, idReviewPending, idRejectionNot
         <span
           className={`text-xs font-semibold inline-flex items-center gap-1 ${
             idVerified
-              ? 'text-[#047857] dark:text-emerald-400'
+              ? 'text-success'
               : pending
-                ? 'text-[#C2410C] dark:text-[#FB923C]'
+                ? 'text-warning'
                 : 'text-ink-muted'
           }`}
         >

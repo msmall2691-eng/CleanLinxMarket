@@ -48,20 +48,20 @@ export function AuthFeedbackAlert({
   const isWarning = error.severity === 'warning' || isRateLimit;
 
   const containerClasses = isWarning
-    ? 'bg-[#FFFBEB] dark:bg-amber-950/40 border-[#FCD34D] dark:border-amber-700/60 text-[#92400E] dark:text-amber-200'
-    : 'bg-[#FEF2F2] dark:bg-red-950/45 border-[#FCA5A5] dark:border-red-800/60 text-[#991B1B] dark:text-red-200';
+    ? 'bg-warning-soft border-warning-line text-warning'
+    : 'bg-danger-soft border-danger-line text-danger';
 
   const iconBoxClasses = isWarning
-    ? 'bg-[#FEF3C7] dark:bg-amber-900/50 text-[#B45309] dark:text-amber-300'
-    : 'bg-[#FEE2E2] dark:bg-red-900/50 text-[#B91C1C] dark:text-red-300';
+    ? 'bg-warning-soft text-warning'
+    : 'bg-danger-soft text-danger';
 
   const detailSurfaceClasses = isWarning
-    ? 'bg-white/70 dark:bg-amber-950/50 border-[#FDE68A] dark:border-amber-800/50'
-    : 'bg-white/70 dark:bg-red-950/50 border-[#FECACA] dark:border-red-800/50';
+    ? 'bg-surface-solid/70 border-warning-line'
+    : 'bg-surface-solid/70 border-danger-line';
 
   const mutedTextClasses = isWarning
-    ? 'text-[#B45309] dark:text-amber-300/90'
-    : 'text-[#B91C1C] dark:text-red-300/90';
+    ? 'text-warning'
+    : 'text-danger';
 
   const Icon = isRateLimit
     ? Clock
@@ -137,7 +137,7 @@ export function AuthFeedbackAlert({
             type="button"
             onClick={onDismiss}
             aria-label="Dismiss authentication alert"
-            className="p-1 rounded-lg opacity-70 hover:opacity-100 hover:bg-black/5 dark:hover:bg-white/10 transition-colors shrink-0 cursor-pointer"
+            className="p-1 rounded-xl opacity-70 hover:opacity-100 hover:bg-black/5 dark:hover:bg-white/10 transition-colors shrink-0 cursor-pointer"
           >
             <X className="w-3.5 h-3.5" aria-hidden="true" />
           </button>
@@ -164,10 +164,10 @@ export function AuthFeedbackAlert({
 
           <div
             aria-live="polite"
-            className={`font-mono text-xs font-semibold tabular-nums px-2.5 py-1 rounded-lg shrink-0 ${
+            className={`font-mono text-xs font-semibold tabular-nums px-2.5 py-1 rounded-xl shrink-0 ${
               isCooldownActive
-                ? 'bg-[#FDE68A]/70 dark:bg-amber-800/60 text-[#78350F] dark:text-amber-100'
-                : 'bg-[#DCFCE7] dark:bg-emerald-900/50 text-[#166534] dark:text-emerald-200'
+                ? 'bg-warning-line/70 text-warning'
+                : 'bg-success-soft text-success'
             }`}
           >
             {isCooldownActive
@@ -298,7 +298,7 @@ export function AuthFeedbackAlert({
             type="button"
             disabled={busy || isCooldownActive}
             onClick={onRetryTokenVerification}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-cta text-cta-ink hover:bg-cta-hover disabled:opacity-50 transition-colors cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-cta text-cta-ink hover:bg-cta-hover disabled:opacity-50 transition-colors cursor-pointer"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${busy ? 'animate-spin' : ''}`} aria-hidden="true" />
             <span>{busy ? 'Refreshing token...' : 'Refresh Token & Retry'}</span>
@@ -312,7 +312,7 @@ export function AuthFeedbackAlert({
               type="button"
               disabled={busy}
               onClick={onSignOutAndRetry}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50 ${
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50 ${
                 error.recoverableAction === 'reauthenticate'
                   ? 'bg-cta text-cta-ink hover:bg-cta-hover'
                   : 'bg-white/80 dark:bg-white/10 border border-current/20 text-current hover:bg-white dark:hover:bg-white/15'
@@ -331,7 +331,7 @@ export function AuthFeedbackAlert({
               type="button"
               disabled={busy || isCooldownActive}
               onClick={onRetrySignIn}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-cta text-cta-ink hover:bg-cta-hover disabled:opacity-50 transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-cta text-cta-ink hover:bg-cta-hover disabled:opacity-50 transition-colors cursor-pointer"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${busy ? 'animate-spin' : ''}`} aria-hidden="true" />
               <span>{isRateLimit ? 'Try Again Now' : 'Retry Sign-In'}</span>

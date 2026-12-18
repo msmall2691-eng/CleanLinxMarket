@@ -74,8 +74,8 @@ export function CleanerSetupScreen({
           <OnboardingProgress persona="cleaner" current={2} />
         </div>
         <h2 className="font-display text-2xl font-bold tracking-tight text-ink mb-2">Set up your cleaner profile</h2>
-        <p className="text-sm text-ink-secondary mb-8">
-          Tell us where you work and your rate. You'll appear in search results once you save.
+        <p className="text-sm text-ink-secondary mb-6">
+          Add where you work and your rate. Hosts can find you once you save.
         </p>
 
         <form onSubmit={handleSave} className="soft-card rounded-3xl p-6 space-y-5">

@@ -461,7 +461,7 @@ export function PostJobModal({
           </div>
 
           {formError && (
-            <p className="text-xs font-medium text-[#DC2626] dark:text-red-400 bg-[#FEF2F2] dark:bg-red-950/45 border border-[#FECACA] dark:border-red-800/60 rounded-xl px-3.5 py-2.5">
+            <p className="text-xs font-medium text-danger bg-danger-soft border border-danger-line rounded-xl px-3.5 py-2.5">
               {formError}
             </p>
           )}
@@ -493,14 +493,14 @@ export function PostJobModal({
                 <div
                   className={`rounded-xl p-3 text-xs border space-y-1.5 ${
                     canInstantBook
-                      ? 'bg-[#ECFDF5] dark:bg-emerald-950/40 border-[#A7F3D0] dark:border-emerald-800/60 text-[#065F46] dark:text-emerald-200'
+                      ? 'bg-success-soft border-success-line text-success'
                       : 'bg-surface-solid border-line text-ink-secondary'
                   }`}
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="font-semibold inline-flex items-center gap-1.5">
                       {canInstantBook ? (
-                        <CheckCircle2 className="w-3.5 h-3.5 text-[#047857]" aria-hidden="true" />
+                        <CheckCircle2 className="w-3.5 h-3.5 text-success" aria-hidden="true" />
                       ) : (
                         <Clock className="w-3.5 h-3.5 text-accent" aria-hidden="true" />
                       )}
@@ -519,7 +519,7 @@ export function PostJobModal({
                     <ul className="space-y-0.5 text-xs text-ink-muted pl-1">
                       {instantEligibility.reasons.map((reason, idx) => (
                         <li key={idx} className="flex items-start gap-1.5">
-                          <AlertCircle className="w-3 h-3 mt-0.5 shrink-0 text-amber-600" aria-hidden="true" />
+                          <AlertCircle className="w-3 h-3 mt-0.5 shrink-0 text-warning" aria-hidden="true" />
                           <span>{reason}</span>
                         </li>
                       ))}
@@ -531,7 +531,7 @@ export function PostJobModal({
                       <button
                         type="button"
                         onClick={() => setPreferInstantBook(true)}
-                        className={`px-2.5 py-1 text-xs font-semibold rounded-lg border cursor-pointer ${
+                        className={`px-2.5 py-1 text-xs font-semibold rounded-xl border cursor-pointer ${
                           preferInstantBook
                             ? 'bg-cta text-cta-ink border-cta'
                             : 'bg-surface-solid text-ink border-line'
@@ -542,7 +542,7 @@ export function PostJobModal({
                       <button
                         type="button"
                         onClick={() => setPreferInstantBook(false)}
-                        className={`px-2.5 py-1 text-xs font-semibold rounded-lg border cursor-pointer ${
+                        className={`px-2.5 py-1 text-xs font-semibold rounded-xl border cursor-pointer ${
                           !preferInstantBook
                             ? 'bg-cta text-cta-ink border-cta'
                             : 'bg-surface-solid text-ink border-line'

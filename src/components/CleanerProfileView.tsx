@@ -270,14 +270,14 @@ export function CleanerProfileView({
       <div
         className={`rounded-3xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 ${
           needsWeeklyConfirm
-            ? 'glass-panel bg-[#FFF7ED]/85 dark:bg-orange-950/45 border-[#FED7AA] dark:border-orange-800/60'
+            ? 'glass-panel bg-warning-soft/85 border-warning-line'
             : 'glass-panel'
         }`}
       >
         <div className="flex items-start gap-3">
           <CalendarClock
             className={`w-5 h-5 mt-0.5 shrink-0 ${
-              needsWeeklyConfirm ? 'text-[#C2410C] dark:text-[#FB923C]' : 'text-accent'
+              needsWeeklyConfirm ? 'text-warning' : 'text-accent'
             }`}
             aria-hidden="true"
           />
@@ -570,7 +570,7 @@ export function CleanerProfileView({
                           key={town}
                           type="button"
                           onClick={() => toggleTown(town)}
-                          className={`px-2.5 py-1 text-xs font-semibold rounded-lg border transition-all cursor-pointer whitespace-nowrap ${
+                          className={`px-2.5 py-1 text-xs font-semibold rounded-xl border transition-all cursor-pointer whitespace-nowrap ${
                             active
                               ? 'bg-cta text-cta-ink border-accent'
                               : 'bg-surface-solid text-ink-secondary border-line hover:border-accent-line hover:text-ink'
@@ -692,9 +692,9 @@ export function CleanerProfileView({
                 <span
                   className={`text-xs font-semibold inline-flex items-center gap-1 ${
                     backgroundCheckStatus === 'verified'
-                      ? 'text-[#047857] dark:text-emerald-400'
+                      ? 'text-success'
                       : backgroundCheckStatus === 'pending' || bgCheckPending
-                        ? 'text-[#C2410C] dark:text-[#FB923C]'
+                        ? 'text-warning'
                         : 'text-ink-muted'
                   }`}
                 >
@@ -742,9 +742,9 @@ export function CleanerProfileView({
                 <span
                   className={`text-xs font-semibold inline-flex items-center gap-1 ${
                     insuranceStatus === 'verified'
-                      ? 'text-[#047857] dark:text-emerald-400'
+                      ? 'text-success'
                       : insuranceStatus === 'pending'
-                        ? 'text-[#C2410C] dark:text-[#FB923C]'
+                        ? 'text-warning'
                         : 'text-ink-muted'
                   }`}
                 >
@@ -900,7 +900,7 @@ export function CleanerProfileView({
                       key={preset}
                       type="button"
                       onClick={() => updateDayHours(key, preset)}
-                      className={`px-2.5 py-1 text-xs font-semibold rounded-lg border transition-colors cursor-pointer whitespace-nowrap ${
+                      className={`px-2.5 py-1 text-xs font-semibold rounded-xl border transition-colors cursor-pointer whitespace-nowrap ${
                         availability[key] === preset
                           ? preset === 'Off'
                             ? 'bg-cta text-cta-ink border-cta'
@@ -918,7 +918,7 @@ export function CleanerProfileView({
                   maxLength={40}
                   value={availability[key]}
                   onChange={(e) => updateDayHours(key, e.target.value)}
-                  className="w-full sm:w-40 px-3 py-1.5 text-xs font-mono bg-surface-solid border border-line-strong rounded-lg text-ink"
+                  className="w-full sm:w-40 px-3 py-1.5 text-xs font-mono bg-surface-solid border border-line-strong rounded-xl text-ink"
                 />
               </div>
             ))}

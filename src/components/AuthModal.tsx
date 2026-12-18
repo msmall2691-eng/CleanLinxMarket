@@ -211,7 +211,7 @@ export function AuthModal({
               role="tab"
               aria-selected={mode === 'signup'}
               onClick={() => handleSwitchMode('signup')}
-              className={`py-2 text-xs font-semibold rounded-lg transition-all cursor-pointer ${
+              className={`py-2 text-xs font-semibold rounded-xl transition-all cursor-pointer ${
                 mode === 'signup'
                   ? 'bg-surface-solid text-ink shadow-xs'
                   : 'text-ink-secondary hover:text-ink'
@@ -224,7 +224,7 @@ export function AuthModal({
               role="tab"
               aria-selected={mode === 'signin'}
               onClick={() => handleSwitchMode('signin')}
-              className={`py-2 text-xs font-semibold rounded-lg transition-all cursor-pointer ${
+              className={`py-2 text-xs font-semibold rounded-xl transition-all cursor-pointer ${
                 mode === 'signin'
                   ? 'bg-surface-solid text-ink shadow-xs'
                   : 'text-ink-secondary hover:text-ink'
@@ -362,7 +362,7 @@ export function AuthModal({
                   </span>
                 </label>
                 {termsError && (
-                  <p className="text-xs font-medium text-[#DC2626] dark:text-red-400 pl-6">
+                  <p className="text-xs font-medium text-danger pl-6">
                     Please accept the Terms of Service and Privacy Policy to create your account.
                   </p>
                 )}
@@ -393,8 +393,7 @@ export function AuthModal({
               </button>
 
               <p className="text-xs text-ink-muted text-center leading-relaxed">
-                Uses verified Google Sign-In. Customer and Cleaner accounts are kept separate to
-                protect property access codes and marketplace permissions.
+                Signs in with Google. Host and cleaner accounts stay separate.
               </p>
             </form>
           ) : (
@@ -404,8 +403,7 @@ export function AuthModal({
                   One-tap Google Sign-In
                 </p>
                 <p className="text-xs text-ink-secondary leading-relaxed">
-                  We verify your session token and load your saved Customer or Cleaner account,
-                  active jobs, properties, and payment history automatically.
+                  Your jobs, properties and payments load right away.
                 </p>
               </div>
 

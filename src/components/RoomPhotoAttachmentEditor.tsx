@@ -170,7 +170,7 @@ export function RoomPhotoAttachmentEditor({
                 type="button"
                 disabled={disabled || remainingSlots <= 0}
                 onClick={() => handleAddSamplePreset(preset.id)}
-                className="group text-left bg-surface border border-line hover:border-accent-line rounded-lg overflow-hidden transition-colors disabled:opacity-45 cursor-pointer"
+                className="group text-left bg-surface border border-line hover:border-accent-line rounded-xl overflow-hidden transition-colors disabled:opacity-45 cursor-pointer"
               >
                 <div className="aspect-[4/3] overflow-hidden bg-surface-muted">
                   <SafeImage
@@ -219,7 +219,7 @@ export function RoomPhotoAttachmentEditor({
           />
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="flex items-start gap-3">
-              <div className="w-9 h-9 rounded-lg bg-surface border border-line flex items-center justify-center shrink-0 text-accent">
+              <div className="w-9 h-9 rounded-xl bg-surface border border-line flex items-center justify-center shrink-0 text-accent">
                 <ImagePlus className="w-4 h-4" aria-hidden="true" />
               </div>
               <div>
@@ -237,7 +237,7 @@ export function RoomPhotoAttachmentEditor({
 
             <label
               htmlFor="room-photo-upload-input"
-              className={`px-3.5 py-2 text-xs font-semibold text-ink bg-surface border border-line-strong rounded-lg hover:border-accent-line transition-colors whitespace-nowrap shrink-0 text-center ${
+              className={`px-3.5 py-2 text-xs font-semibold text-ink bg-surface border border-line-strong rounded-xl hover:border-accent-line transition-colors whitespace-nowrap shrink-0 text-center ${
                 disabled || processing ? 'opacity-50 pointer-events-none' : 'cursor-pointer'
               }`}
             >
@@ -248,7 +248,7 @@ export function RoomPhotoAttachmentEditor({
       )}
 
       {uploadError && (
-        <p className="text-xs text-[#DC2626] dark:text-red-400 bg-[#FEF2F2] dark:bg-red-950/40 border border-[#FECACA] dark:border-red-800/60 rounded-lg px-3 py-2">
+        <p className="text-xs text-danger bg-danger-soft border border-danger-line rounded-xl px-3 py-2">
           {uploadError}
         </p>
       )}
@@ -274,7 +274,7 @@ export function RoomPhotoAttachmentEditor({
                 key={`${photo.id || 'draft'}_${idx}`}
                 className="p-3.5 flex flex-col sm:flex-row gap-3.5 items-start"
               >
-                <div className="relative w-full sm:w-32 aspect-[4/3] rounded-lg overflow-hidden bg-surface-muted border border-line shrink-0">
+                <div className="relative w-full sm:w-32 aspect-[4/3] rounded-xl overflow-hidden bg-surface-muted border border-line shrink-0">
                   <SafeImage
                     src={photo.imageDataUrl}
                     alt={`${photo.roomLabel} photo ${idx + 1}`}
@@ -295,7 +295,7 @@ export function RoomPhotoAttachmentEditor({
                         value={photo.roomLabel}
                         disabled={disabled}
                         onChange={(e) => handleUpdateAt(idx, { roomLabel: e.target.value })}
-                        className="px-2.5 py-1 text-xs font-semibold bg-surface-solid border border-line-strong rounded-lg text-ink"
+                        className="px-2.5 py-1 text-xs font-semibold bg-surface-solid border border-line-strong rounded-xl text-ink"
                       >
                         {ROOM_CATEGORY_OPTIONS.map((room) => (
                           <option key={room} value={room}>
@@ -315,7 +315,7 @@ export function RoomPhotoAttachmentEditor({
                         onClick={() => handleMove(idx, -1)}
                         title="Move photo earlier"
                         aria-label="Move photo up"
-                        className="p-1.5 text-ink-muted hover:text-ink hover:bg-surface rounded-md disabled:opacity-35 cursor-pointer"
+                        className="p-1.5 text-ink-muted hover:text-ink hover:bg-surface rounded-xl disabled:opacity-35 cursor-pointer"
                       >
                         <ArrowUp className="w-3.5 h-3.5" />
                       </button>
@@ -325,7 +325,7 @@ export function RoomPhotoAttachmentEditor({
                         onClick={() => handleMove(idx, 1)}
                         title="Move photo later"
                         aria-label="Move photo down"
-                        className="p-1.5 text-ink-muted hover:text-ink hover:bg-surface rounded-md disabled:opacity-35 cursor-pointer"
+                        className="p-1.5 text-ink-muted hover:text-ink hover:bg-surface rounded-xl disabled:opacity-35 cursor-pointer"
                       >
                         <ArrowDown className="w-3.5 h-3.5" />
                       </button>
@@ -335,7 +335,7 @@ export function RoomPhotoAttachmentEditor({
                         onClick={() => handleRemoveAt(idx)}
                         title="Remove photo"
                         aria-label="Remove photo"
-                        className="p-1.5 text-[#DC2626] dark:text-red-400 hover:bg-surface rounded-md cursor-pointer"
+                        className="p-1.5 text-danger hover:bg-surface rounded-xl cursor-pointer"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>
@@ -350,7 +350,7 @@ export function RoomPhotoAttachmentEditor({
                       value={photo.focusArea}
                       onChange={(e) => handleUpdateAt(idx, { focusArea: e.target.value })}
                       placeholder="Specific focus area (e.g. Degrease range hood, scrub shower grout...)"
-                      className="w-full px-3 py-1.5 text-xs bg-surface-solid border border-line-strong rounded-lg text-ink"
+                      className="w-full px-3 py-1.5 text-xs bg-surface-solid border border-line-strong rounded-xl text-ink"
                     />
                   </div>
 
@@ -363,7 +363,7 @@ export function RoomPhotoAttachmentEditor({
                           type="button"
                           disabled={disabled}
                           onClick={() => handleApplySuggestion(idx, tip)}
-                          className="px-2 py-0.5 text-xs font-medium text-ink-secondary bg-surface border border-line hover:border-accent-line hover:text-accent rounded-md transition-colors cursor-pointer"
+                          className="px-2 py-0.5 text-xs font-medium text-ink-secondary bg-surface border border-line hover:border-accent-line hover:text-accent rounded-xl transition-colors cursor-pointer"
                         >
                           + {tip}
                         </button>

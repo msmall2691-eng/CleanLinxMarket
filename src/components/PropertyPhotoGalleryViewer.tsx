@@ -278,7 +278,7 @@ export function PropertyPhotoGalleryViewer({
                 <p className="text-sm font-bold text-ink">
                   {propertyName} {town ? `· ${town}` : ''}
                 </p>
-                <span className="text-xs font-medium text-emerald-700 dark:text-emerald-400 inline-flex items-center gap-1">
+                <span className="text-xs font-medium text-success inline-flex items-center gap-1">
                   <Check className="w-3.5 h-3.5" aria-hidden="true" />
                   <span>Cleaner Arrival Reference Verified</span>
                 </span>

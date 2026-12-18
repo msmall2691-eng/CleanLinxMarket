@@ -41,11 +41,11 @@ export function PostJobTipPanel({
     if (!isHost && !isAssignedCleaner) return null;
     const viewingAsCleaner = activeView === 'cleaner' && isAssignedCleaner;
     return (
-      <div className="bg-emerald-500/10 backdrop-blur-sm border border-emerald-500/30 rounded-2xl p-4 space-y-1.5">
+      <div className="bg-success-soft backdrop-blur-sm border border-success-line rounded-2xl p-4 space-y-1.5">
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-start gap-2.5 min-w-0">
             <CheckCircle2
-              className="w-4 h-4 text-[#047857] dark:text-emerald-400 shrink-0 mt-0.5"
+              className="w-4 h-4 text-success shrink-0 mt-0.5"
               aria-hidden="true"
             />
             <div className="min-w-0">
@@ -60,7 +60,7 @@ export function PostJobTipPanel({
               </p>
             </div>
           </div>
-          <span className="font-mono tabular-nums text-base font-bold text-[#047857] dark:text-emerald-400 shrink-0">
+          <span className="font-mono tabular-nums text-base font-bold text-success shrink-0">
             +${existingTip.toFixed(2)}
           </span>
         </div>
@@ -195,7 +195,7 @@ export function PostJobTipPanel({
       </div>
 
       {formError && (
-        <p className="text-xs text-[#DC2626] dark:text-red-400 font-medium">{formError}</p>
+        <p className="text-xs text-danger font-medium">{formError}</p>
       )}
 
       <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">

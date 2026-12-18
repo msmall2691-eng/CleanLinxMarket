@@ -428,7 +428,7 @@ export function JobAccessSecurityModal({
         {/* Body Content */}
         <div className="p-6 max-h-[calc(85vh-200px)] overflow-y-auto space-y-5">
           {saveSuccessNotice && (
-            <div className="p-3 bg-emerald-500/10 border border-emerald-500/30 rounded-xl flex items-center gap-2 text-xs font-semibold text-emerald-700 dark:text-emerald-400">
+            <div className="p-3 bg-success-soft border border-success-line rounded-xl flex items-center gap-2 text-xs font-semibold text-success">
               <Check className="w-4 h-4" />
               <span>{saveSuccessNotice}</span>
             </div>
@@ -659,7 +659,7 @@ export function JobAccessSecurityModal({
                 <span
                   className={
                     currentComposedNotes.length > FIELD_LIMITS.accessNotes - 20
-                      ? 'text-amber-500 font-mono font-bold'
+                      ? 'text-warning font-mono font-bold'
                       : 'font-mono'
                   }
                 >
@@ -753,9 +753,9 @@ export function JobAccessSecurityModal({
                 </div>
 
                 {alarmCode && (
-                  <div className="flex items-center justify-between gap-2 p-3 bg-amber-500/10 border border-amber-500/30 rounded-xl text-xs">
+                  <div className="flex items-center justify-between gap-2 p-3 bg-warning-soft border border-warning-line rounded-xl text-xs">
                     <div className="space-y-0.5">
-                      <p className="font-bold text-amber-700 dark:text-amber-300">
+                      <p className="font-bold text-warning">
                         Alarm System Active
                       </p>
                       <p className="font-mono text-ink">Disarm Code: {alarmCode}</p>
@@ -763,7 +763,7 @@ export function JobAccessSecurityModal({
                     <button
                       type="button"
                       onClick={() => handleCopy(alarmCode, 'code')}
-                      className="px-2.5 py-1 text-xs font-semibold text-ink bg-surface border border-line rounded-lg hover:border-accent-line cursor-pointer"
+                      className="px-2.5 py-1 text-xs font-semibold text-ink bg-surface border border-line rounded-xl hover:border-accent-line cursor-pointer"
                     >
                       Copy Alarm
                     </button>
@@ -800,10 +800,10 @@ export function JobAccessSecurityModal({
                     <button
                       type="button"
                       onClick={() => handleCopy(`${streetAddress}, ${job.town}`, 'address')}
-                      className="inline-flex items-center gap-1 px-2.5 py-1 text-xs text-ink-secondary hover:text-ink bg-surface border border-line rounded-lg cursor-pointer"
+                      className="inline-flex items-center gap-1 px-2.5 py-1 text-xs text-ink-secondary hover:text-ink bg-surface border border-line rounded-xl cursor-pointer"
                     >
                       {copiedAddress ? (
-                        <Check className="w-3 h-3 text-emerald-500" />
+                        <Check className="w-3 h-3 text-success" />
                       ) : (
                         <Copy className="w-3 h-3" />
                       )}
@@ -863,7 +863,7 @@ export function JobAccessSecurityModal({
                       </div>
                       <a
                         href={`tel:${emergencyPhone.replace(/[^0-9+]/g, '')}`}
-                        className="px-3 py-1.5 text-xs font-semibold text-accent bg-accent-soft rounded-lg border border-accent-line hover:bg-accent-soft/80 inline-flex items-center gap-1.5"
+                        className="px-3 py-1.5 text-xs font-semibold text-accent bg-accent-soft rounded-xl border border-accent-line hover:bg-accent-soft/80 inline-flex items-center gap-1.5"
                       >
                         <Phone className="w-3.5 h-3.5" />
                         <span>Call</span>

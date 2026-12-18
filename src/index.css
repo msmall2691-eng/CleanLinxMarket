@@ -64,9 +64,9 @@
   --linx-cta-hover: #075AA8;
   --linx-cta-ink: #FFFFFF;
   --linx-cta-shadow: 0 12px 28px -10px rgba(10, 116, 214, 0.45);
-  --linx-focal: rgba(12, 26, 40, 0.94);
-  --linx-focal-border: rgba(241, 246, 250, 0.14);
-  --linx-focal-glow: rgba(56, 189, 248, 0.35);
+  --linx-focal: rgba(255, 255, 255, 0.78);
+  --linx-focal-border: var(--linx-accent-line);
+  --linx-focal-glow: rgba(56, 189, 248, 0.22);
   --linx-glass: rgba(241, 246, 250, 0.74);
   --linx-glass-highlight: rgba(255, 255, 255, 0.9);
   --linx-ambient-a: rgba(56, 189, 248, 0.22);
@@ -102,9 +102,9 @@
   --linx-cta: #0A2736;
   --linx-cta-hover: #123B50;
   --linx-cta-ink: #FFFFFF;
-  --linx-focal: rgba(8, 32, 45, 0.92);
-  --linx-focal-border: rgba(56, 189, 248, 0.28);
-  --linx-focal-glow: rgba(56, 189, 248, 0.32);
+  --linx-focal: rgba(255, 255, 255, 0.78);
+  --linx-focal-border: var(--linx-accent-line);
+  --linx-focal-glow: rgba(56, 189, 248, 0.22);
   --linx-glass: rgba(238, 245, 249, 0.74);
   --linx-glass-highlight: rgba(255, 255, 255, 0.85);
   --linx-ambient-a: rgba(14, 165, 233, 0.18);
@@ -136,9 +136,9 @@
   --linx-cta: #0F2E25;
   --linx-cta-hover: #184538;
   --linx-cta-ink: #FFFFFF;
-  --linx-focal: rgba(11, 34, 27, 0.92);
-  --linx-focal-border: rgba(45, 212, 191, 0.24);
-  --linx-focal-glow: rgba(45, 212, 191, 0.28);
+  --linx-focal: rgba(255, 255, 255, 0.78);
+  --linx-focal-border: var(--linx-accent-line);
+  --linx-focal-glow: rgba(45, 212, 191, 0.20);
   --linx-glass: rgba(239, 245, 243, 0.74);
   --linx-glass-highlight: rgba(255, 255, 255, 0.85);
   --linx-ambient-a: rgba(45, 212, 191, 0.16);
@@ -565,11 +565,12 @@
   box-shadow: 0 14px 32px -16px rgba(15, 23, 42, 0.28), var(--linx-card-shadow);
 }
 
+/* The one highlighted panel on a screen: light frosted glass with a soft accent edge */
 .glass-focal {
   background-color: var(--linx-focal);
-  backdrop-filter: blur(26px) saturate(160%);
+  backdrop-filter: blur(24px) saturate(160%);
   border: 1px solid var(--linx-focal-border);
-  box-shadow: 0 22px 54px -20px rgba(4, 9, 20, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  box-shadow: var(--linx-glow-shadow);
 }
 
 .glass-modal {
@@ -1030,4 +1031,17 @@
   .landing-glass .soft-card {
     background-color: var(--linx-surface-solid);
   }
+}
+
+/* App screens: the top cards ease up once on load. Off for people who turn motion down. */
+@keyframes linx-rise {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .linx-rise > * {
+    animation: linx-rise 0.42s cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+  .linx-rise > :nth-child(2) { animation-delay: 70ms; }
+  .linx-rise > :nth-child(3) { animation-delay: 140ms; }
 }

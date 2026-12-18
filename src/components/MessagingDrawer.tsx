@@ -429,7 +429,7 @@ export function MessagingDrawer({
                   role="tab"
                   aria-selected={threadScope === 'active'}
                   onClick={() => setThreadScope('active')}
-                  className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap cursor-pointer ${
+                  className={`px-3 py-1.5 text-xs font-semibold rounded-xl transition-colors whitespace-nowrap cursor-pointer ${
                     threadScope === 'active'
                       ? 'bg-surface-solid text-ink shadow-xs'
                       : 'text-ink-muted hover:text-ink'
@@ -442,7 +442,7 @@ export function MessagingDrawer({
                   role="tab"
                   aria-selected={threadScope === 'all'}
                   onClick={() => setThreadScope('all')}
-                  className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap cursor-pointer ${
+                  className={`px-3 py-1.5 text-xs font-semibold rounded-xl transition-colors whitespace-nowrap cursor-pointer ${
                     threadScope === 'all'
                       ? 'bg-surface-solid text-ink shadow-xs'
                       : 'text-ink-muted hover:text-ink'
@@ -524,7 +524,7 @@ export function MessagingDrawer({
                           <span
                             className={
                               job.status === 'paid'
-                                ? 'text-[#047857] dark:text-emerald-400 font-semibold'
+                                ? 'text-success font-semibold'
                                 : 'text-accent font-semibold'
                             }
                           >
@@ -532,7 +532,7 @@ export function MessagingDrawer({
                           </span>
                         </span>
                         {unread > 0 ? (
-                          <span className="font-mono tabular-nums text-xs font-bold text-[#C2410C] dark:text-[#FB923C] shrink-0">
+                          <span className="font-mono tabular-nums text-xs font-bold text-warning shrink-0">
                             {unread} new
                           </span>
                         ) : lastMsg ? (
@@ -556,7 +556,7 @@ export function MessagingDrawer({
 
                       {lastMsg ? (
                         <p className="text-xs text-ink-muted truncate">
-                          {lastMsg.senderId === uid ? 'You: ' : ''}
+                          {lastMsg.senderId === uid ? 'You:' : ''}
                           {lastMsg.text}
                         </p>
                       ) : (
@@ -598,7 +598,7 @@ export function MessagingDrawer({
                         type="button"
                         onClick={() => setMobileShowThreadList(true)}
                         aria-label="Back to thread list"
-                        className="md:hidden p-1.5 -ml-1 text-ink-secondary hover:text-ink rounded-lg hover:bg-surface cursor-pointer shrink-0"
+                        className="md:hidden p-1.5 -ml-1 text-ink-secondary hover:text-ink rounded-xl hover:bg-surface cursor-pointer shrink-0"
                       >
                         <ArrowLeft className="w-4 h-4" />
                       </button>
@@ -670,10 +670,10 @@ export function MessagingDrawer({
                               <button
                                 type="button"
                                 onClick={handleCopyGateCode}
-                                className="inline-flex items-center gap-1 px-2 py-1 text-xs font-medium text-ink bg-surface border border-line rounded-lg hover:border-accent-line cursor-pointer"
+                                className="inline-flex items-center gap-1 px-2 py-1 text-xs font-medium text-ink bg-surface border border-line rounded-xl hover:border-accent-line cursor-pointer"
                               >
                                 {copiedCode ? (
-                                  <Check className="w-3 h-3 text-[#047857]" />
+                                  <Check className="w-3 h-3 text-success" />
                                 ) : (
                                   <Copy className="w-3 h-3" />
                                 )}
@@ -682,7 +682,7 @@ export function MessagingDrawer({
                               <button
                                 type="button"
                                 onClick={() => onOpenJobPanel(selectedJob)}
-                                className="inline-flex items-center gap-1 px-2 py-1 text-xs font-semibold text-accent bg-surface border border-line rounded-lg hover:border-accent-line cursor-pointer"
+                                className="inline-flex items-center gap-1 px-2 py-1 text-xs font-semibold text-accent bg-surface border border-line rounded-xl hover:border-accent-line cursor-pointer"
                                 title="Open full key handover security guide"
                               >
                                 <span>Guide</span>
@@ -710,7 +710,7 @@ export function MessagingDrawer({
                             type="button"
                             disabled={advancingStatus}
                             onClick={() => void handleAdvanceStatus('on_the_way')}
-                            className="px-3 py-1.5 text-xs font-semibold text-cta-ink bg-cta rounded-lg hover:bg-cta-hover disabled:opacity-50 transition-colors whitespace-nowrap cursor-pointer"
+                            className="px-3 py-1.5 text-xs font-semibold text-cta-ink bg-cta rounded-xl hover:bg-cta-hover disabled:opacity-50 transition-colors whitespace-nowrap cursor-pointer"
                           >
                             Tap On My Way
                           </button>
@@ -721,7 +721,7 @@ export function MessagingDrawer({
                             type="button"
                             disabled={advancingStatus}
                             onClick={() => void handleAdvanceStatus('arrived')}
-                            className="px-3 py-1.5 text-xs font-semibold text-ink bg-surface border border-cta rounded-lg hover:bg-surface-muted disabled:opacity-50 transition-colors whitespace-nowrap cursor-pointer"
+                            className="px-3 py-1.5 text-xs font-semibold text-ink bg-surface border border-cta rounded-xl hover:bg-surface-muted disabled:opacity-50 transition-colors whitespace-nowrap cursor-pointer"
                           >
                             Check In (Arrived)
                           </button>
@@ -731,7 +731,7 @@ export function MessagingDrawer({
                             type="button"
                             disabled={advancingStatus}
                             onClick={() => void handleAdvanceStatus('completed')}
-                            className="px-3 py-1.5 text-xs font-semibold text-white bg-[#059669] rounded-lg hover:bg-[#047857] disabled:opacity-50 transition-colors whitespace-nowrap cursor-pointer"
+                            className="px-3 py-1.5 text-xs font-semibold text-cta-ink bg-cta rounded-full hover:bg-cta-hover disabled:opacity-50 transition-colors whitespace-nowrap cursor-pointer"
                           >
                             Check Out (Finished)
                           </button>
@@ -744,7 +744,7 @@ export function MessagingDrawer({
                 {/* Messages Stream */}
                 <div className="flex-1 overflow-y-auto px-5 py-4 space-y-3 bg-canvas/40">
                   {selectedJob.guestCheckoutNote && (
-                    <div className="bg-[#FFF7ED] dark:bg-orange-950/40 border border-[#FED7AA] dark:border-orange-800/60 rounded-xl px-3.5 py-2.5 text-xs text-[#B45309] dark:text-orange-300">
+                    <div className="bg-warning-soft border border-warning-line rounded-xl px-3.5 py-2.5 text-xs text-warning">
                       <strong className="font-semibold">Turnover note:</strong>{' '}
                       {selectedJob.guestCheckoutNote}
                     </div>
@@ -807,7 +807,7 @@ export function MessagingDrawer({
                             setChatText(prompt);
                             inputRef.current?.focus();
                           }}
-                          className="px-2.5 py-1 text-xs font-medium text-ink-secondary bg-surface-subtle border border-line rounded-lg hover:border-accent-line hover:text-ink transition-colors text-left cursor-pointer"
+                          className="px-2.5 py-1 text-xs font-medium text-ink-secondary bg-surface-subtle border border-line rounded-xl hover:border-accent-line hover:text-ink transition-colors text-left cursor-pointer"
                         >
                           {prompt}
                         </button>
@@ -816,7 +816,7 @@ export function MessagingDrawer({
                   )}
 
                   {sendError && (
-                    <p className="text-xs text-[#DC2626] dark:text-red-400 font-medium">
+                    <p className="text-xs text-danger font-medium">
                       {sendError}
                     </p>
                   )}

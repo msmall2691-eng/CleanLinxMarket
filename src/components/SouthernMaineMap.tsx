@@ -186,12 +186,12 @@ function TownJobsPin({
         onClick={onOpenInfo}
       >
         <div
-          className={`px-2.5 py-1.5 rounded-lg border text-xs font-medium shadow-sm transition-transform cursor-pointer select-none whitespace-nowrap ${
+          className={`px-2.5 py-1.5 rounded-xl border text-xs font-medium shadow-sm transition-transform cursor-pointer select-none whitespace-nowrap ${
             isSelected || isOpenInfo
-              ? 'bg-[#09090B] text-white border-[#09090B] scale-105'
+              ? 'bg-accent text-white border-accent scale-105'
               : hasUrgent
-                ? 'bg-[#09090B] text-white border-[#4838E6] hover:scale-105'
-                : 'bg-white text-[#09090B] border-[#5B4BFF] hover:bg-[#F3F1FF]'
+                ? 'bg-surface-solid text-ink border-warning hover:scale-105'
+                : 'bg-surface-solid text-ink border-accent-line hover:bg-accent-soft'
           }`}
         >
           <span className="font-semibold">{town}</span>
@@ -205,11 +205,11 @@ function TownJobsPin({
 
       {isOpenInfo && marker && (
         <InfoWindow anchor={marker} maxWidth={300} onCloseClick={onCloseInfo}>
-          <div className="p-1 space-y-2.5 text-[#09090B]">
-            <div className="flex items-baseline justify-between gap-3 border-b border-[#F4F4F5] pb-2">
+          <div className="p-1 space-y-2.5 text-[#0F1720]">
+            <div className="flex items-baseline justify-between gap-3 border-b border-[#E2EAF1] pb-2">
               <p className="font-display text-sm font-semibold">{town}</p>
               {distanceMiles !== null && (
-                <span className="font-mono tabular-nums text-xs text-[#71717A]">
+                <span className="font-mono tabular-nums text-xs text-[#526070]">
                   {distanceMiles} mi away
                 </span>
               )}
@@ -219,17 +219,17 @@ function TownJobsPin({
               {jobsInTown.map((job) => (
                 <div
                   key={job.id}
-                  className="space-y-1 pb-2 border-b last:border-b-0 last:pb-0 border-[#F4F4F5]"
+                  className="space-y-1 pb-2 border-b last:border-b-0 last:pb-0 border-[#E2EAF1]"
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <p className="text-xs font-semibold text-[#09090B] truncate">
+                    <p className="text-xs font-semibold text-[#0F1720] truncate">
                       {job.propertyName}
                     </p>
-                    <span className="font-mono tabular-nums text-xs font-semibold text-[#5B4BFF] shrink-0">
+                    <span className="font-mono tabular-nums text-xs font-semibold text-[#0A74D6] shrink-0">
                       ${job.postedPrice}
                     </span>
                   </div>
-                  <p className="text-xs text-[#71717A]">
+                  <p className="text-xs text-[#526070]">
                     {CLEAN_TYPE_LABELS[job.cleanType]} · {job.beds} bd / {job.baths} ba ·{' '}
                     {formatReadableDate(job.scheduledDate)}
                   </p>
@@ -240,7 +240,7 @@ function TownJobsPin({
                         onSelectJob(job);
                         onCloseInfo();
                       }}
-                      className="mt-1 px-2.5 py-1 text-xs font-medium text-white bg-[#09090B] rounded-md hover:bg-[#27272A] cursor-pointer"
+                      className="mt-1 px-2.5 py-1 text-xs font-medium text-white bg-[#0A74D6] rounded-full hover:bg-[#075AA8] cursor-pointer"
                     >
                       Inspect &amp; Bid
                     </button>
@@ -249,7 +249,7 @@ function TownJobsPin({
               ))}
             </div>
 
-            <p className="text-xs text-[#71717A] flex items-center gap-1 pt-1">
+            <p className="text-xs text-[#526070] flex items-center gap-1 pt-1">
               <Lock className="w-3 h-3 shrink-0" aria-hidden="true" />
               City center shown · exact address unlocks once hired
             </p>
@@ -293,10 +293,10 @@ function TownCleanersPin({
         onClick={onOpenInfo}
       >
         <div
-          className={`px-2.5 py-1.5 rounded-lg border text-xs font-medium shadow-sm transition-transform cursor-pointer select-none whitespace-nowrap ${
+          className={`px-2.5 py-1.5 rounded-xl border text-xs font-medium shadow-sm transition-transform cursor-pointer select-none whitespace-nowrap ${
             isOpenInfo
-              ? 'bg-[#09090B] text-white border-[#09090B] scale-105'
-              : 'bg-white text-[#09090B] border-[#5B4BFF] hover:bg-[#F3F1FF]'
+              ? 'bg-accent text-white border-accent scale-105'
+              : 'bg-surface-solid text-ink border-accent-line hover:bg-accent-soft'
           }`}
         >
           <span className="font-semibold">{town}</span>
@@ -309,11 +309,11 @@ function TownCleanersPin({
 
       {isOpenInfo && marker && (
         <InfoWindow anchor={marker} maxWidth={310} onCloseClick={onCloseInfo}>
-          <div className="p-1 space-y-2.5 text-[#09090B]">
-            <div className="flex items-baseline justify-between gap-3 border-b border-[#F4F4F5] pb-2">
+          <div className="p-1 space-y-2.5 text-[#0F1720]">
+            <div className="flex items-baseline justify-between gap-3 border-b border-[#E2EAF1] pb-2">
               <p className="font-display text-sm font-semibold">{town}</p>
               {distanceMiles !== null && (
-                <span className="font-mono tabular-nums text-xs text-[#71717A]">
+                <span className="font-mono tabular-nums text-xs text-[#526070]">
                   {distanceMiles} mi away
                 </span>
               )}
@@ -323,23 +323,23 @@ function TownCleanersPin({
               {cleanersInTown.map((c) => (
                 <div
                   key={c.uid}
-                  className="space-y-1 pb-2 border-b last:border-b-0 last:pb-0 border-[#F4F4F5]"
+                  className="space-y-1 pb-2 border-b last:border-b-0 last:pb-0 border-[#E2EAF1]"
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <p className="text-xs font-semibold text-[#09090B]">{c.displayName}</p>
-                    <span className="font-mono tabular-nums text-xs text-[#71717A]">
+                    <p className="text-xs font-semibold text-[#0F1720]">{c.displayName}</p>
+                    <span className="font-mono tabular-nums text-xs text-[#526070]">
                       ${c.hourlyGuide}/hr
                     </span>
                   </div>
-                  <p className="text-xs text-[#71717A] flex flex-wrap items-center gap-x-2">
-                    <span className="inline-flex items-center gap-0.5 text-[#047857]">
+                  <p className="text-xs text-[#526070] flex flex-wrap items-center gap-x-2">
+                    <span className="inline-flex items-center gap-0.5 text-[#0A74D6]">
                       <ShieldCheck className="w-3 h-3" aria-hidden="true" />
                       {c.idVerified ? 'ID verified' : 'ID unverified'}
                     </span>
                     <span>·</span>
                     <span>
                       {c.backgroundCheckStatus === 'verified' ? (
-                        <span className="inline-flex items-center gap-0.5 text-[#047857]">
+                        <span className="inline-flex items-center gap-0.5 text-[#0A74D6]">
                           <Check className="w-3 h-3" aria-hidden="true" />
                           BG check
                         </span>
@@ -379,7 +379,7 @@ function TownCleanersPin({
                         onInviteCleaner(c);
                         onCloseInfo();
                       }}
-                      className="mt-1 px-2.5 py-1 text-xs font-medium text-white bg-[#09090B] rounded-md hover:bg-[#27272A] cursor-pointer"
+                      className="mt-1 px-2.5 py-1 text-xs font-medium text-white bg-[#0A74D6] rounded-full hover:bg-[#075AA8] cursor-pointer"
                     >
                       Invite Directly
                     </button>
@@ -409,7 +409,7 @@ function OriginBasePin({
       title={`Base: ${originTown}${radiusMiles > 0 ? ` (${radiusMiles} mi radius)` : ''}`}
       zIndex={15}
     >
-      <div className="w-4 h-4 rounded-full bg-[#09090B] border-2 border-white shadow-md" />
+      <div className="w-4 h-4 rounded-full bg-[#0A74D6] border-2 border-white shadow-md" />
     </AdvancedMarker>
   );
 }

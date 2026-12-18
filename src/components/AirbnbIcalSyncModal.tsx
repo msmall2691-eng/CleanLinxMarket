@@ -354,7 +354,7 @@ export function AirbnbIcalSyncModal({
         {/* Body */}
         <div className="p-6 overflow-y-auto space-y-6 flex-1">
           {errorMsg && (
-            <div className="bg-[#FEF2F2] dark:bg-red-950/45 border border-[#FECACA] dark:border-red-800/60 rounded-2xl px-4 py-3 text-xs font-medium text-[#B91C1C] dark:text-red-300">
+            <div className="bg-danger-soft border border-danger-line rounded-2xl px-4 py-3 text-xs font-medium text-danger">
               {errorMsg}
             </div>
           )}
@@ -458,7 +458,7 @@ export function AirbnbIcalSyncModal({
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2 pt-1">
-                    <label className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold text-ink bg-surface-solid border border-line-strong rounded-lg hover:bg-surface-muted cursor-pointer">
+                    <label className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold text-ink bg-surface-solid border border-line-strong rounded-xl hover:bg-surface-muted cursor-pointer">
                       <FileUp className="w-3 h-3" aria-hidden="true" />
                       <span>Upload .ics File</span>
                       <input
@@ -608,7 +608,7 @@ export function AirbnbIcalSyncModal({
                   </div>
 
                   {removedBookingJobs.length > 0 && (
-                    <div className="bg-[#FFF7ED] dark:bg-orange-950/35 border border-[#FED7AA] dark:border-orange-800/50 rounded-xl px-3 py-2.5 text-xs text-[#9A3412] dark:text-orange-200 flex items-start gap-2">
+                    <div className="bg-warning-soft border border-warning-line rounded-xl px-3 py-2.5 text-xs text-warning flex items-start gap-2">
                       <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5" aria-hidden="true" />
                       <span>
                         <strong>Feed change detected:</strong> {removedBookingJobs.length} upcoming synced{' '}
@@ -660,7 +660,7 @@ export function AirbnbIcalSyncModal({
                                 </span>
                                 <div className="flex items-center gap-2 text-xs">
                                   {alreadyScheduled ? (
-                                    <span className="inline-flex items-center gap-1 font-semibold text-[#047857] dark:text-emerald-400">
+                                    <span className="inline-flex items-center gap-1 font-semibold text-success">
                                       <Check className="w-3 h-3" aria-hidden="true" />
                                       Already scheduled
                                     </span>
@@ -668,7 +668,7 @@ export function AirbnbIcalSyncModal({
                                     <span
                                       className={
                                         evt.sameDayFlip
-                                          ? 'font-semibold text-[#C2410C] dark:text-[#FB923C]'
+                                          ? 'font-semibold text-warning'
                                           : 'text-ink-muted'
                                       }
                                     >

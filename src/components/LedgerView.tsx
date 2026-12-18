@@ -259,7 +259,7 @@ export function LedgerView({
           <>
             <div className="glass-panel-glow rounded-2xl p-5">
               <p className="text-xs font-medium text-ink-muted">Net payouts received</p>
-              <p className="font-mono tabular-nums text-2xl font-bold text-[#047857] dark:text-emerald-400 mt-1">
+              <p className="font-mono tabular-nums text-2xl font-bold text-success mt-1">
                 ${totalNet.toFixed(2)}
               </p>
               {totalTips > 0 && (
@@ -285,7 +285,7 @@ export function LedgerView({
             </div>
             <div className="glass-panel-glow rounded-2xl p-5">
               <p className="text-xs font-medium text-ink-muted">Awaiting host release</p>
-              <p className="font-mono tabular-nums text-2xl font-bold text-[#C2410C] dark:text-[#FB923C] mt-1">
+              <p className="font-mono tabular-nums text-2xl font-bold text-warning mt-1">
                 ${pendingPayout.toFixed(2)}
               </p>
             </div>
@@ -314,7 +314,7 @@ export function LedgerView({
             </div>
             <div className="glass-panel-glow rounded-2xl p-5">
               <p className="text-xs font-medium text-ink-muted">Awaiting your release</p>
-              <p className="font-mono tabular-nums text-2xl font-bold text-[#C2410C] dark:text-[#FB923C] mt-1">
+              <p className="font-mono tabular-nums text-2xl font-bold text-warning mt-1">
                 ${pendingPayout.toFixed(2)}
               </p>
             </div>
@@ -350,7 +350,7 @@ export function LedgerView({
             </div>
             <div className="glass-panel-glow rounded-2xl p-5">
               <p className="text-xs font-medium text-ink-muted">Awaiting your release</p>
-              <p className="font-mono tabular-nums text-2xl font-bold text-[#C2410C] dark:text-[#FB923C] mt-1">
+              <p className="font-mono tabular-nums text-2xl font-bold text-warning mt-1">
                 ${pendingPayout.toFixed(2)}
               </p>
             </div>
@@ -553,8 +553,8 @@ export function LedgerView({
                         <span
                           className={
                             j.status === 'paid'
-                              ? 'text-[#047857] dark:text-emerald-400 font-semibold'
-                              : 'text-[#C2410C] dark:text-[#FB923C] font-semibold'
+                              ? 'text-success font-semibold'
+                              : 'text-warning font-semibold'
                           }
                         >
                           {j.status === 'paid' ? 'Paid' : 'Awaiting release'}
@@ -570,7 +570,7 @@ export function LedgerView({
                       )}
                       <td className="py-3.5 px-4 text-right font-mono tabular-nums whitespace-nowrap">
                         {fin.tip > 0 ? (
-                          <span className="font-semibold text-[#047857] dark:text-emerald-400">
+                          <span className="font-semibold text-success">
                             +${fin.tip.toFixed(2)}
                           </span>
                         ) : (

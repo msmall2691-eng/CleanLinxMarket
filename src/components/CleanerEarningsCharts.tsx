@@ -73,7 +73,7 @@ function MonthlyStatusTooltip({
           <span className="text-ink-muted">
             {metric === 'net' ? 'Paid net payout' : 'Paid gross total'}
           </span>
-          <span className="font-mono tabular-nums font-semibold text-[#047857] dark:text-emerald-400">
+          <span className="font-mono tabular-nums font-semibold text-success">
             {formatUsd(point.paidValue)}
           </span>
         </div>
@@ -81,7 +81,7 @@ function MonthlyStatusTooltip({
         {point.pendingValue > 0 && (
           <div className="flex items-center justify-between gap-4">
             <span className="text-ink-muted">Awaiting release</span>
-            <span className="font-mono tabular-nums font-medium text-[#C2410C] dark:text-[#FB923C]">
+            <span className="font-mono tabular-nums font-medium text-warning">
               {formatUsd(point.pendingValue)}
             </span>
           </div>
@@ -97,7 +97,7 @@ function MonthlyStatusTooltip({
         {point.tipTotal > 0 && (
           <div className="flex items-center justify-between gap-4">
             <span className="text-ink-muted">Direct tips (0% fee)</span>
-            <span className="font-mono tabular-nums font-semibold text-[#047857] dark:text-emerald-400">
+            <span className="font-mono tabular-nums font-semibold text-success">
               +{formatUsd(point.tipTotal)}
             </span>
           </div>
@@ -207,7 +207,7 @@ function TownBarTooltip({
         {point.tipTotal > 0 && (
           <div className="flex items-center justify-between gap-4">
             <span className="text-ink-muted">Direct tips (0% fee)</span>
-            <span className="font-mono tabular-nums font-semibold text-[#047857] dark:text-emerald-400">
+            <span className="font-mono tabular-nums font-semibold text-success">
               +{formatUsd(point.tipTotal)}
             </span>
           </div>
@@ -216,7 +216,7 @@ function TownBarTooltip({
         {point.pendingValue > 0 && (
           <div className="flex items-center justify-between gap-4 pt-1 border-t border-line-soft">
             <span className="text-ink-muted">Awaiting host release</span>
-            <span className="font-mono tabular-nums text-[#C2410C] dark:text-[#FB923C]">
+            <span className="font-mono tabular-nums text-warning">
               {formatUsd(point.pendingValue)}
             </span>
           </div>
@@ -345,7 +345,7 @@ export function CleanerEarningsCharts({
             <button
               type="button"
               onClick={onBrowseOpenJobs}
-              className="px-4 py-2 text-xs font-medium text-cta-ink bg-cta rounded-lg hover:bg-cta-hover transition-colors cursor-pointer whitespace-nowrap"
+              className="px-4 py-2 text-xs font-medium text-cta-ink bg-cta rounded-xl hover:bg-cta-hover transition-colors cursor-pointer whitespace-nowrap"
             >
               Browse Open Jobs
             </button>
@@ -401,7 +401,7 @@ export function CleanerEarningsCharts({
                 onSelectTown(null);
                 onSelectMonthKey(null);
               }}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-accent bg-accent-soft border border-accent-line rounded-lg hover:bg-accent-soft transition-colors whitespace-nowrap cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-accent bg-accent-soft border border-accent-line rounded-xl hover:bg-accent-soft transition-colors whitespace-nowrap cursor-pointer"
             >
               <span>
                 Filter:{' '}

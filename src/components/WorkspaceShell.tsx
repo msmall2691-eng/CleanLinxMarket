@@ -2666,7 +2666,7 @@ export function WorkspaceShell({
                       Loading open jobs...
                     </div>
                   ) : filteredOpenJobs.length === 0 ? (
-                    <div className="glass-panel rounded-3xl p-10 text-center space-y-3">
+                    <div className="glass-panel rounded-3xl p-8 text-center space-y-3">
                       <LinxBuddy className="w-20 h-auto mx-auto text-ink" />
                       <p className="text-base font-semibold text-ink">
                         No open jobs near you yet
@@ -2821,7 +2821,7 @@ export function WorkspaceShell({
                               <p className="font-mono tabular-nums text-lg font-semibold text-ink leading-tight">
                                 ${job.postedPrice}
                               </p>
-                              <p className="font-mono tabular-nums text-xs font-semibold text-emerald-700 dark:text-emerald-400">
+                              <p className="font-mono tabular-nums text-xs font-semibold text-success">
                                 Net ${cleanerNetUsd.toFixed(2).replace(/\.00$/, '')}{' '}
                                 <span className="font-normal text-ink-muted">
                                   (~${estHourlyNetUsd}/hr)
@@ -2888,7 +2888,7 @@ export function WorkspaceShell({
               <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
                 <div className={selectedJob ? 'xl:col-span-7' : 'xl:col-span-12'}>
                   {myActiveCleanerJobs.length === 0 ? (
-                    <div className="glass-panel rounded-3xl p-10 text-center space-y-3">
+                    <div className="glass-panel rounded-3xl p-8 text-center space-y-3">
                       <LinxBuddy className="w-20 h-auto mx-auto text-ink" />
                       <p className="text-base font-semibold text-ink">
                         No hired jobs on your calendar yet
@@ -3256,13 +3256,13 @@ export function WorkspaceShell({
                       Loading your scheduled cleans...
                     </div>
                   ) : filteredHostJobs.length === 0 ? (
-                    <div className="glass-panel rounded-3xl p-10 text-center space-y-3">
+                    <div className="glass-panel rounded-3xl p-8 text-center space-y-3">
                       <LinxBuddy className="w-20 h-auto mx-auto text-ink" />
                       <p className="text-base font-semibold text-ink">
                         No cleans in this view yet
                       </p>
                       <p className="text-sm text-ink-muted max-w-md mx-auto">
-                        Post a home or rental clean, or connect your Airbnb iCal / Google Calendar.
+                        Post a clean, or connect your Airbnb or Google calendar.
                       </p>
                       <div className="flex flex-wrap justify-center gap-3 pt-1">
                         <button
@@ -3639,12 +3639,12 @@ export function WorkspaceShell({
                     aria-pressed={insuredOnlyFilter}
                     className={`min-w-0 justify-center sm:justify-start px-3.5 py-2 text-sm rounded-full border transition-all cursor-pointer flex items-center gap-1.5 whitespace-nowrap ${
                       insuredOnlyFilter
-                        ? 'bg-emerald-500/15 text-success border-emerald-500/50 font-semibold shadow-xs'
+                        ? 'bg-success-soft text-success border-success-line font-semibold shadow-xs'
                         : 'bg-surface-solid/90 backdrop-blur-md border-line text-ink-secondary hover:text-ink hover:border-accent-line'
                     }`}
                     title="Show only cleaners with verified liability insurance and bonding"
                   >
-                    <ShieldCheck className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
+                    <ShieldCheck className="w-3.5 h-3.5 text-success shrink-0" />
                     <span>Insured &amp; bonded</span>
                   </button>
                 </div>
@@ -3692,12 +3692,12 @@ export function WorkspaceShell({
                   />
                 </div>
               ) : filteredCleaners.length === 0 ? (
-                <div className="glass-panel rounded-3xl p-10 text-center space-y-3">
+                <div className="glass-panel rounded-3xl p-8 text-center space-y-3">
                   <p className="text-base font-semibold text-ink">
                     No solo cleaners match that filter
                   </p>
                   <p className="text-sm text-ink-muted">
-                    Try widening your distance radius, service type, state, or rating filter.
+                    Try a wider distance or fewer filters.
                   </p>
                   <button
                     type="button"
@@ -3811,14 +3811,14 @@ export function WorkspaceShell({
                                     ? 'Saved in Book Again favorites'
                                     : 'Save to Book Again favorites'
                                 }
-                                className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium border transition-colors shrink-0 whitespace-nowrap cursor-pointer ${
+                                className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-medium border transition-colors shrink-0 whitespace-nowrap cursor-pointer ${
                                   isFavoriteCleaner
-                                    ? 'bg-rose-50 dark:bg-rose-950/45 border-rose-200 dark:border-rose-800/60 text-rose-600 dark:text-rose-400'
-                                    : 'bg-surface border-line text-ink-muted hover:text-rose-600 dark:hover:text-rose-400 hover:border-rose-200 dark:hover:border-rose-800/60'
+                                    ? 'bg-danger-soft border-danger-line text-danger'
+                                    : 'bg-surface border-line text-ink-muted hover:text-danger hover:border-danger-line'
                                 }`}
                               >
                                 <Heart
-                                  className={`w-3.5 h-3.5 ${isFavoriteCleaner ? 'fill-rose-600' : ''}`}
+                                  className={`w-3.5 h-3.5 ${isFavoriteCleaner ? 'fill-danger' : ''}`}
                                   aria-hidden="true"
                                 />
                                 <span className="hidden sm:inline">
@@ -4178,7 +4178,7 @@ export function WorkspaceShell({
       {/* Floating Glass Mobile App Bottom Dock */}
       <nav
         aria-label="Mobile workspace tabs"
-        className="lg:hidden fixed bottom-[calc(0.75rem+env(safe-area-inset-bottom))] inset-x-4 z-30 glass-focal backdrop-blur-2xl text-white rounded-2xl h-16 px-2 grid grid-cols-4 items-center gap-1"
+        className="lg:hidden fixed bottom-[calc(0.75rem+env(safe-area-inset-bottom))] inset-x-4 z-30 glass-focal text-ink rounded-2xl h-16 px-2 grid grid-cols-4 items-center gap-1"
       >
         {activeView === 'cleaner' ? (
           <>
@@ -4317,7 +4317,7 @@ function MobileTabButton({
       onClick={onClick}
       aria-current={active ? 'page' : undefined}
       className={`flex flex-col items-center justify-center gap-1 h-12 rounded-full transition-colors cursor-pointer ${
-        active ? 'bg-white/15 text-white font-semibold' : 'text-white/60 hover:text-white/85 font-medium'
+        active ? 'bg-accent-soft text-accent font-semibold' : 'text-ink-muted hover:text-ink font-medium'
       }`}
     >
       {icon}

@@ -71,7 +71,7 @@ export function CleanerCertificationsModal({
         {/* Modal Header */}
         <div className="px-6 py-5 border-b border-line-soft flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-2xl bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 flex items-center justify-center">
+            <div className="w-10 h-10 rounded-2xl bg-success-soft text-success flex items-center justify-center">
               <Award className="w-5 h-5" aria-hidden="true" />
             </div>
             <div>
@@ -97,7 +97,7 @@ export function CleanerCertificationsModal({
         {/* Modal Body */}
         <div className="p-6 space-y-6 overflow-y-auto">
           {notice && (
-            <div className="bg-emerald-500/15 border border-emerald-500/30 rounded-2xl px-4 py-3 text-xs text-emerald-700 dark:text-emerald-300 font-medium">
+            <div className="bg-success-soft border border-success-line rounded-2xl px-4 py-3 text-xs text-success font-medium">
               {notice}
             </div>
           )}
@@ -109,17 +109,17 @@ export function CleanerCertificationsModal({
 
           <div className="space-y-4">
             {/* 1. Eco-Friendly Training */}
-            <div className={`p-4 rounded-2xl border transition-all ${eco ? 'bg-emerald-500/8 border-emerald-500/30' : 'bg-surface-subtle border-line'}`}>
+            <div className={`p-4 rounded-2xl border transition-all ${eco ? 'bg-success-soft border-success-line' : 'bg-surface-subtle border-line'}`}>
               <div className="flex items-start justify-between gap-4">
                 <div className="flex items-start gap-3">
-                  <div className="w-9 h-9 rounded-xl bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 flex items-center justify-center shrink-0 mt-0.5">
+                  <div className="w-9 h-9 rounded-xl bg-success-soft text-success flex items-center justify-center shrink-0 mt-0.5">
                     <Leaf className="w-5 h-5" aria-hidden="true" />
                   </div>
                   <div>
                     <h3 className="text-sm font-bold text-ink flex items-center gap-2">
                       <span>Eco-Friendly Cleaning Training</span>
                       {eco && (
-                        <span className="text-xs font-semibold text-emerald-700 dark:text-emerald-300 bg-emerald-500/20 px-2 py-0.5 rounded-full">
+                        <span className="text-xs font-semibold text-success bg-success-soft px-2 py-0.5 rounded-full">
                           Self-Reported
                         </span>
                       )}
@@ -138,7 +138,7 @@ export function CleanerCertificationsModal({
                       onChange={(e) => setEco(e.target.checked)}
                       className="sr-only peer"
                     />
-                    <div className="w-11 h-6 bg-surface-muted peer-focus:outline-none peer-focus-visible:ring-2 peer-focus-visible:ring-accent peer-focus-visible:ring-offset-2 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-line after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-emerald-600"></div>
+                    <div className="w-11 h-6 bg-surface-muted peer-focus:outline-none peer-focus-visible:ring-2 peer-focus-visible:ring-accent peer-focus-visible:ring-offset-2 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-line after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-accent"></div>
                   </label>
                 )}
               </div>
@@ -181,17 +181,17 @@ export function CleanerCertificationsModal({
             </div>
 
             {/* 3. OSHA Safety & Hazard Communication */}
-            <div className={`p-4 rounded-2xl border transition-all ${osha ? 'bg-amber-500/8 border-amber-500/30' : 'bg-surface-subtle border-line'}`}>
+            <div className={`p-4 rounded-2xl border transition-all ${osha ? 'bg-warning-soft border-warning-line' : 'bg-surface-subtle border-line'}`}>
               <div className="flex items-start justify-between gap-4">
                 <div className="flex items-start gap-3">
-                  <div className="w-9 h-9 rounded-xl bg-amber-500/15 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0 mt-0.5">
+                  <div className="w-9 h-9 rounded-xl bg-warning-soft text-warning flex items-center justify-center shrink-0 mt-0.5">
                     <Shield className="w-5 h-5" aria-hidden="true" />
                   </div>
                   <div>
                     <h3 className="text-sm font-bold text-ink flex items-center gap-2">
                       <span>OSHA Safety &amp; Hazard Communication</span>
                       {osha && (
-                        <span className="text-xs font-semibold text-amber-700 dark:text-amber-300 bg-amber-500/20 px-2 py-0.5 rounded-full">
+                        <span className="text-xs font-semibold text-warning bg-warning-soft px-2 py-0.5 rounded-full">
                           Self-Reported
                         </span>
                       )}
@@ -210,7 +210,7 @@ export function CleanerCertificationsModal({
                       onChange={(e) => setOsha(e.target.checked)}
                       className="sr-only peer"
                     />
-                    <div className="w-11 h-6 bg-surface-muted peer-focus:outline-none peer-focus-visible:ring-2 peer-focus-visible:ring-accent peer-focus-visible:ring-offset-2 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-line after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-amber-600"></div>
+                    <div className="w-11 h-6 bg-surface-muted peer-focus:outline-none peer-focus-visible:ring-2 peer-focus-visible:ring-accent peer-focus-visible:ring-offset-2 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-line after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-accent"></div>
                   </label>
                 )}
               </div>

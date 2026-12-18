@@ -101,7 +101,7 @@ export function GettingStartedChecklist({
                 disabled={item.done}
                 className={`w-full h-full flex items-center gap-3 px-4 py-3.5 rounded-2xl border text-left transition ${
                   item.done
-                    ? 'border-emerald-500/25 bg-emerald-500/[0.06] text-ink-secondary'
+                    ? 'border-success-line bg-success-soft text-ink-secondary'
                     : isNext
                       ? 'soft-card soft-card-hover border-accent-line text-ink cursor-pointer'
                       : 'border-line bg-surface-solid/90 text-ink hover:border-accent-line cursor-pointer'
@@ -110,7 +110,7 @@ export function GettingStartedChecklist({
                 <span
                   className={`flex-shrink-0 w-7 h-7 rounded-full flex items-center justify-center text-xs font-semibold ${
                     item.done
-                      ? 'bg-emerald-500 text-white'
+                      ? 'bg-success text-surface-solid'
                       : isNext
                         ? 'bg-accent text-white'
                         : 'border-2 border-line-strong text-ink-muted'

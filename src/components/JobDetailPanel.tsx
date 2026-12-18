@@ -864,9 +864,9 @@ export function JobDetailPanel({
             <span
               className={
                 job.status === 'paid'
-                  ? 'text-[#047857] dark:text-emerald-400 font-medium'
+                  ? 'text-success font-medium'
                   : job.status === 'cancelled' || job.status === 'expired'
-                    ? 'text-[#DC2626] dark:text-red-400 font-medium'
+                    ? 'text-danger font-medium'
                     : 'text-accent font-medium'
               }
             >
@@ -919,7 +919,7 @@ export function JobDetailPanel({
               type="button"
               onClick={() => onOpenMessagingDrawer(job.id)}
               title="Open real-time coordination drawer for this job"
-              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold text-ink bg-surface-subtle border border-line rounded-lg hover:border-accent-line transition-colors whitespace-nowrap cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold text-ink bg-surface-subtle border border-line rounded-xl hover:border-accent-line transition-colors whitespace-nowrap cursor-pointer"
             >
               <MessageSquare className="w-3.5 h-3.5 text-accent" aria-hidden="true" />
               <span className="hidden sm:inline">Chat</span>
@@ -932,7 +932,7 @@ export function JobDetailPanel({
                 type="button"
                 onClick={() => onOpenGoogleCalendarForJob(job.id)}
                 title="Add or manage this job in Google Calendar"
-                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold text-ink bg-surface-subtle border border-line rounded-lg hover:border-accent-line transition-colors whitespace-nowrap cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold text-ink bg-surface-subtle border border-line rounded-xl hover:border-accent-line transition-colors whitespace-nowrap cursor-pointer"
               >
                 <Calendar className="w-3.5 h-3.5 text-accent" aria-hidden="true" />
                 <span className="hidden sm:inline">GCal</span>
@@ -951,13 +951,13 @@ export function JobDetailPanel({
 
       <div className="p-4 sm:p-6 space-y-6 xl:overflow-y-auto xl:max-h-[calc(100vh-190px)]">
         {actionNotice && (
-          <div className="bg-accent-soft border border-accent-line rounded-lg px-4 py-3 text-xs text-accent font-medium">
+          <div className="bg-accent-soft border border-accent-line rounded-xl px-4 py-3 text-xs text-accent font-medium">
             {actionNotice}
           </div>
         )}
 
         {actionError && (
-          <div className="bg-[#FEF2F2] dark:bg-red-950/50 border border-[#FECACA] dark:border-red-800/60 rounded-xl px-4 py-3 text-xs text-[#B91C1C] dark:text-red-300 flex items-start gap-2">
+          <div className="bg-danger-soft border border-danger-line rounded-xl px-4 py-3 text-xs text-danger flex items-start gap-2">
             <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
             <span>{actionError}</span>
           </div>
@@ -1054,7 +1054,7 @@ export function JobDetailPanel({
                   type="button"
                   disabled={submittingAction}
                   onClick={() => handleStatusStep('completed')}
-                  className="px-4 py-2 text-sm font-semibold text-white bg-[#059669] rounded-full hover:bg-[#047857] disabled:opacity-50 transition-colors cursor-pointer whitespace-nowrap"
+                  className="px-4 py-2 text-sm font-semibold text-cta-ink bg-cta rounded-full hover:bg-cta-hover disabled:opacity-50 transition-colors cursor-pointer whitespace-nowrap"
                 >
                   Check Out (Finished)
                 </button>
@@ -1076,7 +1076,7 @@ export function JobDetailPanel({
                 <span
                   className={`inline-flex items-center gap-1 text-xs font-mono tabular-nums font-semibold ${
                     acceptanceExpired
-                      ? 'text-[#DC2626] dark:text-red-400'
+                      ? 'text-danger'
                       : 'text-accent'
                   }`}
                 >
@@ -1116,7 +1116,7 @@ export function JobDetailPanel({
                     type="button"
                     disabled={submittingAction}
                     onClick={handleCleanerDeclineBooking}
-                    className="px-4 py-2 text-xs font-semibold text-[#DC2626] dark:text-red-400 bg-surface border border-[#FECACA] dark:border-red-800/60 rounded-full hover:bg-[#FEF2F2] dark:hover:bg-red-950/40 disabled:opacity-50 transition-colors cursor-pointer"
+                    className="px-4 py-2 text-xs font-semibold text-danger bg-surface border border-danger-line rounded-full hover:bg-danger-soft disabled:opacity-50 transition-colors cursor-pointer"
                   >
                     Decline
                   </button>
@@ -1143,7 +1143,7 @@ export function JobDetailPanel({
                       type="button"
                       disabled={submittingAction}
                       onClick={() => handleWithdrawBid(myExistingBid.id)}
-                      className="text-xs font-medium text-[#DC2626] dark:text-red-400 hover:underline cursor-pointer"
+                      className="text-xs font-medium text-danger hover:underline cursor-pointer"
                     >
                       Withdraw
                     </button>
@@ -1206,7 +1206,7 @@ export function JobDetailPanel({
                       Platform fee: <strong className="font-mono text-ink">{job.platformFeePct}%</strong>
                     </span>
                   </div>
-                  <div className="font-mono tabular-nums font-semibold text-emerald-700 dark:text-emerald-400">
+                  <div className="font-mono tabular-nums font-semibold text-success">
                     Your net: $
                     {(
                       (bidMode === 'custom_bid' && job.allowBids
@@ -1244,7 +1244,7 @@ export function JobDetailPanel({
                 />
 
                 {actionError && (
-                  <p role="alert" className="text-xs text-[#B91C1C] dark:text-red-300 flex items-start gap-1.5">
+                  <p role="alert" className="text-xs text-danger flex items-start gap-1.5">
                     <AlertCircle className="w-3.5 h-3.5 shrink-0 mt-0.5" aria-hidden="true" />
                     <span>{actionError}</span>
                   </p>
@@ -1287,7 +1287,7 @@ export function JobDetailPanel({
                   <div className="pt-2.5 border-t border-accent-line/60 space-y-2.5">
                     <div className="flex items-center justify-between gap-2 text-xs">
                       <span className="font-semibold text-ink">Add tip (optional)</span>
-                      <span className="text-xs text-[#047857] dark:text-emerald-400 font-medium">
+                      <span className="text-xs text-success font-medium">
                         100% to cleaner · $0 fee
                       </span>
                     </div>
@@ -1296,7 +1296,7 @@ export function JobDetailPanel({
                       <button
                         type="button"
                         onClick={() => setReleaseTipChoice('none')}
-                        className={`py-1.5 text-xs font-medium rounded-lg border transition-colors cursor-pointer ${
+                        className={`py-1.5 text-xs font-medium rounded-xl border transition-colors cursor-pointer ${
                           releaseTipChoice === 'none'
                             ? 'bg-cta text-cta-ink border-cta'
                             : 'bg-surface text-ink border-line hover:border-accent-line'
@@ -1309,7 +1309,7 @@ export function JobDetailPanel({
                           key={amt}
                           type="button"
                           onClick={() => setReleaseTipChoice(amt)}
-                          className={`py-1.5 text-xs font-mono tabular-nums font-semibold rounded-lg border transition-colors cursor-pointer ${
+                          className={`py-1.5 text-xs font-mono tabular-nums font-semibold rounded-xl border transition-colors cursor-pointer ${
                             releaseTipChoice === amt
                               ? 'bg-cta text-cta-ink border-cta'
                               : 'bg-surface text-ink border-line hover:border-accent-line'
@@ -1321,7 +1321,7 @@ export function JobDetailPanel({
                       <button
                         type="button"
                         onClick={() => setReleaseTipChoice('custom')}
-                        className={`py-1.5 text-xs font-medium rounded-lg border transition-colors cursor-pointer ${
+                        className={`py-1.5 text-xs font-medium rounded-xl border transition-colors cursor-pointer ${
                           releaseTipChoice === 'custom'
                             ? 'bg-cta text-cta-ink border-cta'
                             : 'bg-surface text-ink border-line hover:border-accent-line'
@@ -1345,7 +1345,7 @@ export function JobDetailPanel({
                           onChange={(e) => setReleaseCustomTip(e.target.value)}
                           placeholder="15"
                           aria-label="Custom tip amount"
-                          className="w-full pl-6 pr-3 py-1.5 text-base sm:text-sm font-mono tabular-nums bg-surface-solid border border-line-strong rounded-lg text-ink"
+                          className="w-full pl-6 pr-3 py-1.5 text-base sm:text-sm font-mono tabular-nums bg-surface-solid border border-line-strong rounded-xl text-ink"
                         />
                       </div>
                     )}
@@ -1357,7 +1357,7 @@ export function JobDetailPanel({
                         value={releaseTipNote}
                         onChange={(e) => setReleaseTipNote(e.target.value)}
                         placeholder={`Optional note for ${job.assignedCleanerName || 'your cleaner'}...`}
-                        className="w-full px-3 py-1.5 text-base sm:text-sm bg-surface-solid border border-line-strong rounded-lg text-ink"
+                        className="w-full px-3 py-1.5 text-base sm:text-sm bg-surface-solid border border-line-strong rounded-xl text-ink"
                       />
                     )}
                   </div>
@@ -1441,7 +1441,7 @@ export function JobDetailPanel({
                   {acceptanceCountdown && (
                     <span
                       className={`inline-flex items-center gap-1 text-xs font-mono tabular-nums font-semibold ${
-                        acceptanceExpired ? 'text-[#DC2626] dark:text-red-400' : 'text-accent'
+                        acceptanceExpired ? 'text-danger' : 'text-accent'
                       }`}
                     >
                       <Clock className="w-3.5 h-3.5" aria-hidden="true" />
@@ -1649,7 +1649,7 @@ export function JobDetailPanel({
                     type="button"
                     disabled={submittingAction}
                     onClick={handleCancelJob}
-                    className="px-3 py-1.5 text-xs font-medium text-[#DC2626] dark:text-red-400 hover:underline cursor-pointer"
+                    className="px-3 py-1.5 text-xs font-medium text-danger hover:underline cursor-pointer"
                   >
                     Cancel Job
                   </button>
@@ -1668,7 +1668,7 @@ export function JobDetailPanel({
                           required
                           value={editDate}
                           onChange={(e) => setEditDate(e.target.value)}
-                          className="w-full px-3 py-1.5 text-base sm:text-sm bg-surface-solid border border-line-strong rounded-lg text-ink"
+                          className="w-full px-3 py-1.5 text-base sm:text-sm bg-surface-solid border border-line-strong rounded-xl text-ink"
                         />
                       </div>
                       <div>
@@ -1678,7 +1678,7 @@ export function JobDetailPanel({
                           required
                           value={editWindow}
                           onChange={(e) => setEditWindow(e.target.value)}
-                          className="w-full px-3 py-1.5 text-base sm:text-sm bg-surface-solid border border-line-strong rounded-lg text-ink"
+                          className="w-full px-3 py-1.5 text-base sm:text-sm bg-surface-solid border border-line-strong rounded-xl text-ink"
                         />
                       </div>
                     </div>
@@ -1696,7 +1696,7 @@ export function JobDetailPanel({
                             ? 'e.g. Guest extended checkout to 11:30 AM'
                             : 'e.g. Moving to Thursday morning'
                         }
-                        className="w-full px-3 py-1.5 text-base sm:text-sm bg-surface-solid border border-line-strong rounded-lg text-ink"
+                        className="w-full px-3 py-1.5 text-base sm:text-sm bg-surface-solid border border-line-strong rounded-xl text-ink"
                       />
                     </div>
                     <div className="flex justify-end">
@@ -1751,7 +1751,7 @@ export function JobDetailPanel({
             <p className="text-xs text-ink-muted">
               Cleaner net ({100 - job.platformFeePct}%{existingTip > 0 ? ' + tip' : ''})
             </p>
-            <p className="font-mono tabular-nums text-lg font-semibold text-[#047857] dark:text-emerald-400 mt-0.5">
+            <p className="font-mono tabular-nums text-lg font-semibold text-success mt-0.5">
               ${cleanerNet.toFixed(2)}
             </p>
           </div>
@@ -1843,7 +1843,7 @@ export function JobDetailPanel({
         {(job.guestCheckoutNote || job.notes) && (
           <div className="space-y-2">
             {job.guestCheckoutNote && (
-              <p className="text-xs text-[#C2410C] dark:text-[#FB923C] font-medium bg-[#FFF7ED] dark:bg-orange-950/45 border border-[#FED7AA] dark:border-orange-800/60 rounded-lg px-3.5 py-2">
+              <p className="text-xs text-warning font-medium bg-warning-soft border border-warning-line rounded-xl px-3.5 py-2">
                 {job.guestCheckoutNote}
               </p>
             )}
@@ -1922,10 +1922,10 @@ export function JobDetailPanel({
                 {smsNotifications.slice(0, 2).map((sms) => (
                   <div
                     key={sms.id}
-                    className="bg-surface-subtle border border-line rounded-lg px-3 py-2 space-y-1"
+                    className="bg-surface-subtle border border-line rounded-xl px-3 py-2 space-y-1"
                   >
                     <div className="flex items-center justify-between gap-2 text-xs">
-                      <span className="font-medium text-[#047857] dark:text-emerald-400">
+                      <span className="font-medium text-success">
                         {formatSmsEventLabel(sms.event)}
                       </span>
                       <span className="font-mono tabular-nums text-ink-muted">

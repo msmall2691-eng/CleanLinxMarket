@@ -268,14 +268,14 @@ export default function App() {
     <ThemeProvider>
       <ErrorBoundary>
         {quotaExceeded && (
-          <div className="bg-[#FFF7ED] dark:bg-orange-950/60 border-b border-[#FED7AA] dark:border-orange-800/60 text-[#9A3412] dark:text-orange-200 px-4 py-2.5 text-xs md:text-sm text-center sticky top-0 z-50 shadow-sm">
+          <div className="bg-warning-soft border-b border-warning-line text-warning px-4 py-2.5 text-xs md:text-sm text-center sticky top-0 z-50 shadow-sm">
             <span>
               Google Maps Platform quota reached. If you are the app owner, visit{' '}
               <a
                 href="https://developers.google.com/maps/ai/ai-studio?utm_campaign=gmp_mcp_codeassist_v1_aistudio#quota_exceeded_errors"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="underline font-semibold text-[#7C2D12] dark:text-orange-100 hover:opacity-80"
+                className="underline font-semibold text-[#7C2D12] hover:opacity-80"
               >
                 maps developer site
               </a>{' '}
