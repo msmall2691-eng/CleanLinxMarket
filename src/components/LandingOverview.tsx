@@ -414,35 +414,35 @@ export function LandingOverview({
               aria-hidden="true"
               className="relative ml-auto w-[84%] sm:w-[86%] rounded-[28px] overflow-hidden border border-line bg-surface-muted shadow-[0_30px_70px_-30px_rgba(15,23,42,0.35)] aspect-[4/5] sm:aspect-[4/3]"
             >
-              {HERO_PHOTOS.map((p, i) =>
-                i === 0 || heroExtrasReady ? (
-                  <SafeImage
-                    key={i}
-                    src={p.src}
-                    srcSet={p.srcSet}
-                    sizes="(min-width: 1024px) 560px, 90vw"
-                    width={p.width}
-                    height={p.height}
-                    loading={i === 0 ? 'eager' : 'lazy'}
-                    fetchPriority={i === 0 ? 'high' : 'low'}
-                    alt=""
-                    fallbackLabel=""
-                    className="hero-carousel-item w-full h-full object-cover object-center"
-                  />
-                ) : (
-                  // The other photos wait until the page has loaded, so the first screen is fast.
-                  <span key={i} className="hero-carousel-item" />
-                ),
-              )}
-              {HERO_ROOM_STATUSES.map((status, i) => (
-                <span
-                  key={status.label}
-                  className={`hero-status-chip hero-status-chip-${i + 1} absolute left-3 top-3 sm:left-4 sm:top-4 inline-flex items-center gap-2 rounded-full bg-white/92 dark:bg-[#0B1220]/85 backdrop-blur px-3 py-1.5 text-[11px] sm:text-xs font-semibold text-[#121212] dark:text-white shadow-[0_8px_24px_-12px_rgba(15,23,42,0.45)]`}
-                >
-                  <span className={`w-2 h-2 rounded-full ${status.dot}`} />
-                  {status.label}
-                </span>
-              ))}
+              {HERO_PHOTOS.map((p, i) => {
+                const status = HERO_ROOM_STATUSES[i];
+                // One wrapper per slide that never remounts, so each photo and its label
+                // share one animation clock even though photos 2-4 load after the page does.
+                return (
+                  <div key={i} className="hero-carousel-item">
+                    {i === 0 || heroExtrasReady ? (
+                      <SafeImage
+                        src={p.src}
+                        srcSet={p.srcSet}
+                        sizes="(min-width: 1024px) 560px, 90vw"
+                        width={p.width}
+                        height={p.height}
+                        loading={i === 0 ? 'eager' : 'lazy'}
+                        fetchPriority={i === 0 ? 'high' : 'low'}
+                        alt=""
+                        fallbackLabel=""
+                        className="w-full h-full object-cover object-center"
+                      />
+                    ) : null}
+                    {status ? (
+                      <span className="hero-status-chip absolute left-3 top-3 sm:left-4 sm:top-4 inline-flex items-center gap-2 rounded-full bg-white/92 dark:bg-[#0B1220]/85 backdrop-blur px-3 py-1.5 text-[11px] sm:text-xs font-semibold text-[#121212] dark:text-white shadow-[0_8px_24px_-12px_rgba(15,23,42,0.45)]">
+                        <span className={`w-2 h-2 rounded-full ${status.dot}`} />
+                        {status.label}
+                      </span>
+                    ) : null}
+                  </div>
+                );
+              })}
             </div>
 
             <figure className="phone-frame absolute left-0 bottom-0 w-[42%] sm:w-[34%] max-w-[230px] z-10">

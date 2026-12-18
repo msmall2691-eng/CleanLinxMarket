@@ -750,25 +750,10 @@
 .hero-carousel-item:nth-child(3) { animation-delay: 10s; }
 .hero-carousel-item:nth-child(4) { animation-delay: 15s; }
 
-/* Live status chip that rides along with each hero photo (same 20s cycle) */
-@keyframes hero-status-chip {
-  0%     { opacity: 0; transform: translateY(6px); }
-  4%     { opacity: 1; transform: translateY(0); }
-  21%    { opacity: 1; transform: translateY(0); }
-  24%    { opacity: 0; transform: translateY(-4px); }
-  100%   { opacity: 0; }
-}
-
+/* Live status chip inside each hero slide; it fades with its own photo. */
 .hero-status-chip {
-  opacity: 0;
-  animation: hero-status-chip 20s ease-in-out infinite;
   z-index: 1;
 }
-
-.hero-status-chip-1 { animation-delay: 0s; }
-.hero-status-chip-2 { animation-delay: 5s; }
-.hero-status-chip-3 { animation-delay: 10s; }
-.hero-status-chip-4 { animation-delay: 15s; }
 
 @media (prefers-reduced-motion: reduce) {
   html {
@@ -825,16 +810,6 @@
   .landing-header-inner,
   .progress-fill {
     transition: none;
-  }
-
-  /* Photos stop on the last one, so show only its label. */
-  .hero-status-chip {
-    animation: none;
-    opacity: 0;
-  }
-
-  .hero-status-chip-4 {
-    opacity: 1;
   }
 
   .float-blob,
