@@ -1288,5 +1288,22 @@ describe('Cleaner text and email alerts', () => {
       ...({ accessCode: '4321', notes: 'lockbox 4321' } as Record<string, string>),
     });
     assert.doesNotMatch(msg.body, /4321/);
+    assert.doesNotMatch(msg.smsBody, /4321/);
+  });
+
+  test('the text message keeps time, pay and deadline even with long names', () => {
+    const long = {
+      ...job,
+      hostName: 'H'.repeat(80),
+      propertyName: 'P'.repeat(100),
+      town: 'T'.repeat(60),
+      timeWindow: '11:00 AM - 3:00 PM',
+    };
+    for (const kind of ['instant_booking', 'direct_request', 'offer', 'backup_request'] as const) {
+      const sms = buildCleanerAlertMessage(kind, long, '2026-12-19T17:00:00.000Z').smsBody;
+      assert.ok(sms.length <= 280, `${kind} text is ${sms.length} characters`);
+      assert.match(sms, /2026-12-20, 11:00 AM - 3:00 PM · \$140/);
+      if (kind !== 'instant_booking') assert.match(sms, /by Dec 19, 12:00 PM ET/);
+    }
   });
 });

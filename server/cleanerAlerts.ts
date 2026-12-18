@@ -52,13 +52,51 @@ function formatDeadline(iso?: string): string {
   });
 }
 
+function clip(value: string | undefined, max: number): string {
+  const text = (value || '').trim().replace(/\s+/g, ' ');
+  return text.length > max ? `${text.slice(0, max - 1).trimEnd()}…` : text;
+}
+
+/** Text messages are cut at 280 characters, so names are shortened to keep the key facts. */
+export const CLEANER_SMS_MAX = 280;
+
+function buildSmsBody(
+  kind: CleanerAlertKind,
+  job: JobForAlert,
+  price: string,
+  deadline: string
+): string {
+  const host = clip(job.hostName, 24) || 'A host';
+  const place = [clip(job.propertyName, 30), clip(job.town, 20)].filter(Boolean).join(' in ') || 'a property';
+  const when = [clip(job.scheduledDate, 12), clip(job.timeWindow, 20)].filter(Boolean).join(', ');
+  const details = [when, price].filter(Boolean).join(' · ');
+  const detailText = details ? ` (${details})` : '';
+  const replyBy = deadline ? ` Accept or pass by ${deadline} ET in LINX.` : ' Open LINX to respond.';
+  let text: string;
+  switch (kind) {
+    case 'instant_booking':
+      text = `LINX: ${host} booked you to clean ${place}${detailText}. See LINX for details.`;
+      break;
+    case 'direct_request':
+      text = `LINX: ${host} asked you to clean ${place}${detailText}.${replyBy}`;
+      break;
+    case 'offer':
+      text = `LINX: ${host} picked you for ${place}${detailText}.${replyBy}`;
+      break;
+    case 'backup_request':
+      text = `LINX: Your turn as backup cleaner for ${place}${detailText}.${replyBy}`;
+      break;
+  }
+  return text.length > CLEANER_SMS_MAX ? `${text.slice(0, CLEANER_SMS_MAX - 1)}…` : text;
+}
+
 /** Builds the subject and body for a cleaner alert. Exported for tests. */
 export function buildCleanerAlertMessage(
   kind: CleanerAlertKind,
   job: JobForAlert,
   acceptanceExpiresAt?: string,
   priceOverride?: number
-): { subject: string; body: string } {
+): { subject: string; body: string; smsBody: string } {
   const place = [job.propertyName, job.town].filter(Boolean).join(' in ') || 'a property';
   const when = formatWhen(job);
   const price = formatPrice(job, priceOverride);
@@ -67,27 +105,32 @@ export function buildCleanerAlertMessage(
   const deadline = formatDeadline(acceptanceExpiresAt || job.acceptanceExpiresAt);
   const replyBy = deadline ? ` Please accept or pass by ${deadline} ET.` : '';
   const host = (job.hostName || '').trim() || 'A host';
+  const smsBody = buildSmsBody(kind, job, price, deadline);
 
   switch (kind) {
     case 'instant_booking':
       return {
         subject: `New booking: ${job.propertyName || 'cleaning'}`,
         body: `LINX: ${host} booked you to clean ${place}${detailText}. It's on your schedule now. Open LINX for the details.`,
+        smsBody,
       };
     case 'direct_request':
       return {
         subject: `New cleaning request: ${job.propertyName || 'cleaning'}`,
         body: `LINX: ${host} asked you to clean ${place}${detailText}.${replyBy} Open LINX to respond.`,
+        smsBody,
       };
     case 'offer':
       return {
         subject: `You got an offer: ${job.propertyName || 'cleaning'}`,
         body: `LINX: ${host} picked you for ${place}${detailText}.${replyBy} Open LINX to accept.`,
+        smsBody,
       };
     case 'backup_request':
       return {
         subject: `Backup request: ${job.propertyName || 'cleaning'}`,
         body: `LINX: You're a backup cleaner for ${place}${detailText}, and it's your turn.${replyBy} Open LINX to respond.`,
+        smsBody,
       };
   }
 }
@@ -112,7 +155,7 @@ export async function sendCleanerWorkAlert(params: {
     const job = (snap.data() || {}) as JobForAlert;
     const cleanerId = params.cleanerId || job.invitedCleanerId || '';
     if (!cleanerId) return;
-    const { subject, body } = buildCleanerAlertMessage(
+    const { subject, body, smsBody } = buildCleanerAlertMessage(
       params.kind,
       job,
       params.acceptanceExpiresAt,
@@ -127,7 +170,7 @@ export async function sendCleanerWorkAlert(params: {
       recipientUid: cleanerId,
       event: 'new_work',
       subject,
-      smsBody: body,
+      smsBody,
       emailBody: body,
     });
   } catch {
