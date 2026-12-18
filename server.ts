@@ -89,6 +89,7 @@ import {
   runScheduledIcalSyncSweep,
   syncPropertyIcalOnBackend,
 } from './server/icalSyncService.ts';
+import { startBackgroundSweeps } from './server/backgroundSweeps.ts';
 import { getPublicStats } from './server/publicStatsService.ts';
 import {
   assertCleanerPayoutReady,
@@ -1592,8 +1593,17 @@ async function startServer() {
       .catch((err) => console.error('Payout readiness backfill failed:', err));
   });
 
+  // Railway has no cron, so run expiries, backup hand-offs and calendar
+  // re-checks on timers inside the server.
+  const stopBackgroundSweeps = startBackgroundSweeps({
+    getDb: getAdminFirestore,
+    runExpiry: (db) => runExpirationSweep(new AdminExpirationAdapter(db), {}),
+    runIcal: (db) => runScheduledIcalSyncSweep(db),
+  });
+
   const shutdown = (signal: string) => {
     console.log(`Received ${signal}; closing LINX API server gracefully...`);
+    stopBackgroundSweeps();
     httpServer.close(() => {
       process.exit(0);
     });
