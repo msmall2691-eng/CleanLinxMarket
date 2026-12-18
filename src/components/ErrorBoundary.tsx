@@ -76,7 +76,7 @@ export class ErrorBoundary extends React.Component<
             <button
               type="button"
               onClick={() => window.location.reload()}
-              className="px-5 py-2.5 text-sm font-semibold text-cta-ink bg-cta rounded-xl hover:bg-[#1E293B] active:scale-[0.98] transition-all cursor-pointer"
+              className="px-5 py-2.5 text-sm font-semibold text-cta-ink bg-cta rounded-xl hover:bg-cta-hover active:scale-[0.98] transition-all cursor-pointer"
             >
               Reload LINX
             </button>

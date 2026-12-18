@@ -40,41 +40,49 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Default: Nordic Frost (Airy Futuristic Glass + Glacier Cobalt) */
+/* Default: Cobalt Glow (warm stone, cobalt, a small apricot touch) */
 :root,
 [data-theme="coastal-snow"] {
-  --linx-canvas: #F1F5FB;
-  --linx-surface: rgba(255, 255, 255, 0.72);
+  --linx-canvas: #F4F2EE;
+  --linx-surface: rgba(255, 255, 255, 0.78);
   --linx-surface-solid: #FFFFFF;
-  --linx-surface-subtle: rgba(246, 249, 255, 0.62);
-  --linx-surface-muted: rgba(226, 235, 248, 0.64);
-  --linx-ink: #0B1220;
-  --linx-ink-secondary: #3E4F69;
-  --linx-ink-muted: #56657A;
-  --linx-line: rgba(148, 163, 184, 0.30);
-  --linx-line-strong: rgba(100, 116, 139, 0.42);
-  --linx-line-soft: rgba(148, 163, 184, 0.16);
-  --linx-accent: #0057DB;
-  --linx-accent-hover: #0047B3;
-  --linx-accent-soft: rgba(0, 87, 219, 0.09);
-  --linx-accent-line: rgba(0, 87, 219, 0.28);
-  --linx-accent-ring: rgba(0, 87, 219, 0.18);
-  --linx-cta: #0B1220;
-  --linx-cta-hover: #1E293B;
+  --linx-surface-subtle: rgba(250, 249, 246, 0.70);
+  --linx-surface-muted: rgba(234, 231, 224, 0.70);
+  --linx-ink: #121212;
+  --linx-ink-secondary: #3F434C;
+  --linx-ink-muted: #555A66;
+  --linx-line: rgba(160, 152, 138, 0.30);
+  --linx-line-strong: rgba(120, 113, 101, 0.42);
+  --linx-line-soft: rgba(160, 152, 138, 0.16);
+  --linx-accent: #2F55F4;
+  --linx-accent-2: #7A5CFA;
+  --linx-accent-hover: #2444D6;
+  --linx-accent-soft: rgba(47, 85, 244, 0.09);
+  --linx-accent-line: rgba(47, 85, 244, 0.28);
+  --linx-accent-ring: rgba(47, 85, 244, 0.18);
+  --linx-cta: #2F55F4;
+  --linx-cta-hover: #2444D6;
   --linx-cta-ink: #FFFFFF;
-  --linx-focal: rgba(11, 18, 32, 0.90);
-  --linx-focal-border: rgba(148, 197, 255, 0.24);
-  --linx-focal-glow: rgba(14, 165, 233, 0.34);
-  --linx-glass: rgba(241, 245, 251, 0.74);
+  --linx-cta-shadow: 0 12px 28px -10px rgba(47, 85, 244, 0.45);
+  --linx-focal: rgba(18, 18, 18, 0.94);
+  --linx-focal-border: rgba(244, 242, 238, 0.16);
+  --linx-focal-glow: rgba(47, 85, 244, 0.40);
+  --linx-glass: rgba(244, 242, 238, 0.76);
   --linx-glass-highlight: rgba(255, 255, 255, 0.85);
-  --linx-ambient-a: rgba(56, 189, 248, 0.18);
-  --linx-ambient-b: rgba(0, 102, 255, 0.12);
-  --linx-card-shadow: 0 1px 2px rgba(11, 18, 32, 0.04), 0 16px 40px -18px rgba(15, 23, 42, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.85);
+  --linx-ambient-a: rgba(47, 85, 244, 0.16);
+  --linx-ambient-b: rgba(122, 92, 250, 0.12);
+  --linx-warm: #F28C38;
+  --linx-warm-line: #F7B57A;
+  --linx-warm-soft: #FFE9D6;
+  --linx-warm-ink: #9A4A12;
+  --linx-card-shadow: 0 1px 2px rgba(18, 18, 18, 0.04), 0 10px 30px -12px rgba(18, 18, 18, 0.10), inset 0 1px 0 rgba(255, 255, 255, 0.85);
   --linx-glow-shadow: 0 0 0 1px var(--linx-accent-line), 0 14px 36px -14px var(--linx-accent-ring), inset 0 1px 0 rgba(255, 255, 255, 0.9);
 }
 
 /* Harbor Mist (Cerulean Atlantic Glass) */
 [data-theme="kennebunk-harbor"] {
+  --linx-accent-2: var(--linx-accent);
+  --linx-cta-shadow: 0 12px 30px -10px rgba(11, 18, 32, 0.4);
   --linx-canvas: #EEF5F9;
   --linx-surface: rgba(255, 255, 255, 0.72);
   --linx-surface-solid: #FFFFFF;
@@ -107,6 +115,8 @@
 
 /* Sea-Glass (Soft Botanical Mineral Glass) */
 [data-theme="cape-spruce"] {
+  --linx-accent-2: var(--linx-accent);
+  --linx-cta-shadow: 0 12px 30px -10px rgba(11, 18, 32, 0.4);
   --linx-canvas: #EFF5F3;
   --linx-surface: rgba(255, 255, 255, 0.72);
   --linx-surface-solid: #FFFFFF;
@@ -139,6 +149,8 @@
 
 /* Obsidian Glass (Smoked Dark Spatial Mode + Ice Cyan) */
 [data-theme="obsidian-focus"] {
+  --linx-accent-2: var(--linx-accent);
+  --linx-cta-shadow: 0 12px 30px -10px rgba(11, 18, 32, 0.4);
   --linx-canvas: #050912;
   --linx-surface: rgba(15, 23, 42, 0.62);
   --linx-surface-solid: #0D1526;
@@ -171,6 +183,8 @@
 
 /* Deep Astral (Midnight Glass + Electric Indigo) */
 [data-theme="midnight-cove"] {
+  --linx-accent-2: var(--linx-accent);
+  --linx-cta-shadow: 0 12px 30px -10px rgba(11, 18, 32, 0.4);
   --linx-canvas: #070B19;
   --linx-surface: rgba(17, 24, 48, 0.64);
   --linx-surface-solid: #0F1730;
@@ -538,6 +552,40 @@
   font-family: var(--font-display);
   letter-spacing: var(--linx-hero-tracking);
   text-wrap: balance;
+  position: relative;
+  z-index: 0;
+}
+
+/* The accent word in the hero: cobalt-to-violet text over a soft apricot underline */
+.linx-hero-accent {
+  position: relative;
+  color: var(--linx-accent);
+}
+
+@supports ((-webkit-background-clip: text) or (background-clip: text)) {
+  .linx-hero-accent {
+    background-image: linear-gradient(100deg, var(--linx-accent), var(--linx-accent-2, var(--linx-accent)));
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+}
+
+.linx-hero-accent::after {
+  content: "";
+  position: absolute;
+  left: 0.02em;
+  right: 0.06em;
+  bottom: 0.06em;
+  height: 0.16em;
+  border-radius: 6px;
+  background: var(--linx-warm-line, #F7B57A);
+  opacity: 0.85;
+  z-index: -1;
+}
+
+.linx-cta-glow {
+  box-shadow: var(--linx-cta-shadow, 0 12px 30px -10px rgba(11, 18, 32, 0.4));
 }
 
 .linx-wordmark {

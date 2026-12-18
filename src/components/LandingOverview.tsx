@@ -332,14 +332,14 @@ export function LandingOverview({
         <div className="max-w-[1160px] mx-auto px-6 pt-10 pb-10 sm:pt-14 sm:pb-12 lg:pt-16 lg:pb-14 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
           <div className="lg:col-span-6 space-y-5">
             <p className="inline-flex items-center gap-2 rounded-full bg-accent-soft border border-accent-line/60 px-3.5 py-1.5 text-xs font-semibold uppercase tracking-[0.14em] text-accent">
-              <span aria-hidden="true" className="w-1.5 h-1.5 rounded-full bg-accent" />
+              <span aria-hidden="true" className="w-1.5 h-1.5 rounded-full bg-[var(--linx-warm)]" />
               The Cleaning Marketplace
             </p>
 
-            <h1 className="linx-hero-title text-[clamp(2.75rem,5.4vw,4.25rem)] leading-[0.98] font-semibold text-ink">
+            <h1 className="linx-hero-title text-[clamp(2.9rem,6vw,4.75rem)] leading-[0.96] font-extrabold text-ink">
               <span className="hero-word inline-block" style={{ animationDelay: '0.1s' }}>Cleaning,</span>
               <br />
-              <span className="hero-word inline-block text-accent" style={{ animationDelay: '0.2s' }}>connected.</span>
+              <span className="hero-word inline-block linx-hero-accent" style={{ animationDelay: '0.2s' }}>connected.</span>
             </h1>
 
             <p className="font-display text-lg sm:text-2xl font-semibold text-ink leading-snug">
@@ -355,7 +355,7 @@ export function LandingOverview({
                 <button
                   type="button"
                   onClick={() => onOpenPersona(defaultSignedInPersona)}
-                  className="inline-flex items-center gap-2.5 px-6 py-3.5 text-sm font-semibold text-cta-ink bg-cta hover:bg-cta-hover rounded-full shadow-[0_12px_30px_-10px_rgba(11,18,32,0.4)] active:scale-[0.98] transition-all whitespace-nowrap cursor-pointer"
+                  className="inline-flex items-center gap-2.5 px-6 py-3.5 text-sm font-semibold text-cta-ink bg-cta hover:bg-cta-hover rounded-full linx-cta-glow active:scale-[0.98] transition-all whitespace-nowrap cursor-pointer"
                 >
                   <span>Open Your Workspace</span>
                   <ArrowRight className="w-4 h-4" aria-hidden="true" />
@@ -365,7 +365,7 @@ export function LandingOverview({
                   <button
                     type="button"
                     onClick={() => onOpenAuthModal('signup', 'residential')}
-                    className="inline-flex items-center gap-2.5 px-6 py-3.5 text-sm font-semibold text-cta-ink bg-cta hover:bg-cta-hover rounded-full shadow-[0_12px_30px_-10px_rgba(11,18,32,0.4)] active:scale-[0.98] transition-all whitespace-nowrap cursor-pointer"
+                    className="inline-flex items-center gap-2.5 px-6 py-3.5 text-sm font-semibold text-cta-ink bg-cta hover:bg-cta-hover rounded-full linx-cta-glow active:scale-[0.98] transition-all whitespace-nowrap cursor-pointer"
                   >
                     <span>I need a cleaner</span>
                     <ArrowRight className="w-4 h-4" aria-hidden="true" />
@@ -640,7 +640,7 @@ export function LandingOverview({
               style={{ transitionDelay: `${valuePillars.delays[i]}ms` }}
             >
             <div className="soft-card soft-card-hover h-full rounded-3xl p-5 sm:p-6 flex flex-row sm:flex-col items-start gap-4 sm:gap-3">
-              <span className="w-11 h-11 rounded-2xl bg-accent-soft text-accent flex items-center justify-center shrink-0">
+              <span className={`w-11 h-11 rounded-2xl flex items-center justify-center shrink-0 ${i === 1 ? 'bg-[var(--linx-warm-soft)] text-[var(--linx-warm-ink)]' : 'bg-accent-soft text-accent'}`}>
                 <pillar.icon className="w-5 h-5" aria-hidden="true" />
               </span>
               <div className="space-y-1.5 sm:space-y-2">
@@ -979,7 +979,7 @@ export function LandingOverview({
             />
             <div className="relative space-y-5">
               <div className="space-y-2">
-                <p className="inline-flex rounded-full bg-white/10 border border-white/15 px-3 py-1 text-xs font-semibold text-[#7DD3FC]">Short-Term Rental Add-On</p>
+                <p className="inline-flex rounded-full bg-white/10 border border-white/15 px-3 py-1 text-xs font-semibold text-[var(--linx-warm-line)]">Short-Term Rental Add-On</p>
                 <p className="text-sm text-slate-300">
                   Host software subscription · $0 booking fees
                 </p>
@@ -992,11 +992,11 @@ export function LandingOverview({
               </p>
               <ul className="space-y-2.5 text-sm text-slate-200 border-t border-white/10 pt-5">
                 <li className="flex items-start gap-2.5">
-                  <Check className="w-4 h-4 text-[#7DD3FC] shrink-0 mt-0.5" aria-hidden="true" />
+                  <Check className="w-4 h-4 text-[var(--linx-warm-line)] shrink-0 mt-0.5" aria-hidden="true" />
                   <span>Replaces per-booking host fees—$0 booking surcharge on synced turnovers</span>
                 </li>
                 <li className="flex items-start gap-2.5">
-                  <Check className="w-4 h-4 text-[#7DD3FC] shrink-0 mt-0.5" aria-hidden="true" />
+                  <Check className="w-4 h-4 text-[var(--linx-warm-line)] shrink-0 mt-0.5" aria-hidden="true" />
                   <span>Airbnb/VRBO iCal &amp; Google Calendar auto-sync, locked door codes &amp; SMS alerts included</span>
                 </li>
               </ul>

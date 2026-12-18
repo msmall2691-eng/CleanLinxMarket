@@ -60,18 +60,18 @@ export interface ThemePreset {
 export const THEME_PRESETS: ThemePreset[] = [
   {
     id: 'coastal-snow',
-    name: 'Nordic Frost',
-    vibe: 'Ice glass · Cobalt',
+    name: 'Cobalt Glow',
+    vibe: 'Warm stone · Cobalt',
     mode: 'light',
-    swatches: ['#F1F5FB', '#0B1220', '#0066FF'],
-    defaultAccentHex: '#0066FF',
-    chartPalette: ['#0B1220', '#0066FF', '#0D9488', '#EA580C', '#94A3B8'],
-    chartPaid: '#0B1220',
-    chartPending: '#0066FF',
-    chartGrid: '#E8EFF8',
-    chartAxis: '#D5E1F0',
-    chartTick: '#64748B',
-    chartCursor: '#F5F8FD',
+    swatches: ['#F4F2EE', '#121212', '#2F55F4'],
+    defaultAccentHex: '#2F55F4',
+    chartPalette: ['#121212', '#2F55F4', '#0D9488', '#F28C38', '#A39E94'],
+    chartPaid: '#121212',
+    chartPending: '#2F55F4',
+    chartGrid: '#ECE9E3',
+    chartAxis: '#DDD8CF',
+    chartTick: '#6B6F79',
+    chartCursor: '#F8F7F4',
   },
   {
     id: 'kennebunk-harbor',
@@ -344,6 +344,7 @@ const ThemeContext = createContext<ThemeContextValue | null>(null);
 
 const ACCENT_VAR_NAMES = [
   '--linx-accent',
+  '--linx-accent-2',
   '--linx-accent-hover',
   '--linx-accent-soft',
   '--linx-accent-line',
@@ -387,6 +388,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     if (activeAccentOption) {
       const tokens = isDark ? activeAccentOption.dark : activeAccentOption.light;
       root.style.setProperty('--linx-accent', tokens.accent);
+      root.style.setProperty('--linx-accent-2', tokens.accent);
       root.style.setProperty('--linx-accent-hover', tokens.hover);
       root.style.setProperty('--linx-accent-soft', tokens.soft);
       root.style.setProperty('--linx-accent-line', tokens.line);
