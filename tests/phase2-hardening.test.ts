@@ -1687,6 +1687,18 @@ describe('Stripe webhook retries and bank payments', () => {
     assert.equal(store.get('jobs/job_pay')?.paymentStatus, 'captured');
   });
 
+  test('an old paid report never undoes a refund', async () => {
+    const store = seed();
+    store.set('jobs/job_pay', { ...store.get('jobs/job_pay'), paymentStatus: 'refunded', status: 'paid' });
+    const db = makeFakeDb(store);
+    await handleVerifiedStripeEvent(
+      db,
+      sessionEvent('evt_8', 'checkout.session.completed', { payment_status: 'paid', metadata: paidMeta, payment_intent: 'pi_1' })
+    );
+    assert.equal(store.get('jobs/job_pay')?.paymentStatus, 'refunded');
+    assert.equal(store.has('ledgerEntries/led_job_pay_job_payout'), false);
+  });
+
   test('a tip is recorded once even when the webhook and the return page both report it', async () => {
     const store = seed();
     const db = makeFakeDb(store);

@@ -736,6 +736,8 @@ function mapStripeSubscriptionStatus(status: string): StripeSubscriptionStatus {
 }
 
 /** Marks a job paid from a finished card checkout. Safe to call more than once. */
+const PAYMENT_ALREADY_SETTLED = new Set(['captured', 'refunded', 'partially_refunded', 'disputed']);
+
 async function applyJobPaymentCaptured(
   db: Firestore,
   jobId: string,
@@ -746,7 +748,9 @@ async function applyJobPaymentCaptured(
   await db.runTransaction(async (tx) => {
     const jobSnap = await tx.get(jobRef);
     const job = fromAdminSnapshot<Job>(jobSnap);
-    if (!job || job.paymentStatus === 'captured') return;
+    // Already paid, or paid and then refunded or disputed: an old or repeated
+    // "paid" report must not undo that.
+    if (!job || PAYMENT_ALREADY_SETTLED.has(String(job.paymentStatus || ''))) return;
 
     const hostSnap = await tx.get(db.collection('users').doc(job.hostId));
     const hostAccount = fromAdminSnapshot<UserAccount>(hostSnap);
@@ -897,7 +901,7 @@ async function markJobPaymentFailed(db: Firestore, jobId: string): Promise<void>
   await db.runTransaction(async (tx) => {
     const job = fromAdminSnapshot<Job>(await tx.get(jobRef));
     if (!job) return;
-    if (job.paymentStatus === 'captured' || job.paymentStatus === 'refunded' || job.paymentStatus === 'partially_refunded') {
+    if (PAYMENT_ALREADY_SETTLED.has(String(job.paymentStatus || ''))) {
       return;
     }
     tx.update(jobRef, {
