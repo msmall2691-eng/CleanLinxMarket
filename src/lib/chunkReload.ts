@@ -19,7 +19,9 @@ export function reloadOnceForNewVersion(): boolean {
     if (Date.now() - last < RELOAD_WINDOW_MS) return false;
     sessionStorage.setItem(RELOAD_KEY, String(Date.now()));
   } catch {
-    // sessionStorage can be blocked; reload anyway, the browser stops real loops.
+    // sessionStorage is blocked, so we can't remember that we already reloaded.
+    // Don't reload; the error screen offers a manual "Reload Linx" button instead.
+    return false;
   }
   window.location.reload();
   return true;
