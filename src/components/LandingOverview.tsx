@@ -1,12 +1,16 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type MouseEvent } from 'react';
 import {
   ArrowRight,
   Check,
+  Home,
   Menu,
+  Search,
+  Sparkles,
   X,
 } from 'lucide-react';
-import { HeroMatchDemo } from './landing/HeroMatchDemo';
-import { FeatureTiles } from './landing/FeatureTiles';
+import { AppScreen } from './landing/AppScreens';
+import { AudiencePage } from './landing/AudiencePage';
+import { JobMapShowcase } from './landing/JobMapShowcase';
 import { LiveNumbersRow } from './landing/LiveNumbersRow';
 import { QuickQuote } from './landing/QuickQuote';
 import {
@@ -31,6 +35,32 @@ import { FaqSection } from './landing/FaqSection';
 import { LinxMark } from './brand/LinxMark';
 
 type Audience = 'host' | 'cleaner';
+
+// The public site has four pages. There is no router, so each one is a plain
+// path that the server already sends to the app (see the catch-all in server.ts).
+type LandingPage = 'home' | 'hosts' | 'cleaners' | 'pricing';
+
+const PAGE_PATHS: Record<LandingPage, string> = {
+  home: '/',
+  hosts: '/hosts',
+  cleaners: '/cleaners',
+  pricing: '/pricing',
+};
+
+function pageFromPath(pathname: string): LandingPage {
+  const path = pathname.replace(/\/+$/, '').toLowerCase();
+  if (path === '/hosts') return 'hosts';
+  if (path === '/cleaners') return 'cleaners';
+  if (path === '/pricing') return 'pricing';
+  return 'home';
+}
+
+const PAGE_TITLES: Record<LandingPage, string> = {
+  home: 'LINX · Cleaning, connected',
+  hosts: 'LINX for hosts and homeowners',
+  cleaners: 'LINX for cleaners',
+  pricing: 'LINX pricing',
+};
 
 // Each claim here is backed by the app: ID approval is enforced before booking
 // (bookingEligibility + marketplaceService), payments run on Stripe Checkout and
@@ -80,10 +110,43 @@ export function LandingOverview({
     return () => window.clearTimeout(t);
   }, [pricing.isVisible]);
 
-  // Which visitor the page is tuned for: the hero switch picks hosts or cleaners.
-  const [audience, setAudience] = useState<Audience>('host');
-  const showHost = audience === 'host';
-  const showCleaner = audience === 'cleaner';
+  // Which of the four public pages is showing, kept in step with the address bar.
+  const [page, setPage] = useState<LandingPage>(() =>
+    typeof window === 'undefined' ? 'home' : pageFromPath(window.location.pathname)
+  );
+  useEffect(() => {
+    const onPop = () => setPage(pageFromPath(window.location.pathname));
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, []);
+  useEffect(() => {
+    document.title = PAGE_TITLES[page];
+  }, [page]);
+  const goTo = (next: LandingPage, anchor?: string) => {
+    setMobileMenuOpen(false);
+    const url = PAGE_PATHS[next] + (anchor ? `#${anchor}` : '');
+    if (window.location.pathname + window.location.hash !== url) {
+      window.history.pushState(null, '', url);
+    }
+    setPage(next);
+    window.requestAnimationFrame(() => {
+      const target = anchor ? document.getElementById(anchor) : null;
+      if (target) target.scrollIntoView({ block: 'start' });
+      else window.scrollTo({ top: 0 });
+    });
+  };
+  const pageLink = (next: LandingPage, anchor?: string) => ({
+    href: PAGE_PATHS[next] + (anchor ? `#${anchor}` : ''),
+    onClick: (e: MouseEvent<HTMLAnchorElement>) => {
+      if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+      e.preventDefault();
+      goTo(next, anchor);
+    },
+  });
+
+  // The pricing page shows the host and cleaner plans side by side.
+  const showHost = true;
+  const showCleaner = true;
 
   // Shrink the sticky header once the page has scrolled a little.
   const [scrolled, setScrolled] = useState(false);
@@ -117,7 +180,7 @@ export function LandingOverview({
     return () => io.disconnect();
   }, []);
 
-  const startForAudience = () => {
+  const startAs = (audience: Audience) => {
     if (audience === 'cleaner') {
       if (isSignedIn) onOpenPersona('cleaner');
       else onOpenAuthModal('signup', 'cleaner');
@@ -147,7 +210,7 @@ export function LandingOverview({
           }`}
         >
           <a
-            href="#top"
+            {...pageLink('home')}
             className="inline-flex items-center gap-2.5 whitespace-nowrap shrink-0"
           >
             <LinxMark
@@ -164,24 +227,22 @@ export function LandingOverview({
             aria-label="Primary"
             className="hidden md:flex items-center gap-8 text-sm font-medium text-ink-secondary"
           >
-            <a
-              href="#how-it-works"
-              className="hover:text-ink transition-colors whitespace-nowrap shrink-0"
-            >
-              How It Works
-            </a>
-            <a
-              href="#pricing"
-              className="hover:text-ink transition-colors whitespace-nowrap shrink-0"
-            >
-              Pricing
-            </a>
-            <a
-              href="#faq"
-              className="hover:text-ink transition-colors whitespace-nowrap shrink-0"
-            >
-              FAQ
-            </a>
+            {([
+              ['hosts', 'For hosts'],
+              ['cleaners', 'For cleaners'],
+              ['pricing', 'Pricing'],
+            ] as const).map(([target, label]) => (
+              <a
+                key={target}
+                {...pageLink(target)}
+                aria-current={page === target ? 'page' : undefined}
+                className={`transition-colors whitespace-nowrap shrink-0 ${
+                  page === target ? 'text-ink' : 'hover:text-ink'
+                }`}
+              >
+                {label}
+              </a>
+            ))}
           </nav>
 
           <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
@@ -232,15 +293,16 @@ export function LandingOverview({
               aria-label="Menu"
               className="md:hidden absolute left-4 right-4 top-full mt-2 rounded-3xl glass-panel p-2 shadow-[0_24px_48px_-24px_rgba(15,23,42,0.45)] flex flex-col text-base font-medium text-ink"
             >
-              {[
-                ['#how-it-works', 'How it works'],
-                ['#pricing', 'Pricing'],
-                ['#faq', 'FAQ'],
-              ].map(([href, label]) => (
+              {([
+                ['home', 'Home'],
+                ['hosts', 'For hosts'],
+                ['cleaners', 'For cleaners'],
+                ['pricing', 'Pricing'],
+              ] as const).map(([target, label]) => (
                 <a
-                  key={href}
-                  href={href}
-                  onClick={() => setMobileMenuOpen(false)}
+                  key={target}
+                  {...pageLink(target)}
+                  aria-current={page === target ? 'page' : undefined}
                   className="px-4 py-3 rounded-2xl hover:bg-surface-subtle"
                 >
                   {label}
@@ -299,106 +361,118 @@ export function LandingOverview({
       )}
 
       <main id="main" tabIndex={-1} className="focus:outline-none">
-      {/* Hero: who LINX connects, a Host/Cleaner switch, and a live sample of the app */}
-      <section id="top" className="relative scroll-mt-20 overflow-x-clip">
-        <div className="max-w-[1160px] mx-auto px-6 pt-8 pb-10 sm:pt-12 sm:pb-12 grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
-          <div className="lg:col-span-6 space-y-5">
-            <div
-              role="group"
-              aria-label="Show LINX for"
-              className="inline-flex rounded-full bg-surface-solid/80 border border-line p-1 shadow-2xs"
-            >
-              {([
-                ['host', "I'm a host"],
-                ['cleaner', "I'm a cleaner"],
-              ] as const).map(([value, label]) => (
-                <button
-                  key={value}
-                  type="button"
-                  aria-pressed={audience === value}
-                  aria-controls="how-it-works pricing"
-                  onClick={() => setAudience(value)}
-                  className={`min-h-10 px-4 sm:px-5 rounded-full text-sm font-semibold transition-colors cursor-pointer whitespace-nowrap ${
-                    audience === value
-                      ? 'bg-accent text-white shadow-xs'
-                      : 'text-ink-secondary hover:text-ink'
-                  }`}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
+      {page === 'home' && (
+        <>
+          {/* Hero: what LINX is, two ways in, and a few floating app screens */}
+          <section id="top" className="relative scroll-mt-20 overflow-x-clip">
+            <div className="max-w-[1160px] mx-auto px-6 pt-8 pb-6 sm:pt-12 grid grid-cols-1 lg:grid-cols-2 gap-8 lg:gap-10 items-center lg:min-h-[560px]">
+              <div className="space-y-6 text-center lg:text-left">
+                <h1 className="linx-hero-title text-[clamp(3rem,6.6vw,5.4rem)] leading-[0.95] font-extrabold text-ink">
+                  <span className="hero-word inline-block" style={{ animationDelay: '0.1s' }}>Cleaning,</span>
+                  <br />
+                  <span className="hero-word inline-block linx-grad-text" style={{ animationDelay: '0.2s' }}>connected.</span>
+                </h1>
 
-            <h1 className="linx-hero-title text-[clamp(2.9rem,6vw,4.75rem)] leading-[0.96] font-extrabold text-ink">
-              <span className="hero-word inline-block" style={{ animationDelay: '0.1s' }}>Cleaning,</span>
-              <br />
-              <span className="hero-word inline-block linx-hero-accent" style={{ animationDelay: '0.2s' }}>connected.</span>
-            </h1>
-
-            <p className="font-display text-lg sm:text-2xl font-semibold text-ink leading-snug max-w-[30ch]">
-              LINX connects property owners and rental hosts with trusted local cleaners.
-            </p>
-
-            <p key={audience} className="audience-swap text-[15px] sm:text-base text-ink-secondary leading-relaxed max-w-[46ch]">
-              {audience === 'host'
-                ? 'Browse ID-checked cleaners near your home or rental, book in a few taps, and see every clean in one place.'
-                : `Browse open cleaning jobs near you, claim the ones that fit your week, and keep ${cleanerKeepPct}% of each job plus all tips.`}
-            </p>
-
-            <div ref={heroCtaRef} className="pt-1 flex flex-wrap items-center gap-3">
-              <button
-                type="button"
-                onClick={startForAudience}
-                className="inline-flex items-center gap-2.5 px-6 py-3.5 text-sm font-semibold text-cta-ink bg-cta hover:bg-cta-hover rounded-full linx-cta-glow active:scale-[0.98] transition-all whitespace-nowrap cursor-pointer"
-              >
-                <span>
-                  {isSignedIn
-                    ? audience === 'cleaner'
-                      ? 'Browse jobs'
-                      : 'Find a cleaner'
-                    : audience === 'cleaner'
-                      ? 'Find work'
-                      : 'Find a cleaner'}
-                </span>
-                <ArrowRight className="w-4 h-4" aria-hidden="true" />
-              </button>
-              <a
-                href="#pricing"
-                className="inline-flex items-center gap-2 px-6 py-3.5 text-sm font-semibold text-ink bg-surface-solid hover:bg-surface-subtle border border-line rounded-full shadow-2xs transition-colors whitespace-nowrap"
-              >
-                {audience === 'cleaner' ? 'How pay works' : 'See pricing'}
-              </a>
-              {isSignedIn && (
-                <p className="text-xs text-ink-muted basis-full">
-                  Signed in as{' '}
-                  <strong className="font-semibold text-ink">{userDisplayName || 'Member'}</strong>
+                <p className="text-lg sm:text-xl text-ink-secondary leading-relaxed max-w-[26rem] mx-auto lg:mx-0">
+                  Book a local cleaner, or find cleaning work near you.
                 </p>
-              )}
+
+                <div ref={heroCtaRef} className="flex flex-wrap items-center justify-center lg:justify-start gap-3">
+                  <button
+                    type="button"
+                    onClick={() => startAs('host')}
+                    className="inline-flex items-center gap-2.5 px-6 py-3.5 text-[15px] font-semibold text-cta-ink bg-cta hover:bg-cta-hover rounded-full linx-cta-glow active:scale-[0.98] transition-all whitespace-nowrap cursor-pointer"
+                  >
+                    <Search className="w-4 h-4" aria-hidden="true" />
+                    I need a cleaner
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => startAs('cleaner')}
+                    className="inline-flex items-center gap-2.5 px-6 py-3.5 text-[15px] font-semibold text-ink bg-glass backdrop-blur-xl hover:bg-surface-subtle border border-line rounded-full shadow-2xs transition-colors whitespace-nowrap cursor-pointer"
+                  >
+                    <Sparkles className="w-4 h-4 text-accent" aria-hidden="true" />
+                    I&apos;m a cleaner
+                  </button>
+                </div>
+
+                {isSignedIn && (
+                  <p className="text-xs text-ink-muted">
+                    Signed in as{' '}
+                    <strong className="font-semibold text-ink">{userDisplayName || 'Member'}</strong>
+                  </p>
+                )}
+
+                <ul className="flex flex-wrap justify-center lg:justify-start gap-x-4 gap-y-2 text-xs font-medium text-ink-secondary">
+                  {TRUST_POINTS.slice(0, 3).map((point) => (
+                    <li key={point.title} className="inline-flex items-center gap-1.5">
+                      <point.icon className="w-4 h-4 text-accent" aria-hidden="true" />
+                      {point.title}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+
+              <div className="linx-screen-stack" aria-hidden="true">
+                <div className="linx-screen-card linx-tilt-a linx-float">
+                  <AppScreen screen="find" />
+                </div>
+                <div className="linx-screen-card linx-tilt-b linx-float linx-float-late">
+                  <AppScreen screen="ready" />
+                </div>
+                <div className="linx-screen-card linx-tilt-c linx-float">
+                  <AppScreen screen="sched" />
+                </div>
+              </div>
             </div>
+          </section>
 
-            <ul className="flex flex-wrap gap-x-4 gap-y-2 pt-1 text-xs font-medium text-ink-secondary">
-              {TRUST_POINTS.slice(0, 3).map((point) => (
-                <li key={point.title} className="inline-flex items-center gap-1.5">
-                  <point.icon className="w-4 h-4 text-accent" aria-hidden="true" />
-                  {point.title}
-                </li>
-              ))}
-            </ul>
-          </div>
+          <LiveNumbersRow />
 
-          <div id="how-it-works" className="lg:col-span-6 pb-4 scroll-mt-24">
-            <HeroMatchDemo role={audience} />
-          </div>
-        </div>
-      </section>
+          <JobMapShowcase />
 
-      <LiveNumbersRow />
+          {/* Two doors: everything else lives on its own page */}
+          <section aria-label="Learn more" className="max-w-[860px] mx-auto px-6 pt-2 pb-10 grid grid-cols-1 sm:grid-cols-2 gap-4">
+            {([
+              ['hosts', Home, 'For hosts', 'Book, track, relax.'],
+              ['cleaners', Sparkles, 'For cleaners', 'Claim jobs, get paid.'],
+            ] as const).map(([target, Icon, title, line]) => (
+              <a
+                key={target}
+                {...pageLink(target)}
+                className="group flex items-center gap-4 rounded-[28px] p-5 sm:p-6 bg-glass backdrop-blur-2xl border border-white/90 dark:border-white/10 shadow-[0_30px_60px_-36px_rgba(15,23,32,0.4)] transition-transform hover:-translate-y-1 motion-reduce:transition-none"
+              >
+                <span className="grid place-items-center w-12 h-12 shrink-0 rounded-2xl bg-accent-soft text-accent">
+                  <Icon className="w-5 h-5" aria-hidden="true" />
+                </span>
+                <span className="flex-1 min-w-0">
+                  <b className="block font-display text-[22px] font-extrabold tracking-tight text-ink">{title}</b>
+                  <span className="text-sm text-ink-secondary">{line}</span>
+                </span>
+                <ArrowRight className="w-5 h-5 text-accent transition-transform group-hover:translate-x-1" aria-hidden="true" />
+              </a>
+            ))}
+          </section>
+        </>
+      )}
 
-      {/* One bento grid of glass tiles: small previews of what the app does */}
-      <section aria-label="What LINX does" className="max-w-[1120px] mx-auto px-6 pt-2">
-        <FeatureTiles role={audience} />
-      </section>
+      {(page === 'hosts' || page === 'cleaners') && (
+        <AudiencePage
+          kind={page}
+          startLabel={
+            page === 'hosts'
+              ? 'I need a cleaner'
+              : isSignedIn
+                ? 'Browse jobs'
+                : "I'm a cleaner"
+          }
+          onStart={() => startAs(page === 'hosts' ? 'host' : 'cleaner')}
+          onOpenOther={() => goTo(page === 'hosts' ? 'cleaners' : 'hosts')}
+        />
+      )}
 
+      {page === 'pricing' && (
+        <>
       {/* Transparent Pricing: Clear Separation of Subscriptions vs. Transaction Fees */}
       <section
         id="pricing"
@@ -418,9 +492,7 @@ export function LandingOverview({
 
         <div
           ref={pricing.ref}
-          className={`grid grid-cols-1 gap-5 items-stretch ${
-            audience === 'host' ? 'md:grid-cols-2 max-w-3xl mx-auto audience-swap' : 'max-w-md mx-auto audience-swap'
-          }`}
+          className="grid grid-cols-1 md:grid-cols-3 gap-5 items-stretch max-w-[1040px] mx-auto"
         >
           {/* Homeowners */}
           {showHost && (
@@ -559,10 +631,12 @@ export function LandingOverview({
           )}
         </div>
 
-        <QuickQuote role={audience} onStart={startForAudience} />
+        <QuickQuote role="host" onStart={() => startAs('host')} />
       </section>
 
       <FaqSection />
+        </>
+      )}
       </main>
 
       {/* Footer: who it is for, the company, and how to reach us */}
@@ -570,7 +644,7 @@ export function LandingOverview({
         <div className="max-w-[1160px] mx-auto px-6">
           <div className="grid gap-10 grid-cols-2 md:grid-cols-[1.4fr_1fr_1fr_1fr]">
             <div className="col-span-2 md:col-span-1 space-y-3">
-              <a href="#top" className="inline-flex items-center gap-2.5">
+              <a {...pageLink('home')} className="inline-flex items-center gap-2.5">
                 <LinxMark className="w-8 h-8 rounded-xl" />
                 <span className="linx-wordmark text-lg font-semibold text-ink">LINX</span>
               </a>
@@ -614,12 +688,12 @@ export function LandingOverview({
                   </button>
                 </li>
                 <li>
-                  <a href="#how-it-works" className="hover:text-ink transition-colors">
+                  <a {...pageLink('hosts')} className="hover:text-ink transition-colors">
                     How it works
                   </a>
                 </li>
                 <li>
-                  <a href="#pricing" className="hover:text-ink transition-colors">
+                  <a {...pageLink('pricing')} className="hover:text-ink transition-colors">
                     Pricing
                   </a>
                 </li>
@@ -650,7 +724,7 @@ export function LandingOverview({
                   </button>
                 </li>
                 <li>
-                  <a href="#faq" className="hover:text-ink transition-colors">
+                  <a {...pageLink('pricing', 'faq')} className="hover:text-ink transition-colors">
                     FAQ
                   </a>
                 </li>
@@ -716,10 +790,10 @@ export function LandingOverview({
       >
         <button
           type="button"
-          onClick={startForAudience}
+          onClick={() => startAs('host')}
           className="w-full inline-flex items-center justify-center gap-2 min-h-12 rounded-full bg-cta text-cta-ink text-sm font-semibold linx-cta-glow active:scale-[0.98] transition-transform cursor-pointer"
         >
-          {isSignedIn ? (audience === 'cleaner' ? 'Browse jobs' : 'Find a cleaner') : 'Get started'}
+          {isSignedIn ? 'Find a cleaner' : 'I need a cleaner'}
           <ArrowRight className="w-4 h-4" aria-hidden="true" />
         </button>
       </div>

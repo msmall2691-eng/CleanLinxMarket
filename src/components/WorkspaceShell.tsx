@@ -133,7 +133,8 @@ import {
   CleanerCockpitBento,
   HostCockpitBento,
 } from './CockpitBentoStrip';
-import { DayRouteCard } from './cleaner/DayRouteCard';
+import { JobHouseThumb } from './cleaner/JobHouseThumb';
+import { UpcomingJobsCard } from './cleaner/UpcomingJobsCard';
 import {
   BackgroundCheckModal,
   clearBackgroundCheckRecord,
@@ -2377,9 +2378,9 @@ export function WorkspaceShell({
         )}
         {/* CLEANER: OPEN JOB BOARD COCKPIT */}
         {activeView === 'cleaner' && cleanerTab === 'board' && (
-          // Flex column so phones can show the open jobs before the overview tiles.
+          // Open jobs come first, then the cleaner's own schedule, then the overview tiles.
           <div className="flex flex-col gap-6">
-            <div className="order-last md:order-none empty:hidden">
+            <div className="order-last empty:hidden">
               <CleanerCockpitBento
                 netYtd={cleanerNetYtd}
                 matchingOpenCount={filteredOpenJobs.length}
@@ -2414,15 +2415,6 @@ export function WorkspaceShell({
                 }}
               />
             </div>
-
-            <DayRouteCard
-              jobs={assignedJobs}
-              homeTown={cleanerProfile?.homeTown}
-              onSelectJob={(job) => {
-                setCleanerTab('my_jobs');
-                setSelectedJobId(job.id);
-              }}
-            />
 
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <h1 className="font-display text-2xl sm:text-3xl leading-tight font-semibold text-ink">
@@ -2744,6 +2736,8 @@ export function WorkspaceShell({
                               selectedJobId === job.id ? 'bg-accent-soft' : 'hover:bg-surface-subtle'
                             }`}
                           >
+                            <div className="flex items-start gap-4 min-w-0 flex-1">
+                            <JobHouseThumb job={job} className="w-20 h-16 sm:w-24 sm:h-20" />
                             <div className="space-y-1.5 min-w-0 flex-1">
                               <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-ink-muted">
                                 <span className="font-semibold text-ink">{job.town}</span>
@@ -2816,6 +2810,7 @@ export function WorkspaceShell({
                                 </p>
                               )}
                             </div>
+                            </div>
 
                             <div className="sm:text-right shrink-0 space-y-0.5 sm:pl-4 sm:border-l border-line-soft">
                               <p className="font-mono tabular-nums text-lg font-semibold text-ink leading-tight">
@@ -2875,6 +2870,18 @@ export function WorkspaceShell({
                   </JobDetailSlot>
                 )}
               </div>
+
+              <UpcomingJobsCard
+                jobs={assignedJobs}
+                onSelectJob={(job) => {
+                  setCleanerTab('my_jobs');
+                  setSelectedJobId(job.id);
+                }}
+                onOpenAll={() => {
+                  setCleanerTab('my_jobs');
+                  setSelectedJobId(null);
+                }}
+              />
             </div>
           )}
 

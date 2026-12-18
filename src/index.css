@@ -682,16 +682,6 @@
   transform: translateY(12px);
 }
 
-/* Home page feature tiles fade up together, one after another, once the grid is on screen */
-.reveal-armed .feature-tiles.is-shown .reveal-base {
-  opacity: 1;
-  transform: none;
-}
-.feature-tiles > :nth-child(2) { transition-delay: 70ms; }
-.feature-tiles > :nth-child(3) { transition-delay: 140ms; }
-.feature-tiles > :nth-child(4) { transition-delay: 210ms; }
-.feature-tiles > :nth-child(5) { transition-delay: 280ms; }
-.feature-tiles > :nth-child(6) { transition-delay: 350ms; }
 
 /* Once a revealed card has finished its entrance, hover lift should feel quick again */
 .reveal-settled.soft-card-hover {
@@ -1044,4 +1034,187 @@
   }
   .linx-rise > :nth-child(2) { animation-delay: 70ms; }
   .linx-rise > :nth-child(3) { animation-delay: 140ms; }
+}
+
+/* ---------------------------------------------------------------
+   Home page B: floating app screens, the 3D job map and the doors
+   --------------------------------------------------------------- */
+.linx-grad-text {
+  color: var(--linx-accent);
+}
+@supports ((-webkit-background-clip: text) or (background-clip: text)) {
+  .linx-grad-text {
+    background-image: linear-gradient(90deg, var(--linx-accent), #38bdf8 60%, #5eead4);
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+}
+
+.linx-float { animation: linx-float 7s ease-in-out infinite; }
+.linx-float-late { animation-delay: -3.5s; }
+@keyframes linx-float { 50% { transform: translateY(-12px); } }
+
+/* Glass card that holds one app screen in the hero stack */
+.linx-screen-card {
+  position: absolute;
+  width: 270px;
+  padding: 16px;
+  border-radius: 28px;
+  background: var(--color-glass);
+  border: 1px solid rgba(255, 255, 255, 0.9);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  box-shadow: 0 40px 70px -36px rgba(15, 23, 32, 0.42);
+}
+.dark .linx-screen-card { border-color: rgba(255, 255, 255, 0.12); }
+.linx-screen-stack { position: relative; height: 540px; }
+.linx-screen-stack .linx-tilt-a { left: 2%; top: 30px; rotate: -6deg; }
+.linx-screen-stack .linx-tilt-b { left: 34%; top: 0; z-index: 2; rotate: 3deg; }
+.linx-screen-stack .linx-tilt-c { left: 52%; top: 230px; rotate: -2deg; }
+@media (max-width: 1023px) {
+  .linx-screen-stack { height: 430px; max-width: 520px; margin: 0 auto; }
+  .linx-screen-stack .linx-screen-card { width: 236px; }
+  .linx-screen-stack .linx-tilt-a { left: 0; top: 10px; }
+  .linx-screen-stack .linx-tilt-b { left: auto; right: 0; top: 90px; }
+  .linx-screen-stack .linx-tilt-c { display: none; }
+}
+
+/* Phone frame on the For hosts and For cleaners pages */
+.linx-phone {
+  background: linear-gradient(160deg, #ffffff, #e6eef5);
+  box-shadow: 0 40px 80px -30px rgba(15, 23, 32, 0.35), 0 0 0 1px rgba(15, 23, 32, 0.06) inset;
+}
+.linx-phone-screen { background: linear-gradient(180deg, #fbfdff, #f2f7fb); }
+.dark .linx-phone { background: linear-gradient(160deg, #233040, #16202b); }
+.dark .linx-phone-screen { background: linear-gradient(180deg, #111a24, #0d151e); }
+
+/* The 3D job map */
+.linx-map-scene {
+  position: relative;
+  height: 520px;
+  perspective: 1600px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.linx-map-fit { transform-style: preserve-3d; }
+.linx-map-plane {
+  position: relative;
+  width: 760px;
+  height: 460px;
+  border-radius: 40px;
+  transform: rotateX(58deg) rotateZ(-32deg);
+  transform-style: preserve-3d;
+  transition: transform 0.6s cubic-bezier(0.2, 0.7, 0.2, 1);
+  background:
+    linear-gradient(rgba(10, 116, 214, 0.07) 1px, transparent 1px) 0 0 / 38px 38px,
+    linear-gradient(90deg, rgba(10, 116, 214, 0.07) 1px, transparent 1px) 0 0 / 38px 38px,
+    linear-gradient(135deg, rgba(255, 255, 255, 0.85), rgba(232, 243, 250, 0.6));
+  border: 1px solid rgba(255, 255, 255, 0.95);
+  box-shadow: 0 60px 90px -40px rgba(15, 23, 32, 0.35), 0 0 0 1px rgba(56, 189, 248, 0.18) inset;
+}
+.dark .linx-map-plane {
+  background:
+    linear-gradient(rgba(56, 189, 248, 0.08) 1px, transparent 1px) 0 0 / 38px 38px,
+    linear-gradient(90deg, rgba(56, 189, 248, 0.08) 1px, transparent 1px) 0 0 / 38px 38px,
+    linear-gradient(135deg, rgba(30, 41, 55, 0.85), rgba(17, 26, 36, 0.7));
+  border-color: rgba(255, 255, 255, 0.1);
+}
+.linx-map-house { position: absolute; width: 70px; height: 70px; transform-style: preserve-3d; }
+.linx-map-house i { position: absolute; display: block; }
+.linx-map-top {
+  inset: 0;
+  transform: translateZ(46px);
+  border-radius: 14px;
+  background: linear-gradient(135deg, #ffffff, #ddeffb);
+  border: 1px solid rgba(255, 255, 255, 0.9);
+}
+.linx-map-front {
+  left: 0;
+  bottom: 0;
+  width: 70px;
+  height: 46px;
+  transform-origin: bottom;
+  transform: rotateX(-90deg);
+  border-radius: 0 0 10px 10px;
+  background: linear-gradient(#b9ddf6, #8cc7ee);
+}
+.linx-map-side {
+  right: 0;
+  top: 0;
+  width: 46px;
+  height: 70px;
+  transform-origin: right;
+  transform: rotateY(90deg);
+  border-radius: 0 10px 10px 0;
+  background: linear-gradient(90deg, #9ed2f2, #cde8f9);
+}
+.linx-map-house.is-open .linx-map-top {
+  background: linear-gradient(135deg, #e6f6ff, #7cc9f3);
+  box-shadow: 0 0 30px rgba(56, 189, 248, 0.9);
+}
+/* Labels turn back toward the viewer so they read flat */
+.linx-map-tag {
+  position: absolute;
+  left: 50%;
+  bottom: 50%;
+  transform: translateZ(120px) rotateZ(32deg) rotateX(-58deg) translateX(-50%);
+  transform-origin: left bottom;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+  padding: 8px 12px;
+  border-radius: 14px;
+  font-size: 13px;
+  color: var(--color-ink);
+  background: var(--color-glass);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border: 1px solid var(--color-line);
+  box-shadow: 0 16px 30px -14px rgba(15, 23, 32, 0.35);
+}
+.linx-map-tag b { font-family: var(--font-display); font-size: 13px; }
+.linx-map-ring {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 70px;
+  height: 70px;
+  margin: -35px 0 0 -35px;
+  border-radius: 50%;
+  border: 3px solid #38bdf8;
+  animation: linx-ping 2.4s ease-out infinite;
+}
+.linx-map-ring-late { animation-delay: -1.2s; }
+@keyframes linx-ping {
+  from { transform: scale(0.6); opacity: 0.9; }
+  to { transform: scale(3); opacity: 0; }
+}
+.linx-map-sample {
+  position: absolute;
+  right: 22px;
+  bottom: 18px;
+  font-style: normal;
+  font-size: 11px;
+  color: var(--color-ink-muted);
+  border: 1px solid var(--color-line);
+  border-radius: 999px;
+  padding: 3px 9px;
+  background: var(--color-surface-solid);
+}
+@media (max-width: 1000px) {
+  .linx-map-scene { height: 420px; }
+  .linx-map-fit { transform: scale(0.72); }
+}
+@media (max-width: 700px) {
+  .linx-map-scene { height: 300px; margin: 0 -24px; }
+  .linx-map-fit { transform: scale(0.46); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .linx-float { animation: none; }
+  .linx-map-ring { animation: none; opacity: 0.4; }
+  .linx-map-plane { transition: none; }
 }
