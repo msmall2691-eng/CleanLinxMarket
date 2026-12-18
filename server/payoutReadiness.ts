@@ -62,6 +62,8 @@ export async function mirrorPayoutReadyToProfile(
   const ref = db.collection('cleanerProfiles').doc(uid);
   const snap = await ref.get();
   if (!snap.exists) return;
+  // With the check switched off, nobody is marked unbookable for payouts.
+  ready = ready || !isPayoutGateEnabled();
   if (snap.get('payoutsReady') === ready) return;
   await ref.set({ payoutsReady: ready, updatedAt: FieldValue.serverTimestamp() }, { merge: true });
 }
@@ -69,15 +71,17 @@ export async function mirrorPayoutReadyToProfile(
 /**
  * One pass over every cleaner profile, filling in payoutsReady from the account.
  * Runs once at server start so profiles made before this flag existed get it.
+ * With the check switched off, every profile is marked ready, so turning the check
+ * off (LINX_REQUIRE_CLEANER_PAYOUTS=false) lets those cleaners be booked again.
  */
 export async function backfillPayoutReadyFlags(db: Firestore): Promise<number> {
   const profiles = await db.collection('cleanerProfiles').select('payoutsReady').get();
   let updated = 0;
   for (const doc of profiles.docs) {
     const accountSnap = await db.collection('users').doc(doc.id).get();
-    const ready = isCleanerPayoutReady(
-      accountSnap.exists ? (accountSnap.data() as UserAccount) : null
-    );
+    const ready =
+      !isPayoutGateEnabled() ||
+      isCleanerPayoutReady(accountSnap.exists ? (accountSnap.data() as UserAccount) : null);
     if (doc.get('payoutsReady') !== ready) {
       await doc.ref.set({ payoutsReady: ready }, { merge: true });
       updated += 1;

@@ -92,7 +92,6 @@ import { getPublicStats } from './server/publicStatsService.ts';
 import {
   assertCleanerPayoutReady,
   backfillPayoutReadyFlags,
-  isPayoutGateEnabled,
 } from './server/payoutReadiness.ts';
 import {
   assertAuthorizedAdmin,
@@ -1563,14 +1562,13 @@ async function startServer() {
 
   const httpServer = app.listen(port, '0.0.0.0', () => {
     console.log(`LINX API server listening on http://0.0.0.0:${port}`);
-    // Fill in each cleaner's payoutsReady flag for profiles made before it existed.
-    if (isPayoutGateEnabled()) {
-      backfillPayoutReadyFlags(getAdminFirestore())
-        .then((n) => {
-          if (n > 0) console.log(`Payout readiness: updated ${n} cleaner profile(s).`);
-        })
-        .catch((err) => console.error('Payout readiness backfill failed:', err));
-    }
+    // Keep each cleaner's payoutsReady flag in step with their account and the
+    // LINX_REQUIRE_CLEANER_PAYOUTS setting (switching the check off clears blocks).
+    backfillPayoutReadyFlags(getAdminFirestore())
+      .then((n) => {
+        if (n > 0) console.log(`Payout readiness: updated ${n} cleaner profile(s).`);
+      })
+      .catch((err) => console.error('Payout readiness backfill failed:', err));
   });
 
   const shutdown = (signal: string) => {

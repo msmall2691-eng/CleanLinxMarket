@@ -17,6 +17,7 @@
  */
 import test, { describe } from 'node:test';
 import assert from 'node:assert/strict';
+import { backfillPayoutReadyFlags } from '../server/payoutReadiness.ts';
 import fs from 'node:fs';
 import path from 'node:path';
 import {
@@ -943,5 +944,47 @@ describe('9. Closing or abandoning the migration prompt', () => {
     assert.equal(WORKSPACE_SRC.includes('FEATURED_MAINE_CLEANERS'), false);
     assert.equal(WORKSPACE_SRC.includes('SEEDED_VERIFIED_REVIEWS'), false);
     assert.equal(WORKSPACE_SRC.includes('isSandbox'), false);
+  });
+});
+
+describe('Payout check can be switched off', () => {
+  function fakeDb(profiles: Record<string, Record<string, unknown>>, users: Record<string, Record<string, unknown>>) {
+    const profileDoc = (id: string) => ({
+      id,
+      get: (field: string) => profiles[id][field],
+      ref: { set: async (d: Record<string, unknown>) => Object.assign(profiles[id], d) },
+    });
+    return {
+      collection: (name: string) =>
+        name === 'cleanerProfiles'
+          ? { select: () => ({ get: async () => ({ docs: Object.keys(profiles).map(profileDoc) }) }) }
+          : { doc: (id: string) => ({ get: async () => ({ exists: Boolean(users[id]), data: () => users[id] }) }) },
+    } as unknown as Parameters<typeof backfillPayoutReadyFlags>[0];
+  }
+
+  test('with the check on, a cleaner without payouts is marked not ready; switching it off clears that', async () => {
+    const prevKey = process.env.STRIPE_SECRET_KEY;
+    const prevGate = process.env.LINX_REQUIRE_CLEANER_PAYOUTS;
+    const profiles: Record<string, Record<string, unknown>> = { c1: {}, c2: {} };
+    const users = {
+      c1: { stripeConnectAccountId: 'acct_1', stripeConnectChargesEnabled: true, stripeConnectPayoutsEnabled: true },
+      c2: {},
+    };
+    try {
+      process.env.STRIPE_SECRET_KEY = 'sk_test_dummy';
+      delete process.env.LINX_REQUIRE_CLEANER_PAYOUTS;
+      await backfillPayoutReadyFlags(fakeDb(profiles, users));
+      assert.equal(profiles.c1.payoutsReady, true);
+      assert.equal(profiles.c2.payoutsReady, false);
+
+      process.env.LINX_REQUIRE_CLEANER_PAYOUTS = 'false';
+      await backfillPayoutReadyFlags(fakeDb(profiles, users));
+      assert.equal(profiles.c2.payoutsReady, true);
+    } finally {
+      if (prevKey === undefined) delete process.env.STRIPE_SECRET_KEY;
+      else process.env.STRIPE_SECRET_KEY = prevKey;
+      if (prevGate === undefined) delete process.env.LINX_REQUIRE_CLEANER_PAYOUTS;
+      else process.env.LINX_REQUIRE_CLEANER_PAYOUTS = prevGate;
+    }
   });
 });
