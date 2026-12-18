@@ -246,9 +246,9 @@ export function BackgroundCheckModal({
             <div
               className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
                 effectiveView === 'verified'
-                  ? 'bg-[#ECFDF5] dark:bg-emerald-950/45 text-[#059669] dark:text-emerald-400'
+                  ? 'bg-[#ECFDF5] dark:bg-emerald-950/45 text-[#047857] dark:text-emerald-400'
                   : effectiveView === 'pending'
-                    ? 'bg-[#FFF7ED] dark:bg-orange-950/45 text-[#EA580C] dark:text-[#FB923C]'
+                    ? 'bg-[#FFF7ED] dark:bg-orange-950/45 text-[#C2410C] dark:text-[#FB923C]'
                     : 'bg-accent-soft text-accent'
               }`}
             >
@@ -320,7 +320,7 @@ export function BackgroundCheckModal({
                     <FileCheck2 className="w-3.5 h-3.5 text-accent shrink-0 mt-0.5" aria-hidden="true" />
                     <span>
                       Shown honestly on your profile &amp; job bids as{' '}
-                      <strong className="font-semibold text-[#059669] dark:text-emerald-400">
+                      <strong className="font-semibold text-[#047857] dark:text-emerald-400">
                         Background check verified
                       </strong>{' '}
                       — never implied if you skip it.
@@ -510,7 +510,7 @@ export function BackgroundCheckModal({
                 )}
                 <div className="px-4 py-3 flex items-center justify-between gap-3">
                   <span className="text-ink-muted">Status</span>
-                  <span className="font-semibold text-[#EA580C] dark:text-[#FB923C]">
+                  <span className="font-semibold text-[#C2410C] dark:text-[#FB923C]">
                     Pending external screening
                   </span>
                 </div>
@@ -541,7 +541,7 @@ export function BackgroundCheckModal({
             <div className="space-y-5">
               <div className="bg-[#ECFDF5] dark:bg-emerald-950/45 border border-[#A7F3D0] dark:border-emerald-800/60 rounded-xl p-4 flex items-start gap-3">
                 <CheckCircle2
-                  className="w-5 h-5 text-[#059669] dark:text-emerald-400 shrink-0 mt-0.5"
+                  className="w-5 h-5 text-[#047857] dark:text-emerald-400 shrink-0 mt-0.5"
                   aria-hidden="true"
                 />
                 <div className="space-y-1">
@@ -559,7 +559,7 @@ export function BackgroundCheckModal({
               <div className="divide-y divide-line-soft border border-line rounded-xl text-xs">
                 <div className="px-4 py-3 flex items-center justify-between gap-3">
                   <span className="text-ink-muted">Badge status</span>
-                  <span className="inline-flex items-center gap-1 font-semibold text-[#059669] dark:text-emerald-400">
+                  <span className="inline-flex items-center gap-1 font-semibold text-[#047857] dark:text-emerald-400">
                     <Check className="w-3.5 h-3.5" aria-hidden="true" />
                     Active &amp; visible to hosts
                   </span>

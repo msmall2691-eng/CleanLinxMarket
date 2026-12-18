@@ -2026,13 +2026,13 @@ export function WorkspaceShell({
               type="button"
               onClick={() => openMessagingDrawer(null)}
               title="In-app Job Messages"
-              aria-label="Open in-app messaging drawer"
+              aria-label={totalUnreadMessages > 0 ? `Chat ${totalUnreadMessages} unread messages` : 'Chat'}
               className="inline-flex items-center justify-center gap-1.5 h-9 px-2.5 xl:px-3 text-xs font-semibold text-ink bg-surface/85 backdrop-blur-md border border-line rounded-full hover:border-accent-line transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
               <MessageSquare className="w-3.5 h-3.5 text-accent" aria-hidden="true" />
               <span className="hidden xl:inline">Chat</span>
               {totalUnreadMessages > 0 && (
-                <span className="font-mono tabular-nums text-[#EA580C] dark:text-[#FB923C] font-bold">
+                <span className="font-mono tabular-nums text-[#C2410C] dark:text-[#FB923C] font-bold">
                   {totalUnreadMessages}
                 </span>
               )}
@@ -2042,12 +2042,20 @@ export function WorkspaceShell({
               <button
                 type="button"
                 onClick={() => setShowBgCheckModal(true)}
-                className={`inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-full active:scale-[0.98] transition-all whitespace-nowrap shrink-0 cursor-pointer ${
+                aria-label={`Background check ${
                   cleanerProfile?.backgroundCheckStatus === 'verified'
-                    ? 'bg-[#ECFDF5]/90 dark:bg-emerald-950/50 border border-[#BBF7D0] dark:border-emerald-800/60 text-[#059669] dark:text-emerald-400 hover:bg-[#DCFCE7] dark:hover:bg-emerald-900/50'
+                    ? 'Verified'
                     : cleanerProfile?.backgroundCheckStatus === 'pending' ||
                         bgCheckRecord?.status === 'pending'
-                      ? 'bg-[#FFF7ED]/90 dark:bg-orange-950/50 border border-[#FED7AA] dark:border-orange-800/60 text-[#C26B12] dark:text-orange-300 hover:bg-[#FFEDD5] dark:hover:bg-orange-900/50'
+                      ? 'Pending'
+                      : 'Screening'
+                }`}
+                className={`inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-full active:scale-[0.98] transition-all whitespace-nowrap shrink-0 cursor-pointer ${
+                  cleanerProfile?.backgroundCheckStatus === 'verified'
+                    ? 'bg-[#ECFDF5]/90 dark:bg-emerald-950/50 border border-[#BBF7D0] dark:border-emerald-800/60 text-[#047857] dark:text-emerald-400 hover:bg-[#DCFCE7] dark:hover:bg-emerald-900/50'
+                    : cleanerProfile?.backgroundCheckStatus === 'pending' ||
+                        bgCheckRecord?.status === 'pending'
+                      ? 'bg-[#FFF7ED]/90 dark:bg-orange-950/50 border border-[#FED7AA] dark:border-orange-800/60 text-[#B45309] dark:text-orange-300 hover:bg-[#FFEDD5] dark:hover:bg-orange-900/50'
                       : 'text-ink bg-surface/85 border border-line hover:border-accent-line'
                 }`}
               >
@@ -2477,7 +2485,7 @@ export function WorkspaceShell({
                                     job.urgency === 'rush'
                                       ? 'text-[#DC2626] dark:text-red-400 font-medium'
                                       : job.urgency === 'same_day'
-                                        ? 'text-[#EA580C] dark:text-[#FB923C] font-medium'
+                                        ? 'text-[#C2410C] dark:text-[#FB923C] font-medium'
                                         : 'text-ink-muted'
                                   }
                                 >
@@ -2629,7 +2637,7 @@ export function WorkspaceShell({
                                 <span
                                   className={
                                     job.status === 'paid'
-                                      ? 'text-[#059669] dark:text-emerald-400 font-semibold'
+                                      ? 'text-[#047857] dark:text-emerald-400 font-semibold'
                                       : 'text-accent font-semibold'
                                   }
                                 >
@@ -2640,7 +2648,7 @@ export function WorkspaceShell({
                                 {jobRev && (
                                   <>
                                     <span aria-hidden="true">·</span>
-                                    <span className="font-mono tabular-nums text-[#EA580C] dark:text-[#FB923C] font-medium">
+                                    <span className="font-mono tabular-nums text-[#C2410C] dark:text-[#FB923C] font-medium">
                                       {jobRev.rating.toFixed(1)} ★
                                     </span>
                                   </>
@@ -2668,7 +2676,7 @@ export function WorkspaceShell({
                                 ${job.agreedPrice > 0 ? job.agreedPrice : job.postedPrice}
                               </p>
                               {(job.tipAmount || 0) > 0 && (
-                                <p className="font-mono tabular-nums text-xs font-semibold text-[#059669] dark:text-emerald-400">
+                                <p className="font-mono tabular-nums text-xs font-semibold text-[#047857] dark:text-emerald-400">
                                   +${Number(job.tipAmount).toFixed(2).replace(/\.00$/, '')} tip
                                 </p>
                               )}
@@ -2985,9 +2993,9 @@ export function WorkspaceShell({
                                 <span
                                   className={
                                     job.status === 'paid'
-                                      ? 'text-[#059669] dark:text-emerald-400 font-semibold'
+                                      ? 'text-[#047857] dark:text-emerald-400 font-semibold'
                                       : job.status === 'completed'
-                                        ? 'text-[#EA580C] dark:text-[#FB923C] font-semibold'
+                                        ? 'text-[#C2410C] dark:text-[#FB923C] font-semibold'
                                         : job.status === 'cancelled'
                                           ? 'text-[#DC2626] dark:text-red-400 font-medium'
                                           : 'text-accent font-semibold'
@@ -3000,7 +3008,7 @@ export function WorkspaceShell({
                                 {job.urgency === 'same_day' && (
                                   <>
                                     <span aria-hidden="true">·</span>
-                                    <span className="text-[#EA580C] dark:text-[#FB923C] font-medium">Same-Day Turnover</span>
+                                    <span className="text-[#C2410C] dark:text-[#FB923C] font-medium">Same-Day Turnover</span>
                                   </>
                                 )}
                                 {job.source === 'airbnb_ical' && (
@@ -3012,7 +3020,7 @@ export function WorkspaceShell({
                                 {jobRev && (
                                   <>
                                     <span aria-hidden="true">·</span>
-                                    <span className="font-mono tabular-nums text-[#EA580C] dark:text-[#FB923C] font-medium">
+                                    <span className="font-mono tabular-nums text-[#C2410C] dark:text-[#FB923C] font-medium">
                                       {jobRev.rating.toFixed(1)} ★ reviewed
                                     </span>
                                   </>
@@ -3048,16 +3056,16 @@ export function WorkspaceShell({
                                 ${job.agreedPrice > 0 ? job.agreedPrice : job.postedPrice}
                               </p>
                               {(job.tipAmount || 0) > 0 && (
-                                <p className="font-mono tabular-nums text-xs font-semibold text-[#059669] dark:text-emerald-400">
+                                <p className="font-mono tabular-nums text-xs font-semibold text-[#047857] dark:text-emerald-400">
                                   +${Number(job.tipAmount).toFixed(2).replace(/\.00$/, '')} tip
                                 </p>
                               )}
                               {job.status === 'completed' ? (
-                                <p className="text-xs font-semibold text-[#EA580C] dark:text-[#FB923C]">
+                                <p className="text-xs font-semibold text-[#C2410C] dark:text-[#FB923C]">
                                   {needsReview ? 'Pay & review →' : 'Pay now →'}
                                 </p>
                               ) : job.status === 'paid' && needsReview ? (
-                                <p className="text-xs font-medium text-[#EA580C] dark:text-[#FB923C]">
+                                <p className="text-xs font-medium text-[#C2410C] dark:text-[#FB923C]">
                                   Leave review →
                                 </p>
                               ) : job.status === 'paid' ? (
@@ -3293,7 +3301,7 @@ export function WorkspaceShell({
                   onClick={() => setInsuredOnlyFilter((v) => !v)}
                   className={`px-3.5 py-2 text-xs sm:text-sm rounded-full border transition-all cursor-pointer flex items-center gap-1.5 whitespace-nowrap ${
                     insuredOnlyFilter
-                      ? 'bg-emerald-500/15 text-[#059669] dark:text-emerald-400 border-emerald-500/50 font-semibold shadow-xs'
+                      ? 'bg-emerald-500/15 text-[#047857] dark:text-emerald-400 border-emerald-500/50 font-semibold shadow-xs'
                       : 'bg-surface-solid/90 backdrop-blur-md border-line text-ink-secondary hover:text-ink hover:border-accent-line'
                   }`}
                   title="Show only cleaners with verified liability insurance and bonding"
@@ -3434,7 +3442,7 @@ export function WorkspaceShell({
                                         {ratingSummary.reviewCount === 1 ? 'review' : 'reviews'})
                                       </span>
                                       <span aria-hidden="true">·</span>
-                                      <span className="text-[#059669] dark:text-emerald-400">
+                                      <span className="text-[#047857] dark:text-emerald-400">
                                         {ratingSummary.wouldRebookPct}% rebook
                                       </span>
                                       <span aria-hidden="true">·</span>
@@ -3490,13 +3498,13 @@ export function WorkspaceShell({
                           <div className="pt-3 border-t border-line-soft space-y-2 text-xs text-ink-muted">
                             <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
                               {cleaner.idVerified && (
-                                <span className="inline-flex items-center gap-1 font-medium text-[#059669] dark:text-emerald-400">
+                                <span className="inline-flex items-center gap-1 font-medium text-[#047857] dark:text-emerald-400">
                                   <ShieldCheck className="w-3.5 h-3.5" aria-hidden="true" />
                                   ID verified
                                 </span>
                               )}
                               {cleaner.backgroundCheckStatus === 'verified' && (
-                                <span className="inline-flex items-center gap-1 font-medium text-[#059669] dark:text-emerald-400">
+                                <span className="inline-flex items-center gap-1 font-medium text-[#047857] dark:text-emerald-400">
                                   <Check className="w-3.5 h-3.5" aria-hidden="true" />
                                   Background checked
                                 </span>

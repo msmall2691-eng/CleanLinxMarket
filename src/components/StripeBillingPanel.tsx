@@ -153,12 +153,12 @@ export function StripeBillingPanel({
                   Direct Bank Payouts (Stripe Connect)
                 </h2>
                 {ready ? (
-                  <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#059669] dark:text-emerald-400">
+                  <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#047857] dark:text-emerald-400">
                     <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
                     Payouts Active
                   </span>
                 ) : (
-                  <span className="text-xs font-semibold text-[#EA580C] dark:text-[#FB923C]">
+                  <span className="text-xs font-semibold text-[#C2410C] dark:text-[#FB923C]">
                     {configured ? 'Setup Required' : 'Stripe Keys Pending on Server'}
                   </span>
                 )}
@@ -203,7 +203,7 @@ export function StripeBillingPanel({
         </div>
 
         {connectStatus && connectStatus.connected && !ready && (
-          <p className="text-xs text-[#C26B12] dark:text-orange-300 bg-[#FFF7ED] dark:bg-orange-950/40 border border-[#FED7AA] dark:border-orange-800/50 rounded-xl px-3.5 py-2.5">
+          <p className="text-xs text-[#B45309] dark:text-orange-300 bg-[#FFF7ED] dark:bg-orange-950/40 border border-[#FED7AA] dark:border-orange-800/50 rounded-xl px-3.5 py-2.5">
             Your Stripe Express account is created, but Stripe still needs identity or bank details
             before automatic transfers activate. Click &ldquo;Set Up Bank Payouts&rdquo; to finish.
           </p>
@@ -255,7 +255,7 @@ export function StripeBillingPanel({
               <span
                 className={`text-xs font-semibold ${
                   hasActiveSub
-                    ? 'text-[#059669] dark:text-emerald-400'
+                    ? 'text-[#047857] dark:text-emerald-400'
                     : 'text-ink-muted'
                 }`}
               >

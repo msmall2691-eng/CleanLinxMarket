@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { useDialogA11y } from '../hooks/useDialogA11y';
 import {
   ArrowRight,
   Check,
@@ -72,6 +73,7 @@ export function AuthModal({
   onRetrySessionVerification,
   onSignOutAndRetry,
 }: AuthModalProps) {
+  const dialogRef = useDialogA11y<HTMLDivElement>(onClose);
   const [mode, setMode] = useState<AuthModalMode>(initialMode);
   const [roleChoice, setRoleChoice] = useState<AccountRole>(
     initialRole === 'cleaner' ? 'cleaner' : 'customer'
@@ -159,6 +161,7 @@ export function AuthModal({
 
   return (
     <div
+      ref={dialogRef}
       role="dialog"
       aria-modal="true"
       aria-label={mode === 'signup' ? 'Create your Linx account' : 'Sign in to Linx'}

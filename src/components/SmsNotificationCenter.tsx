@@ -320,7 +320,7 @@ export function SmsInboxModal({
               </p>
 
               {liveNotice && (
-                <p className="text-xs font-medium text-[#059669] dark:text-emerald-400">
+                <p className="text-xs font-medium text-[#047857] dark:text-emerald-400">
                   {liveNotice}
                 </p>
               )}
@@ -485,7 +485,7 @@ export function SmsInboxModal({
                     </p>
 
                     <div className="flex items-center justify-between gap-2 text-xs">
-                      <span className="inline-flex items-center gap-1 text-[#059669] dark:text-emerald-400 font-semibold">
+                      <span className="inline-flex items-center gap-1 text-[#047857] dark:text-emerald-400 font-semibold">
                         <Check className="w-3 h-3" aria-hidden="true" />
                         Delivered to {item.recipientPhone}
                       </span>

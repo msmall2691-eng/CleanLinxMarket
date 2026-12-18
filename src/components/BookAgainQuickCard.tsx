@@ -306,7 +306,7 @@ export function BookAgainQuickCard({
         <div className="mx-5 mb-4 px-4 py-3 bg-[#ECFDF5] dark:bg-emerald-950/45 border border-[#A7F3D0] dark:border-emerald-800/60 rounded-xl flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-start gap-2.5 min-w-0">
             <CheckCircle2
-              className="w-4 h-4 text-[#059669] dark:text-emerald-400 shrink-0 mt-0.5"
+              className="w-4 h-4 text-[#047857] dark:text-emerald-400 shrink-0 mt-0.5"
               aria-hidden="true"
             />
             <p className="text-xs text-[#065F46] dark:text-emerald-200 leading-relaxed">
@@ -324,7 +324,7 @@ export function BookAgainQuickCard({
             <button
               type="button"
               onClick={() => onViewBookedJob(confirmation.jobId)}
-              className="text-xs font-semibold text-[#059669] dark:text-emerald-400 hover:text-[#047857] dark:hover:text-emerald-300 underline underline-offset-2 whitespace-nowrap cursor-pointer"
+              className="text-xs font-semibold text-[#047857] dark:text-emerald-400 hover:text-[#047857] dark:hover:text-emerald-300 underline underline-offset-2 whitespace-nowrap cursor-pointer"
             >
               View Job
             </button>
@@ -332,7 +332,7 @@ export function BookAgainQuickCard({
               type="button"
               onClick={() => setConfirmation(null)}
               aria-label="Dismiss booking confirmation"
-              className="p-1 text-[#059669] dark:text-emerald-400 hover:text-[#047857] dark:hover:text-emerald-300 cursor-pointer"
+              className="p-1 text-[#047857] dark:text-emerald-400 hover:text-[#047857] dark:hover:text-emerald-300 cursor-pointer"
             >
               <X className="w-3.5 h-3.5" aria-hidden="true" />
             </button>

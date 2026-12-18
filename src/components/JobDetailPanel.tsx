@@ -791,7 +791,7 @@ export function JobDetailPanel({
             <span
               className={
                 job.status === 'paid'
-                  ? 'text-[#059669] dark:text-emerald-400 font-medium'
+                  ? 'text-[#047857] dark:text-emerald-400 font-medium'
                   : job.status === 'cancelled' || job.status === 'expired'
                     ? 'text-[#DC2626] dark:text-red-400 font-medium'
                     : 'text-accent font-medium'
@@ -1185,7 +1185,7 @@ export function JobDetailPanel({
                   <div className="pt-2.5 border-t border-accent-line/60 space-y-2.5">
                     <div className="flex items-center justify-between gap-2 text-xs">
                       <span className="font-semibold text-ink">Add tip (optional)</span>
-                      <span className="text-xs text-[#059669] dark:text-emerald-400 font-medium">
+                      <span className="text-xs text-[#047857] dark:text-emerald-400 font-medium">
                         100% to cleaner · $0 fee
                       </span>
                     </div>
@@ -1645,7 +1645,7 @@ export function JobDetailPanel({
             <p className="text-xs text-ink-muted">
               Cleaner net ({100 - job.platformFeePct}%{existingTip > 0 ? ' + tip' : ''})
             </p>
-            <p className="font-mono tabular-nums text-lg font-semibold text-[#059669] dark:text-emerald-400 mt-0.5">
+            <p className="font-mono tabular-nums text-lg font-semibold text-[#047857] dark:text-emerald-400 mt-0.5">
               ${cleanerNet.toFixed(2)}
             </p>
           </div>
@@ -1737,7 +1737,7 @@ export function JobDetailPanel({
         {(job.guestCheckoutNote || job.notes) && (
           <div className="space-y-2">
             {job.guestCheckoutNote && (
-              <p className="text-xs text-[#EA580C] dark:text-[#FB923C] font-medium bg-[#FFF7ED] dark:bg-orange-950/45 border border-[#FED7AA] dark:border-orange-800/60 rounded-lg px-3.5 py-2">
+              <p className="text-xs text-[#C2410C] dark:text-[#FB923C] font-medium bg-[#FFF7ED] dark:bg-orange-950/45 border border-[#FED7AA] dark:border-orange-800/60 rounded-lg px-3.5 py-2">
                 {job.guestCheckoutNote}
               </p>
             )}
@@ -1819,7 +1819,7 @@ export function JobDetailPanel({
                     className="bg-surface-subtle border border-line rounded-lg px-3 py-2 space-y-1"
                   >
                     <div className="flex items-center justify-between gap-2 text-xs">
-                      <span className="font-medium text-[#059669] dark:text-emerald-400">
+                      <span className="font-medium text-[#047857] dark:text-emerald-400">
                         {formatSmsEventLabel(sms.event)}
                       </span>
                       <span className="font-mono tabular-nums text-ink-muted">

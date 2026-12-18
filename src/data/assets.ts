@@ -1,15 +1,46 @@
 import heroCottageImg from '../assets/images/hero_maine_cottage_1796825714085.jpg';
-import coastalLighthouseImg from '../assets/images/new_england_lighthouse_1796999312598.jpg';
+import lighthouse800 from '../assets/images/web/coastal-lighthouse-800.webp';
+import lighthouse1200 from '../assets/images/web/coastal-lighthouse-1200.webp';
+import kitchen800 from '../assets/images/web/room-kitchen-800.webp';
+import kitchen1200 from '../assets/images/web/room-kitchen-1200.webp';
+import bathroom800 from '../assets/images/web/room-bathroom-800.webp';
+import bathroom1200 from '../assets/images/web/room-bathroom-1200.webp';
+import living800 from '../assets/images/web/room-living-800.webp';
+import living1200 from '../assets/images/web/room-living-1200.webp';
+import mudroom800 from '../assets/images/web/room-mudroom-800.webp';
+import mudroom1200 from '../assets/images/web/room-mudroom-1200.webp';
+
+/** A photo with a small and a large WebP version, so phones download the small one. */
+export interface ResponsivePhoto {
+  src: string;
+  srcSet: string;
+  width: number;
+  height: number;
+}
+
+function photo(small: string, large: string): ResponsivePhoto {
+  return { src: large, srcSet: `${small} 800w, ${large} 1200w`, width: 1200, height: 896 };
+}
+
+/** Compressed landing page photos (WebP, 800px and 1200px wide). */
+export const PHOTOS = {
+  coastalLighthouse: photo(lighthouse800, lighthouse1200),
+  roomKitchen: photo(kitchen800, kitchen1200),
+  roomLiving: photo(living800, living1200),
+  roomBathroom: photo(bathroom800, bathroom1200),
+  roomMudroom: photo(mudroom800, mudroom1200),
+} as const;
 
 export const ASSETS = {
   heroCottage: heroCottageImg,
-  coastalLighthouse: coastalLighthouseImg,
+  coastalLighthouse: lighthouse1200,
+  // Portraits keep their original paths: cleaner profiles may have saved these URLs.
   marenPortrait: '/src/assets/images/cleaner_maren_portrait_1796825715236.jpg',
   devonPortrait: '/src/assets/images/cleaner_devon_portrait_1796825715229.jpg',
   sofiaPortrait: '/src/assets/images/cleaner_sofia_portrait_1796825715311.jpg',
   turnoverBedroom: '/src/assets/images/turnover_coastal_bedroom_1796825715997.jpg',
-  roomKitchen: '/src/assets/images/room_kitchen_focus_1796844982107.jpg',
-  roomBathroom: '/src/assets/images/room_bathroom_focus_1796844982267.jpg',
-  roomLiving: '/src/assets/images/room_living_focus_1796844982546.jpg',
-  roomMudroom: '/src/assets/images/room_mudroom_entry_1796844983247.jpg',
+  roomKitchen: kitchen1200,
+  roomBathroom: bathroom1200,
+  roomLiving: living1200,
+  roomMudroom: mudroom1200,
 } as const;

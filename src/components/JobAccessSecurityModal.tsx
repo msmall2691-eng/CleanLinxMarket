@@ -428,7 +428,7 @@ export function JobAccessSecurityModal({
         {/* Body Content */}
         <div className="p-6 max-h-[calc(85vh-200px)] overflow-y-auto space-y-5">
           {saveSuccessNotice && (
-            <div className="p-3 bg-emerald-500/10 border border-emerald-500/30 rounded-xl flex items-center gap-2 text-xs font-semibold text-emerald-600 dark:text-emerald-400">
+            <div className="p-3 bg-emerald-500/10 border border-emerald-500/30 rounded-xl flex items-center gap-2 text-xs font-semibold text-emerald-700 dark:text-emerald-400">
               <Check className="w-4 h-4" />
               <span>{saveSuccessNotice}</span>
             </div>

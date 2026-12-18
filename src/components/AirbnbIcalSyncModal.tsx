@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { useDialogA11y } from '../hooks/useDialogA11y';
 import {
   AlertTriangle,
   Calendar,
@@ -75,6 +76,7 @@ export function AirbnbIcalSyncModal({
   onOpenGoogleCalendarModal,
   onClose,
 }: AirbnbIcalSyncModalProps) {
+  const dialogRef = useDialogA11y<HTMLDivElement>(onClose);
   const rentalProperties = useMemo(() => {
     const str = properties.filter((p) => p.propertyType === 'airbnb_str');
     return str.length > 0 ? str : properties;
@@ -312,6 +314,7 @@ export function AirbnbIcalSyncModal({
 
   return (
     <div
+      ref={dialogRef}
       role="dialog"
       aria-modal="true"
       aria-label="Airbnb & iCal Sync Configuration"
@@ -657,7 +660,7 @@ export function AirbnbIcalSyncModal({
                                 </span>
                                 <div className="flex items-center gap-2 text-xs">
                                   {alreadyScheduled ? (
-                                    <span className="inline-flex items-center gap-1 font-semibold text-[#059669] dark:text-emerald-400">
+                                    <span className="inline-flex items-center gap-1 font-semibold text-[#047857] dark:text-emerald-400">
                                       <Check className="w-3 h-3" aria-hidden="true" />
                                       Already scheduled
                                     </span>
@@ -665,7 +668,7 @@ export function AirbnbIcalSyncModal({
                                     <span
                                       className={
                                         evt.sameDayFlip
-                                          ? 'font-semibold text-[#EA580C] dark:text-[#FB923C]'
+                                          ? 'font-semibold text-[#C2410C] dark:text-[#FB923C]'
                                           : 'text-ink-muted'
                                       }
                                     >

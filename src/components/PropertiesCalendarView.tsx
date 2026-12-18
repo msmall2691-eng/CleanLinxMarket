@@ -544,7 +544,7 @@ export function PropertiesCalendarView({
               <Calendar
                 className={`w-3.5 h-3.5 ${
                   googleCalendarConnected
-                    ? 'text-[#059669] dark:text-emerald-400'
+                    ? 'text-[#047857] dark:text-emerald-400'
                     : 'text-accent'
                 }`}
                 aria-hidden="true"
@@ -626,7 +626,7 @@ export function PropertiesCalendarView({
           </span>
           <span>
             <strong className="text-ink">Cleaners:</strong>{' '}
-            <span className="font-mono tabular-nums text-emerald-600 dark:text-emerald-400 font-semibold">
+            <span className="font-mono tabular-nums text-emerald-700 dark:text-emerald-400 font-semibold">
               90% + 100% tips
             </span>
           </span>
@@ -798,7 +798,7 @@ export function PropertiesCalendarView({
               <div>
                 <p className="text-xs font-semibold text-ink">
                   Instant Cleaning Cost Estimate:{' '}
-                  <span className="font-mono tabular-nums text-emerald-600 dark:text-emerald-400 font-semibold text-sm">
+                  <span className="font-mono tabular-nums text-emerald-700 dark:text-emerald-400 font-semibold text-sm">
                     ${addFormQuote.recommendedUsd}
                   </span>
                   <span className="text-ink-muted font-normal ml-2 font-mono text-xs">
@@ -929,7 +929,7 @@ export function PropertiesCalendarView({
                       <span className="font-mono tabular-nums font-semibold text-ink">
                         Rate ${prop.defaultPrice}
                       </span>
-                      <span className="font-mono tabular-nums text-emerald-600 dark:text-emerald-400">
+                      <span className="font-mono tabular-nums text-emerald-700 dark:text-emerald-400">
                         (Cleaner nets ${propPricing.cleanerNetUsd})
                       </span>
                     </div>
@@ -975,7 +975,7 @@ export function PropertiesCalendarView({
                         ))}
                       </select>
                       {prop.propertyType === 'airbnb_str' && prop.icalConnected && (
-                        <span className="inline-flex items-center gap-1 text-[#059669] dark:text-emerald-400 font-semibold">
+                        <span className="inline-flex items-center gap-1 text-[#047857] dark:text-emerald-400 font-semibold">
                           <Check className="w-3.5 h-3.5" aria-hidden="true" />
                           Airbnb calendar connected {prop.lastSyncedAt ? `· synced ${prop.lastSyncedAt}` : ''}
                         </span>
@@ -984,7 +984,7 @@ export function PropertiesCalendarView({
                         <span
                           className={`inline-flex items-center gap-1 font-semibold ${
                             gcalRule.autoSyncEnabled
-                              ? 'text-[#059669] dark:text-emerald-400'
+                              ? 'text-[#047857] dark:text-emerald-400'
                               : 'text-ink-muted'
                           }`}
                         >
@@ -1417,7 +1417,7 @@ export function PropertiesCalendarView({
                           <p className="text-xs font-semibold text-ink-muted">
                             Cleaner Take-Home (90%)
                           </p>
-                          <p className="font-mono tabular-nums text-xl font-bold text-emerald-600 dark:text-emerald-400">
+                          <p className="font-mono tabular-nums text-xl font-bold text-emerald-700 dark:text-emerald-400">
                             ${editPricing.cleanerNetUsd}
                           </p>
                           <p className="text-xs font-mono tabular-nums text-ink-muted">
@@ -1520,7 +1520,7 @@ export function PropertiesCalendarView({
                                     <span
                                       className={
                                         evt.sameDayFlip
-                                          ? 'text-[#EA580C] dark:text-[#FB923C] font-semibold'
+                                          ? 'text-[#C2410C] dark:text-[#FB923C] font-semibold'
                                           : 'text-ink-muted'
                                       }
                                     >

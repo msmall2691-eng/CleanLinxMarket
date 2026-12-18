@@ -260,6 +260,32 @@ export async function fetchAdminOverview(): Promise<AdminOverviewResponse> {
   });
 }
 
+export type AdminFunnelPath = 'residential' | 'str_host' | 'cleaner' | 'unspecified';
+export type AdminFunnelPathCounts = Record<AdminFunnelPath, number>;
+
+export interface AdminFunnelDay {
+  date: string;
+  landingViews: number;
+  pathSelected: AdminFunnelPathCounts;
+  signupStarted: AdminFunnelPathCounts;
+  signupCompleted: AdminFunnelPathCounts;
+}
+
+export interface AdminFunnelResponse {
+  days: number;
+  from: string;
+  to: string;
+  timeZone: string;
+  totals: Omit<AdminFunnelDay, 'date'>;
+  daily: AdminFunnelDay[];
+}
+
+export async function fetchAdminFunnel(days = 30): Promise<AdminFunnelResponse> {
+  return apiFetchJson<AdminFunnelResponse>(`/api/admin/analytics/funnel?days=${encodeURIComponent(String(days))}`, {
+    method: 'GET',
+  });
+}
+
 export async function fetchAdminVerifications(): Promise<{ queue: AdminVerificationQueueItem[] }> {
   return apiFetchJson<{ queue: AdminVerificationQueueItem[] }>('/api/admin/verifications', {
     method: 'GET',

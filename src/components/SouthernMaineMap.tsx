@@ -332,14 +332,14 @@ function TownCleanersPin({
                     </span>
                   </div>
                   <p className="text-xs text-[#71717A] flex flex-wrap items-center gap-x-2">
-                    <span className="inline-flex items-center gap-0.5 text-[#059669]">
+                    <span className="inline-flex items-center gap-0.5 text-[#047857]">
                       <ShieldCheck className="w-3 h-3" aria-hidden="true" />
                       {c.idVerified ? 'ID verified' : 'ID unverified'}
                     </span>
                     <span>·</span>
                     <span>
                       {c.backgroundCheckStatus === 'verified' ? (
-                        <span className="inline-flex items-center gap-0.5 text-[#059669]">
+                        <span className="inline-flex items-center gap-0.5 text-[#047857]">
                           <Check className="w-3 h-3" aria-hidden="true" />
                           BG check
                         </span>

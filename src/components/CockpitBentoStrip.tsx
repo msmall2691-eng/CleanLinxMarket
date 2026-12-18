@@ -375,7 +375,7 @@ export function HostCockpitBento({
                     active
                       ? 'text-cta-ink'
                       : info?.hasSameDay
-                        ? 'text-[#EA580C] dark:text-[#FB923C]'
+                        ? 'text-[#C2410C] dark:text-[#FB923C]'
                         : hasJobs
                           ? 'text-accent'
                           : 'text-ink-muted opacity-50'
@@ -656,7 +656,7 @@ export function CleanerCockpitBento({
                       ? 'text-cta-ink'
                       : isOff
                         ? 'text-ink-muted'
-                        : 'text-[#059669] dark:text-emerald-400'
+                        : 'text-[#047857] dark:text-emerald-400'
                   }`}
                 >
                   {isOff ? 'Off' : 'Open'}
