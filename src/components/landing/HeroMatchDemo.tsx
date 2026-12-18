@@ -1,0 +1,214 @@
+import { useEffect, useRef, useState } from 'react';
+import { Check, Search } from 'lucide-react';
+import { FIELD_LIMITS } from '../../types/linx';
+import { CleanerKitIcon, HomeHostIcon } from './LinxIcons';
+import { LinxMark } from '../brand/LinxMark';
+
+/**
+ * The home page hero demo. A host browses cleaners near a rental and books one;
+ * a cleaner browses open jobs nearby and claims one. A strip at the top shows
+ * LINX joining the two sides. Sample data only: names, towns and prices are
+ * made up, and the $170 turnover matches the sample used in BookingDemo.
+ *
+ * The first row slowly steps through its states (ask, waiting, confirmed).
+ * Under reduced motion it holds on "confirmed". It pauses when off screen.
+ */
+export type HeroDemoRole = 'host' | 'cleaner';
+
+const STEP_MS = [2200, 1600, 2600] as const;
+const STATIC_STEP = 2;
+
+const JOB_PRICE = 170;
+const CLEANER_KEEPS = Math.round((JOB_PRICE * (100 - FIELD_LIMITS.flatCleanerFeePct)) / 100);
+
+const CLEANERS = [
+  { initials: 'SM', name: 'Sarah M.', where: 'Biddeford · 6 mi', detail: 'Turnovers, deep cleans', price: `$${JOB_PRICE}` },
+  { initials: 'JR', name: 'Jess R.', where: 'Saco · 8 mi', detail: 'Home cleans, turnovers', price: '$180' },
+  { initials: 'AL', name: 'Ana L.', where: 'Wells · 11 mi', detail: 'Turnovers, laundry', price: '$165' },
+] as const;
+
+const JOBS = [
+  { title: 'Beach Road Suite', where: 'Kennebunk · 2 bd / 1 ba', when: 'Sat 10 AM to 4 PM', keep: `$${CLEANER_KEEPS}` },
+  { title: 'Pine Street Cottage', where: 'Saco · 3 bd / 2 ba', when: 'Sun 11 AM to 3 PM', keep: '$198' },
+  { title: 'Harbor Loft', where: 'Portland · 1 bd / 1 ba', when: 'Mon 10 AM to 2 PM', keep: '$117' },
+] as const;
+
+export function HeroMatchDemo({ role }: { role: HeroDemoRole }) {
+  const rootRef = useRef<HTMLDivElement>(null);
+  const [step, setStep] = useState(0);
+  const [animate, setAnimate] = useState(false);
+  const [onScreen, setOnScreen] = useState(true);
+
+  useEffect(() => {
+    const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)');
+    const update = () => {
+      const allowed = !reduce?.matches;
+      setAnimate(allowed);
+      if (!allowed) setStep(STATIC_STEP);
+    };
+    update();
+    reduce?.addEventListener?.('change', update);
+    return () => reduce?.removeEventListener?.('change', update);
+  }, []);
+
+  useEffect(() => {
+    const node = rootRef.current;
+    if (!node || typeof IntersectionObserver === 'undefined') return;
+    const io = new IntersectionObserver(([entry]) => setOnScreen(entry.isIntersecting), { threshold: 0.2 });
+    io.observe(node);
+    return () => io.disconnect();
+  }, []);
+
+  // Start the little story over whenever the visitor switches sides.
+  useEffect(() => {
+    setStep(animate ? 0 : STATIC_STEP);
+  }, [role, animate]);
+
+  useEffect(() => {
+    if (!animate || !onScreen) return;
+    const id = window.setTimeout(() => setStep((s) => (s + 1) % STEP_MS.length), STEP_MS[step]);
+    return () => window.clearTimeout(id);
+  }, [animate, onScreen, step]);
+
+  const isHost = role === 'host';
+  const done = step === 2;
+
+  const actionLabel = isHost
+    ? step === 0 ? 'Book' : step === 1 ? 'Asking' : 'Booked'
+    : step === 0 ? 'Claim' : step === 1 ? 'Sending' : 'Confirmed';
+
+  return (
+    <div ref={rootRef} className="relative">
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute -inset-6 rounded-[40px] blur-3xl opacity-70"
+        style={{
+          background:
+            'radial-gradient(60% 60% at 70% 30%, var(--linx-ambient-a), transparent 70%), radial-gradient(50% 50% at 20% 80%, var(--linx-ambient-b), transparent 70%)',
+        }}
+      />
+
+      <div aria-hidden="true" className="relative soft-card rounded-[28px] p-3 sm:p-4">
+        {/* Who LINX connects */}
+        <div className="flex items-center gap-2 rounded-2xl bg-surface-subtle/70 px-3 py-2.5">
+          <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold ${isHost ? 'bg-accent text-white' : 'bg-surface-solid text-ink-secondary border border-line'}`}>
+            <HomeHostIcon className="w-3.5 h-3.5" />
+            Hosts
+          </span>
+          <span className="relative flex-1 h-px bg-[linear-gradient(90deg,var(--linx-accent),var(--linx-mint,#14B8A6))] opacity-60">
+            <LinxMark className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-6 h-6 rounded-lg shadow-xs" />
+          </span>
+          <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold ${!isHost ? 'bg-[#0B7A69] text-white' : 'bg-surface-solid text-ink-secondary border border-line'}`}>
+            <CleanerKitIcon className="w-3.5 h-3.5" />
+            Cleaners
+          </span>
+        </div>
+
+        {/* Search bar */}
+        <div className="mt-3 flex items-center gap-2 rounded-2xl border border-line bg-surface-solid px-3 py-2.5">
+          <Search className="w-4 h-4 text-ink-muted shrink-0" />
+          <span className="text-sm font-medium text-ink truncate">
+            {isHost ? 'Cleaners near Kennebunk, ME' : 'Open jobs near Biddeford, ME'}
+          </span>
+          <span className="ml-auto text-xs text-ink-muted whitespace-nowrap">
+            {isHost ? 'Turnover · Sat' : 'This week'}
+          </span>
+        </div>
+
+        <ul key={role} className="mt-2 space-y-2 audience-swap">
+          {(isHost ? CLEANERS : JOBS).map((row, i) => {
+            const first = i === 0;
+            const lead = 'initials' in row ? row.name : row.title;
+            const sub = row.where;
+            const third = 'initials' in row ? row.detail : row.when;
+            const amount = 'initials' in row ? row.price : row.keep;
+            return (
+              <li
+                key={lead}
+                className={`flex items-center gap-3 rounded-2xl border px-3 py-2.5 transition-colors duration-500 ${
+                  first && done
+                    ? isHost
+                      ? 'border-accent/50 bg-accent-soft'
+                      : 'border-[#14B8A6]/50 bg-[#DDF5F0]/70 dark:bg-[#14B8A6]/10'
+                    : 'border-line-soft bg-surface-solid/70'
+                }`}
+              >
+                {'initials' in row ? (
+                  <span className="w-10 h-10 rounded-full bg-accent-soft text-accent text-sm font-semibold flex items-center justify-center shrink-0">
+                    {row.initials}
+                  </span>
+                ) : (
+                  <span className="w-10 h-10 rounded-xl bg-[#DDF5F0] dark:bg-[#14B8A6]/15 text-[#0B7A69] dark:text-[#5EEAD4] flex items-center justify-center shrink-0">
+                    <HomeHostIcon className="w-5 h-5" />
+                  </span>
+                )}
+                <div className="min-w-0 flex-1 leading-tight">
+                  <p className="flex items-center gap-1.5 text-sm font-semibold text-ink">
+                    <span className="truncate">{lead}</span>
+                    {'initials' in row && (
+                      <span className="inline-flex items-center gap-0.5 rounded-full bg-emerald-500/12 px-1.5 py-0.5 text-xs font-semibold text-emerald-700 dark:text-emerald-400 whitespace-nowrap">
+                        <Check className="w-3 h-3" />
+                        ID checked
+                      </span>
+                    )}
+                  </p>
+                  <p className="text-xs text-ink-muted mt-0.5 truncate">
+                    {sub} · {third}
+                  </p>
+                </div>
+                <div className="text-right shrink-0">
+                  <p className="text-sm font-semibold text-ink">{amount}</p>
+                  {first ? (
+                    <span
+                      className={`mt-1 inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold transition-colors duration-500 ${
+                        done
+                          ? 'bg-emerald-600 text-white'
+                          : step === 1
+                            ? 'bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300'
+                            : isHost
+                              ? 'bg-accent text-white'
+                              : 'bg-[#0B7A69] text-white'
+                      }`}
+                    >
+                      {done && <Check className="w-3 h-3" />}
+                      {actionLabel}
+                    </span>
+                  ) : (
+                    <p className="text-xs text-ink-muted mt-1">{isHost ? 'per clean' : 'you keep'}</p>
+                  )}
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      </div>
+
+      {/* The other side hears about it right away */}
+      <div
+        aria-hidden="true"
+        className={`absolute -bottom-4 right-4 sm:right-6 soft-card rounded-2xl px-3.5 py-2.5 flex items-center gap-2.5 max-w-[260px] transition-all duration-500 motion-reduce:transition-none ${
+          done ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-2'
+        }`}
+      >
+        <span className="w-8 h-8 rounded-xl bg-emerald-500/12 text-emerald-700 dark:text-emerald-400 flex items-center justify-center shrink-0">
+          <Check className="w-4 h-4" />
+        </span>
+        <p className="text-xs leading-snug text-ink">
+          <span className="font-semibold">
+            {isHost ? 'Sarah accepted your clean' : "You're booked for Saturday"}
+          </span>
+          <br />
+          <span className="text-ink-muted">
+            {isHost ? 'Door code shared only with Sarah' : `Paid through Stripe · you keep $${CLEANER_KEEPS}`}
+          </span>
+        </p>
+      </div>
+
+      <p className="sr-only">
+        {isHost
+          ? `A sample of the LINX app: a host searches for cleaners near Kennebunk, Maine, sees three ID-checked cleaners with their prices, and books Sarah for a Saturday turnover at $${JOB_PRICE}.`
+          : `A sample of the LINX app: a cleaner browses open jobs near Biddeford, Maine, claims a Saturday turnover in Kennebunk, and keeps $${CLEANER_KEEPS} of the $${JOB_PRICE} job.`}
+      </p>
+    </div>
+  );
+}

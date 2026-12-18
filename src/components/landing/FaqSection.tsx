@@ -99,7 +99,7 @@ export function FaqSection() {
     <section
       id="faq"
       aria-labelledby="faq-heading"
-      className="max-w-[1120px] mx-auto px-6 pt-10 sm:pt-14 pb-6 scroll-mt-20"
+      className="max-w-[1120px] mx-auto px-6 pt-8 sm:pt-10 pb-6 scroll-mt-20"
     >
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: faqJsonLd() }} />
       <div className="max-w-2xl">
