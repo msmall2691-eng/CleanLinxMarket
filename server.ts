@@ -90,6 +90,10 @@ import {
 } from './server/icalSyncService.ts';
 import { getPublicStats } from './server/publicStatsService.ts';
 import {
+  assertCleanerPayoutReady,
+  backfillPayoutReadyFlags,
+} from './server/payoutReadiness.ts';
+import {
   assertAuthorizedAdmin,
   getAdminDashboardOverview,
   getPlatformReadinessStatus,
@@ -113,6 +117,7 @@ import type {
   CleanerBackgroundCheckStatus,
   CleanerInsuranceStatus,
   JobPhotoDraft,
+  UserAccount,
   UserNotificationPreferences,
 } from './src/types/linx.ts';
 
@@ -586,6 +591,18 @@ export function createLinxApp(options: CreateLinxAppOptions = {}) {
         return;
       }
       const payload = req.body as InstantBookingRequestPayload;
+      // Authenticate before any account lookup, then make sure the cleaner can be paid.
+      await getBookingAdapter().verifyIdToken(idToken);
+      if (payload?.cleanerId) {
+        await assertCleanerPayoutReady(
+          async (uid) => {
+            const snap = await getAdminFirestore().collection('users').doc(uid).get();
+            return snap.exists ? (snap.data() as UserAccount) : null;
+          },
+          String(payload.cleanerId).slice(0, 128),
+          'host'
+        );
+      }
       const booking = await executeInstantBooking(payload, idToken, getBookingAdapter());
       res.status(201).json(booking);
     } catch (err: unknown) {
@@ -1545,6 +1562,13 @@ async function startServer() {
 
   const httpServer = app.listen(port, '0.0.0.0', () => {
     console.log(`LINX API server listening on http://0.0.0.0:${port}`);
+    // Keep each cleaner's payoutsReady flag in step with their account and the
+    // LINX_REQUIRE_CLEANER_PAYOUTS setting (switching the check off clears blocks).
+    backfillPayoutReadyFlags(getAdminFirestore())
+      .then((n) => {
+        if (n > 0) console.log(`Payout readiness: updated ${n} cleaner profile(s).`);
+      })
+      .catch((err) => console.error('Payout readiness backfill failed:', err));
   });
 
   const shutdown = (signal: string) => {

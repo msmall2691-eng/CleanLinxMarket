@@ -423,6 +423,8 @@ export interface CleanerProfile {
   bio: string;
   references: string[];
   idVerified: boolean;
+  /** Server-set mirror of the cleaner's Stripe payout setup. False = can't be booked yet. */
+  payoutsReady?: boolean;
   /** Set when a cleaner uploads an ID photo; cleared when an admin approves or rejects it. */
   idReviewPending?: boolean;
   /** Reviewer's reason when an ID photo was not accepted, shown to the cleaner. */

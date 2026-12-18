@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { assertCleanerPayoutReady } from './payoutReadiness.ts';
 import { FieldValue, type Firestore } from 'firebase-admin/firestore';
 import {
   FIELD_LIMITS,
@@ -1963,6 +1964,7 @@ export async function createMarketplaceJobOnBackend(
         'Invited cleaner profile is not active in the marketplace.'
       );
     }
+    await assertCleanerPayoutReady((uid) => adapter.getUserAccount(uid), invitedCleanerId, 'host');
   }
 
   const isDirectRequest = Boolean(invitedCleanerId);
@@ -2381,6 +2383,7 @@ export async function sendCustomerOfferOnBackend(
       "This cleaner's ID isn't verified right now, so they can't be hired."
     );
   }
+  await assertCleanerPayoutReady((uid) => adapter.getUserAccount(uid), bid.cleanerId, 'host');
 
   const ianaTimezone = resolvePropertyTimezone(job.ianaTimezone, job.town);
   const expDate = computeAcceptanceExpirationDate(job.scheduledDate, 24, now, ianaTimezone);
@@ -2467,6 +2470,7 @@ export async function cleanerAcceptBookingOnBackend(
     );
   }
   assertCleanerIdApproved(cleaner);
+  await assertCleanerPayoutReady((uid) => adapter.getUserAccount(uid), identity.uid, 'cleaner');
 
   // Authoritative price derivation — NEVER trusts client-supplied agreedPrice
   let selectedBidId = clampString(bidIdInput || job.selectedBidId || '', 128);

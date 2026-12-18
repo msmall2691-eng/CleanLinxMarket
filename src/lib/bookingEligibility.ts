@@ -81,6 +81,7 @@ export const NEW_ENGLAND_TOWN_COORDS: Record<string, { lat: number; lng: number 
 export type InstantBookingErrorCode =
   | 'CLEANER_INACTIVE'
   | 'CLEANER_ID_NOT_VERIFIED'
+  | 'CLEANER_PAYOUTS_NOT_READY'
   | 'MANUAL_APPROVAL_ONLY'
   | 'INVALID_OR_PAST_DATE'
   | 'INVALID_TIME_WINDOW'
@@ -110,6 +111,7 @@ export interface InstantBookingEligibilityInput {
     | 'blockedDates'
     | 'instantBookLeadHours'
     | 'idVerified'
+    | 'payoutsReady'
   >;
   town: string;
   scheduledDate: string; // YYYY-MM-DD
@@ -307,6 +309,12 @@ export function evaluateInstantBookingEligibility(
   if (cleaner.idVerified !== true) {
     errorCodes.push('CLEANER_ID_NOT_VERIFIED');
     reasons.push(`${cleaner.displayName} hasn't finished LINX ID verification yet.`);
+  }
+
+  // 1c. Cleaner can be paid by card (server sets payoutsReady; missing = not checked yet)
+  if (cleaner.payoutsReady === false) {
+    errorCodes.push('CLEANER_PAYOUTS_NOT_READY');
+    reasons.push(`${cleaner.displayName} hasn't finished setting up payouts yet.`);
   }
 
   // 2. Cleaner booking mode preference
