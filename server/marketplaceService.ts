@@ -2952,6 +2952,17 @@ export async function releaseJobPaymentOnBackend(
   const { identity, account } = await authenticateCaller(idToken, adapter, {
     requireRole: 'customer',
   });
+  // When card payments are switched on, money must move through Stripe Checkout.
+  // Recording a "manual" payout would mark the job paid without the cleaner
+  // receiving anything, so it is only allowed where Stripe is not configured
+  // (local development and tests).
+  if ((process.env.STRIPE_SECRET_KEY || '').trim()) {
+    throw new InstantBookingError(
+      409,
+      'CARD_PAYMENT_REQUIRED',
+      'Please pay by card so your cleaner receives the money.'
+    );
+  }
   const safeJobId = clampString(jobId, 128);
   const job = await adapter.getJob(safeJobId);
   if (!job) throw new InstantBookingError(404, 'JOB_NOT_FOUND', 'Job not found.');

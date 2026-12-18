@@ -14,7 +14,6 @@ import {
   Clock,
   Copy,
   CreditCard,
-  ExternalLink,
   KeyRound,
   Lock,
   MessageSquare,
@@ -24,7 +23,8 @@ import {
   Smartphone,
   X,
 } from 'lucide-react';
-import { createJobStripeCheckout } from '../services/linxSaaS';
+import { createJobStripeCheckout, createJobStripeTipCheckout } from '../services/linxSaaS';
+import { useAuth } from '../context/AuthContext';
 import { BackupChainTrail } from './BackupCleanersControl';
 import { db, handleFirestoreError, OperationType } from '../lib/firebase';
 import {
@@ -35,10 +35,8 @@ import {
   deleteJobPhoto,
   fetchJobAccessDetails,
   markBookingOrOfferExpired,
-  releaseJobPayment,
   rescheduleJob,
   sendJobMessage,
-  sendJobTip,
   sendOfferToApplicant,
   submitCleanerReview,
   submitJobBid,
@@ -89,7 +87,7 @@ import { CleanReportCard } from './host/CleanReportCard';
 import { RunningLowChips } from './RunningLowChips';
 import { buildRunningLowText } from '../lib/supplyNotes';
 import { PropertyPhotoGalleryViewer } from './PropertyPhotoGalleryViewer';
-import { PostJobTipPanel, TIP_PRESET_AMOUNTS } from './PostJobTipPanel';
+import { PostJobTipPanel } from './PostJobTipPanel';
 import { JobAccessSecurityModal } from './JobAccessSecurityModal';
 import { InsuranceBondingBadge } from './InsuranceBondingBadge';
 import { InsuranceBondingModal } from './InsuranceBondingModal';
@@ -231,12 +229,13 @@ export function JobDetailPanel({
   const [editNotes, setEditNotes] = useState(job.notes);
   const [editGuestNote, setEditGuestNote] = useState(job.guestCheckoutNote);
 
-  // Optional direct tip during Pay & Release
-  const [releaseTipChoice, setReleaseTipChoice] = useState<'none' | 10 | 20 | 35 | 'custom'>('none');
-  const [releaseCustomTip, setReleaseCustomTip] = useState<string>('15');
-  const [releaseTipNote, setReleaseTipNote] = useState<string>('');
-  const [stripeCheckoutUrl, setStripeCheckoutUrl] = useState<string | null>(null);
+  // Card payment (Stripe Checkout)
   const [creatingStripeCheckout, setCreatingStripeCheckout] = useState(false);
+  const { userAccount } = useAuth();
+  // Mirrors the server: hosts on a plan pay no booking fee, everyone else pays it per job.
+  const hostHasPlan =
+    userAccount?.strSubscriptionStatus === 'active' ||
+    userAccount?.strSubscriptionStatus === 'trialing';
 
   useEffect(() => {
     setBidAmount(String(job.postedPrice));
@@ -248,9 +247,6 @@ export function JobDetailPanel({
     setShowReschedule(false);
     setActionNotice(null);
     setActionError(null);
-    setReleaseTipChoice('none');
-    setReleaseCustomTip('15');
-    setReleaseTipNote('');
   }, [job.id, job.postedPrice, job.scheduledDate, job.timeWindow, job.notes, job.guestCheckoutNote]);
 
   // Fetch isolated street address & gate code only when authorized
@@ -571,71 +567,34 @@ export function JobDetailPanel({
   };
 
   const existingTip = Math.round(Math.max(0, Number(job.tipAmount || 0)) * 100) / 100;
-  const resolvedReleaseTip =
-    existingTip > 0 || releaseTipChoice === 'none'
-      ? 0
-      : releaseTipChoice === 'custom'
-        ? Math.round(
-            Math.max(0, Math.min(FIELD_LIMITS.tipMax, Number(releaseCustomTip) || 0)) * 100
-          ) / 100
-        : releaseTipChoice;
 
-  const handleReleasePayment = async () => {
-    setSubmittingAction(true);
-    setActionError(null);
-    setActionNotice(null);
-    try {
-      const tipPayload =
-        existingTip === 0 && resolvedReleaseTip >= FIELD_LIMITS.tipMin
-          ? { amount: resolvedReleaseTip, note: releaseTipNote }
-          : undefined;
-      await releaseJobPayment(job.id, tipPayload, job);
-      setActionNotice(
-        tipPayload
-          ? `Payment released with a $${tipPayload.amount.toFixed(2)} direct tip (100% to ${job.assignedCleanerName || 'your cleaner'}) and logged to payment history.`
-          : 'Payment released and logged to both payment history and year-end tax records.'
-      );
-      onJobUpdated();
-    } catch (err) {
-      setActionError(err instanceof Error ? err.message : "We couldn't release the payment. Please try again.");
-    } finally {
-      setSubmittingAction(false);
-    }
-  };
-
+  // Sends the host to Stripe's secure card page. Stripe brings them back here once paid,
+  // and the cleaner's share goes straight to their payout account.
   const handleStartStripeCheckout = async () => {
     setCreatingStripeCheckout(true);
     setActionError(null);
     setActionNotice(null);
-    setStripeCheckoutUrl(null);
     try {
       const res = await createJobStripeCheckout(job.id);
-      setStripeCheckoutUrl(res.checkoutUrl);
-      setActionNotice(
-        'Stripe Checkout link is ready below. Open it in a new tab to complete card payment and trigger cleaner payout.'
-      );
+      window.location.assign(res.checkoutUrl);
     } catch (err) {
       setActionError(
-        err instanceof Error ? err.message : 'Unable to create Stripe Checkout session.'
+        err instanceof Error ? err.message : "We couldn't open the card payment page. Please try again."
       );
-    } finally {
       setCreatingStripeCheckout(false);
     }
   };
 
+  // Tips are real card payments too: 100% goes to the cleaner, LINX keeps nothing.
   const handleSendStandaloneTip = async (amount: number, note: string) => {
     setSubmittingAction(true);
     setActionError(null);
     setActionNotice(null);
     try {
-      await sendJobTip(job.id, amount, note, job);
-      setActionNotice(
-        `Sent $${amount.toFixed(2)} direct tip to ${job.assignedCleanerName || 'your cleaner'} ($0 LINX fee).`
-      );
-      onJobUpdated();
+      const res = await createJobStripeTipCheckout(job.id, amount, note);
+      window.location.assign(res.checkoutUrl);
     } catch (err) {
-      setActionError(err instanceof Error ? err.message : "We couldn't send the tip. Please try again.");
-    } finally {
+      setActionError(err instanceof Error ? err.message : "We couldn't open the tip payment page. Please try again.");
       setSubmittingAction(false);
     }
   };
@@ -825,6 +784,9 @@ export function JobDetailPanel({
   const finalPrice = job.agreedPrice > 0 ? job.agreedPrice : job.postedPrice;
   const cleanerFee = Math.round(finalPrice * (job.platformFeePct / 100) * 100) / 100;
   const cleanerNet = Math.round((finalPrice - cleanerFee + existingTip) * 100) / 100;
+  const hostBookingFee = hostHasPlan ? 0 : FIELD_LIMITS.residentialPerJobFee;
+  const cardTotal = Math.round((finalPrice + hostBookingFee) * 100) / 100;
+  const formatUsd = (n: number) => n.toFixed(2).replace(/\.00$/, '');
   const hostTotalPaid = Math.round((finalPrice + existingTip) * 100) / 100;
   const estMinutes = estimateCleanMinutes(job.beds, job.baths, job.sqft, job.cleanType);
   const estDurationLabel = formatDurationMinutes(estMinutes);
@@ -1271,7 +1233,7 @@ export function JobDetailPanel({
         {/* PRIMARY ACTION: HOST HIRE, PAY + TIP, REBOOK, RESCHEDULE */}
         {activeView === 'host' && isHost && (
           <div className="space-y-4">
-            {/* Pay & Release when Completed (with optional direct tip) */}
+            {/* Pay by card when the clean is finished */}
             {job.status === 'completed' && (
               <div className="bg-accent-soft/80 backdrop-blur-md border border-accent-line rounded-2xl p-4 space-y-3.5 shadow-[0_0_24px_-8px_var(--linx-accent-line)]">
                 <div>
@@ -1279,133 +1241,30 @@ export function JobDetailPanel({
                     {job.assignedCleanerName} finished · Ready to pay
                   </p>
                   <p className="text-xs text-ink-muted mt-0.5 font-mono tabular-nums">
-                    ${finalPrice} base · ${(finalPrice - cleanerFee).toFixed(2)} cleaner net
+                    ${formatUsd(finalPrice)} cleaning
+                    {hostBookingFee > 0 ? ` + $${formatUsd(hostBookingFee)} booking fee` : ' · no booking fee on your plan'}
+                    {' '}= ${formatUsd(cardTotal)}
                   </p>
                 </div>
 
-                {existingTip === 0 && (
-                  <div className="pt-2.5 border-t border-accent-line/60 space-y-2.5">
-                    <div className="flex items-center justify-between gap-2 text-xs">
-                      <span className="font-semibold text-ink">Add tip (optional)</span>
-                      <span className="text-xs text-success font-medium">
-                        100% to cleaner · $0 fee
-                      </span>
-                    </div>
+                <button
+                  type="button"
+                  disabled={submittingAction || creatingStripeCheckout}
+                  onClick={() => void handleStartStripeCheckout()}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-semibold text-cta-ink bg-cta rounded-full hover:bg-cta-hover disabled:opacity-50 transition-colors cursor-pointer"
+                >
+                  <CreditCard className="w-4 h-4" aria-hidden="true" />
+                  <span>
+                    {creatingStripeCheckout
+                      ? 'Opening secure card page...'
+                      : `Pay $${formatUsd(cardTotal)} by card`}
+                  </span>
+                </button>
 
-                    <div className="grid grid-cols-5 gap-1.5" role="group" aria-label="Optional tip at payout">
-                      <button
-                        type="button"
-                        onClick={() => setReleaseTipChoice('none')}
-                        className={`py-1.5 text-xs font-medium rounded-xl border transition-colors cursor-pointer ${
-                          releaseTipChoice === 'none'
-                            ? 'bg-cta text-cta-ink border-cta'
-                            : 'bg-surface text-ink border-line hover:border-accent-line'
-                        }`}
-                      >
-                        None
-                      </button>
-                      {TIP_PRESET_AMOUNTS.map((amt) => (
-                        <button
-                          key={amt}
-                          type="button"
-                          onClick={() => setReleaseTipChoice(amt)}
-                          className={`py-1.5 text-xs font-mono tabular-nums font-semibold rounded-xl border transition-colors cursor-pointer ${
-                            releaseTipChoice === amt
-                              ? 'bg-cta text-cta-ink border-cta'
-                              : 'bg-surface text-ink border-line hover:border-accent-line'
-                          }`}
-                        >
-                          +${amt}
-                        </button>
-                      ))}
-                      <button
-                        type="button"
-                        onClick={() => setReleaseTipChoice('custom')}
-                        className={`py-1.5 text-xs font-medium rounded-xl border transition-colors cursor-pointer ${
-                          releaseTipChoice === 'custom'
-                            ? 'bg-cta text-cta-ink border-cta'
-                            : 'bg-surface text-ink border-line hover:border-accent-line'
-                        }`}
-                      >
-                        Custom
-                      </button>
-                    </div>
-
-                    {releaseTipChoice === 'custom' && (
-                      <div className="relative">
-                        <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-mono text-ink-muted pointer-events-none">
-                          $
-                        </span>
-                        <input
-                          type="number"
-                          min={FIELD_LIMITS.tipMin}
-                          max={FIELD_LIMITS.tipMax}
-                          step="1"
-                          value={releaseCustomTip}
-                          onChange={(e) => setReleaseCustomTip(e.target.value)}
-                          placeholder="15"
-                          aria-label="Custom tip amount"
-                          className="w-full pl-6 pr-3 py-1.5 text-base sm:text-sm font-mono tabular-nums bg-surface-solid border border-line-strong rounded-xl text-ink"
-                        />
-                      </div>
-                    )}
-
-                    {resolvedReleaseTip >= FIELD_LIMITS.tipMin && (
-                      <input
-                        type="text"
-                        maxLength={FIELD_LIMITS.tipNote}
-                        value={releaseTipNote}
-                        onChange={(e) => setReleaseTipNote(e.target.value)}
-                        placeholder={`Optional note for ${job.assignedCleanerName || 'your cleaner'}...`}
-                        className="w-full px-3 py-1.5 text-base sm:text-sm bg-surface-solid border border-line-strong rounded-xl text-ink"
-                      />
-                    )}
-                  </div>
-                )}
-
-                <div className="flex flex-wrap items-center gap-2.5">
-                  <button
-                    type="button"
-                    disabled={submittingAction || creatingStripeCheckout}
-                    onClick={() => void handleStartStripeCheckout()}
-                    className="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-semibold text-cta-ink bg-cta rounded-full hover:bg-cta-hover disabled:opacity-50 transition-colors cursor-pointer"
-                  >
-                    <CreditCard className="w-4 h-4" aria-hidden="true" />
-                    <span>
-                      {creatingStripeCheckout
-                        ? 'Preparing Stripe Checkout...'
-                        : `Pay by Card (Stripe · $${finalPrice})`}
-                    </span>
-                  </button>
-
-                  <button
-                    type="button"
-                    disabled={submittingAction || creatingStripeCheckout}
-                    onClick={handleReleasePayment}
-                    className="px-4 py-2 text-sm font-semibold rounded-full disabled:opacity-50 transition-colors cursor-pointer text-ink bg-surface-solid border border-line-strong hover:bg-surface-muted"
-                  >
-                    {resolvedReleaseTip >= FIELD_LIMITS.tipMin
-                      ? `Record Manual Release $${(finalPrice + resolvedReleaseTip).toFixed(2).replace(/\.00$/, '')} (incl. $${resolvedReleaseTip.toFixed(2).replace(/\.00$/, '')} tip)`
-                      : `Record Manual Release $${finalPrice}`}
-                  </button>
-                </div>
-
-                {stripeCheckoutUrl && (
-                  <div className="bg-accent-soft border border-accent-line rounded-xl p-3 flex flex-wrap items-center justify-between gap-2">
-                    <span className="text-xs font-medium text-ink">
-                      Secure Stripe Checkout session ready:
-                    </span>
-                    <a
-                      href={stripeCheckoutUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold text-cta-ink bg-cta hover:bg-cta-hover rounded-full transition-colors"
-                    >
-                      <span>Open Stripe Checkout</span>
-                      <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
-                    </a>
-                  </div>
-                )}
+                <p className="text-xs text-ink-muted">
+                  Paid securely through Stripe. {job.assignedCleanerName || 'Your cleaner'} gets their
+                  share sent to their bank, and you can add a tip after paying.
+                </p>
               </div>
             )}
 

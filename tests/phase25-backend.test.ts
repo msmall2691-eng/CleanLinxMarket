@@ -926,6 +926,22 @@ describe('Phase 2.5 End-to-End Trusted Marketplace Lifecycle', () => {
         200
       );
 
+      // 5a. With card payments switched on, a host cannot mark the job paid without paying.
+      const priorStripeKey = process.env.STRIPE_SECRET_KEY;
+      process.env.STRIPE_SECRET_KEY = 'sk_test_dummy_for_manual_release_guard';
+      try {
+        await assert.rejects(
+          () => releaseJobPaymentOnBackend(jobId, 'tok_cust', adapter, TEST_NOW),
+          (err: unknown) =>
+            err instanceof InstantBookingError &&
+            err.statusCode === 409 &&
+            err.code === 'CARD_PAYMENT_REQUIRED'
+        );
+      } finally {
+        if (priorStripeKey === undefined) delete process.env.STRIPE_SECRET_KEY;
+        else process.env.STRIPE_SECRET_KEY = priorStripeKey;
+      }
+
       // 5. Customer releases payment (server calculates 10% platform fee = 2150c, net = 19350c)
       const payOut = await releaseJobPaymentOnBackend(jobId, 'tok_cust', adapter, TEST_NOW);
       assert.equal(payOut.cleanerNetCents, 19350);
