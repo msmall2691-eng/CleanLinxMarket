@@ -23,7 +23,7 @@ export function LinxBuddy({ className = 'w-24 h-auto', sparkles = true }: LinxBu
       {/* body: a little house */}
       <path
         d="M228 330 V 196 Q 228 182 238 174 L 308 118 Q 320 108 332 118 L 402 174 Q 412 182 412 196 V 330 Q 412 340 402 340 H 238 Q 228 340 228 330 Z"
-        fill="var(--linx-accent, #2F55F4)"
+        fill="var(--linx-accent, #0A74D6)"
       />
       <path
         d="M238 174 L 308 118 Q 320 108 332 118 L 402 174"
@@ -45,13 +45,13 @@ export function LinxBuddy({ className = 'w-24 h-auto', sparkles = true }: LinxBu
       {/* arms: one waving */}
       <path
         d="M412 250 Q 448 236 456 204"
-        stroke="var(--linx-accent, #2F55F4)"
+        stroke="var(--linx-accent, #0A74D6)"
         strokeWidth="12"
         strokeLinecap="round"
       />
       <path
         d="M228 262 Q 196 272 186 300"
-        stroke="var(--linx-accent, #2F55F4)"
+        stroke="var(--linx-accent, #0A74D6)"
         strokeWidth="12"
         strokeLinecap="round"
       />

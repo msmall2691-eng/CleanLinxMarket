@@ -40,42 +40,42 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Default: Cobalt Glow (warm stone, cobalt, a small apricot touch) */
+/* Default: Sky Glass (cool white, sky blue, a small mint touch, frosted cards) */
 :root,
 [data-theme="coastal-snow"] {
-  --linx-canvas: #F4F2EE;
-  --linx-surface: rgba(255, 255, 255, 0.78);
+  --linx-canvas: #F1F6FA;
+  --linx-surface: rgba(255, 255, 255, 0.72);
   --linx-surface-solid: #FFFFFF;
-  --linx-surface-subtle: rgba(250, 249, 246, 0.70);
-  --linx-surface-muted: rgba(234, 231, 224, 0.70);
-  --linx-ink: #121212;
-  --linx-ink-secondary: #3F434C;
-  --linx-ink-muted: #555A66;
-  --linx-line: rgba(160, 152, 138, 0.30);
-  --linx-line-strong: rgba(120, 113, 101, 0.42);
-  --linx-line-soft: rgba(160, 152, 138, 0.16);
-  --linx-accent: #2F55F4;
-  --linx-accent-2: #7A5CFA;
-  --linx-accent-hover: #2444D6;
-  --linx-accent-soft: rgba(47, 85, 244, 0.09);
-  --linx-accent-line: rgba(47, 85, 244, 0.28);
-  --linx-accent-ring: rgba(47, 85, 244, 0.18);
-  --linx-cta: #2F55F4;
-  --linx-cta-hover: #2444D6;
+  --linx-surface-subtle: rgba(244, 249, 252, 0.70);
+  --linx-surface-muted: rgba(222, 234, 243, 0.70);
+  --linx-ink: #0F1720;
+  --linx-ink-secondary: #3A4654;
+  --linx-ink-muted: #526070;
+  --linx-line: rgba(132, 160, 184, 0.30);
+  --linx-line-strong: rgba(98, 128, 154, 0.42);
+  --linx-line-soft: rgba(132, 160, 184, 0.16);
+  --linx-accent: #0A74D6;
+  --linx-accent-2: #0A74D6;
+  --linx-accent-hover: #075AA8;
+  --linx-accent-soft: rgba(10, 116, 214, 0.10);
+  --linx-accent-line: rgba(10, 116, 214, 0.28);
+  --linx-accent-ring: rgba(10, 116, 214, 0.18);
+  --linx-cta: #0A74D6;
+  --linx-cta-hover: #075AA8;
   --linx-cta-ink: #FFFFFF;
-  --linx-cta-shadow: 0 12px 28px -10px rgba(47, 85, 244, 0.45);
-  --linx-focal: rgba(18, 18, 18, 0.94);
-  --linx-focal-border: rgba(244, 242, 238, 0.16);
-  --linx-focal-glow: rgba(47, 85, 244, 0.40);
-  --linx-glass: rgba(244, 242, 238, 0.76);
-  --linx-glass-highlight: rgba(255, 255, 255, 0.85);
-  --linx-ambient-a: rgba(47, 85, 244, 0.16);
-  --linx-ambient-b: rgba(122, 92, 250, 0.12);
-  --linx-warm: #F28C38;
-  --linx-warm-line: #F7B57A;
-  --linx-warm-soft: #FFE9D6;
-  --linx-warm-ink: #9A4A12;
-  --linx-card-shadow: 0 1px 2px rgba(18, 18, 18, 0.04), 0 10px 30px -12px rgba(18, 18, 18, 0.10), inset 0 1px 0 rgba(255, 255, 255, 0.85);
+  --linx-cta-shadow: 0 12px 28px -10px rgba(10, 116, 214, 0.45);
+  --linx-focal: rgba(255, 255, 255, 0.55);
+  --linx-focal-border: rgba(255, 255, 255, 0.85);
+  --linx-focal-glow: rgba(56, 189, 248, 0.35);
+  --linx-glass: rgba(241, 246, 250, 0.74);
+  --linx-glass-highlight: rgba(255, 255, 255, 0.9);
+  --linx-ambient-a: rgba(56, 189, 248, 0.22);
+  --linx-ambient-b: rgba(45, 212, 191, 0.16);
+  --linx-warm: #14B8A6;
+  --linx-warm-line: #38BDF8;
+  --linx-warm-soft: #DDF5F0;
+  --linx-warm-ink: #0B7A69;
+  --linx-card-shadow: 0 1px 2px rgba(15, 23, 32, 0.04), 0 12px 32px -14px rgba(15, 40, 70, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.9);
   --linx-glow-shadow: 0 0 0 1px var(--linx-accent-line), 0 14px 36px -14px var(--linx-accent-ring), inset 0 1px 0 rgba(255, 255, 255, 0.9);
 }
 
@@ -176,7 +176,7 @@
   --linx-glass: rgba(5, 9, 18, 0.72);
   --linx-glass-highlight: rgba(255, 255, 255, 0.08);
   --linx-ambient-a: rgba(56, 189, 248, 0.14);
-  --linx-ambient-b: rgba(99, 102, 241, 0.14);
+  --linx-ambient-b: rgba(45, 212, 191, 0.12);
   --linx-card-shadow: 0 2px 4px rgba(0, 0, 0, 0.45), 0 20px 48px -18px rgba(0, 0, 0, 0.75), inset 0 1px 0 rgba(255, 255, 255, 0.08);
   --linx-glow-shadow: 0 0 0 1px var(--linx-accent-line), 0 18px 42px -16px var(--linx-accent-ring), inset 0 1px 0 rgba(255, 255, 255, 0.14);
 }
@@ -596,7 +596,7 @@
   z-index: 0;
 }
 
-/* The accent word in the hero: cobalt-to-violet text over a soft apricot underline */
+/* The accent word in the hero, with a soft line under it */
 .linx-hero-accent {
   position: relative;
   color: var(--linx-accent);
@@ -961,7 +961,7 @@
   top: 12px;
 }
 
-/* Quick ask bar: one calm field with a soft cobalt glow while typing */
+/* Quick ask bar: one calm field with a soft accent glow while typing */
 .linx-ask-field {
   transition: border-color 150ms ease, box-shadow 200ms ease;
 }
@@ -996,8 +996,27 @@
   line-height: 1;
 }
 
-/* A card the quick ask bar just jumped to: a short, quiet cobalt outline */
+/* A card the quick ask bar just jumped to: a short, quiet accent outline */
 [data-linx-arrived] {
   box-shadow: 0 0 0 2px var(--linx-accent), 0 14px 32px -16px color-mix(in srgb, var(--linx-accent) 45%, transparent);
   transition: box-shadow 300ms ease;
+}
+
+/* Home page: frosted glass cards over the soft background glow */
+.landing-glass .soft-card {
+  background-color: rgba(255, 255, 255, 0.58);
+  border-color: rgba(255, 255, 255, 0.85);
+  -webkit-backdrop-filter: blur(18px) saturate(1.4);
+  backdrop-filter: blur(18px) saturate(1.4);
+}
+
+.dark .landing-glass .soft-card {
+  background-color: rgba(15, 23, 42, 0.55);
+  border-color: rgba(148, 163, 184, 0.18);
+}
+
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .landing-glass .soft-card {
+    background-color: var(--linx-surface-solid);
+  }
 }
