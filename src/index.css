@@ -1055,31 +1055,6 @@
 .linx-float-late { animation-delay: -3.5s; }
 @keyframes linx-float { 50% { transform: translateY(-12px); } }
 
-/* Glass card that holds one app screen in the hero stack */
-.linx-screen-card {
-  position: absolute;
-  width: 270px;
-  padding: 16px;
-  border-radius: 28px;
-  background: var(--color-glass);
-  border: 1px solid rgba(255, 255, 255, 0.9);
-  backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
-  box-shadow: 0 40px 70px -36px rgba(15, 23, 32, 0.42);
-}
-.dark .linx-screen-card { border-color: rgba(255, 255, 255, 0.12); }
-.linx-screen-stack { position: relative; height: 540px; }
-.linx-screen-stack .linx-tilt-a { left: 2%; top: 30px; rotate: -6deg; }
-.linx-screen-stack .linx-tilt-b { left: 34%; top: 0; z-index: 2; rotate: 3deg; }
-.linx-screen-stack .linx-tilt-c { left: 52%; top: 230px; rotate: -2deg; }
-@media (max-width: 1023px) {
-  .linx-screen-stack { height: 430px; max-width: 520px; margin: 0 auto; }
-  .linx-screen-stack .linx-screen-card { width: 236px; }
-  .linx-screen-stack .linx-tilt-a { left: 0; top: 10px; }
-  .linx-screen-stack .linx-tilt-b { left: auto; right: 0; top: 90px; }
-  .linx-screen-stack .linx-tilt-c { display: none; }
-}
-
 /* Phone frame on the For hosts and For cleaners pages */
 .linx-phone {
   background: linear-gradient(160deg, #ffffff, #e6eef5);
@@ -1089,110 +1064,7 @@
 .dark .linx-phone { background: linear-gradient(160deg, #233040, #16202b); }
 .dark .linx-phone-screen { background: linear-gradient(180deg, #111a24, #0d151e); }
 
-/* The flat job map: real southern Maine coast, glass pins */
-.linx-jobmap {
-  position: relative;
-  margin: 28px auto 0;
-  max-width: 980px;
-  aspect-ratio: 145 / 110;
-  border-radius: 32px;
-  overflow: hidden;
-  border: 1px solid var(--color-line);
-  background:
-    radial-gradient(120% 90% at 85% 85%, rgba(56, 189, 248, 0.26), transparent 60%),
-    linear-gradient(160deg, #eef7fd, #dcecf8);
-  box-shadow: 0 40px 80px -40px rgba(15, 23, 32, 0.3);
-}
-.dark .linx-jobmap {
-  background:
-    radial-gradient(120% 90% at 85% 85%, rgba(56, 189, 248, 0.16), transparent 60%),
-    linear-gradient(160deg, #13202c, #0e1822);
-}
-.linx-jobmap svg { position: absolute; inset: 0; width: 100%; height: 100%; }
-.linx-jobmap-land {
-  fill: rgba(255, 255, 255, 0.92);
-  stroke: rgba(10, 116, 214, 0.22);
-  stroke-width: 0.35;
-  stroke-linejoin: round;
-}
-.dark .linx-jobmap-land { fill: rgba(30, 43, 57, 0.95); stroke: rgba(56, 189, 248, 0.25); }
-.linx-jobmap-sea {
-  font-size: 3.2px;
-  font-style: italic;
-  letter-spacing: 0.3em;
-  fill: #0a74d6;
-  opacity: 0.35;
-}
-.dark .linx-jobmap-sea { fill: #7dd3fc; }
-.linx-jobmap-pin {
-  position: absolute;
-  transform: translate(-50%, calc(-100% - 8px));
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  white-space: nowrap;
-  padding: 6px 10px;
-  border-radius: 999px;
-  font-size: 12.5px;
-  color: var(--color-ink);
-  background: var(--color-glass);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
-  border: 1px solid var(--color-line);
-  box-shadow: 0 12px 24px -14px rgba(15, 23, 32, 0.4);
-}
-.linx-jobmap-pin b { font-family: var(--font-display); font-weight: 700; }
-.linx-jobmap-pin::after {
-  content: '';
-  position: absolute;
-  left: 50%;
-  bottom: -9px;
-  width: 9px;
-  height: 9px;
-  margin-left: -4.5px;
-  border-radius: 50%;
-  background: var(--pin, #94a3b8);
-  border: 2px solid #fff;
-  box-shadow: 0 2px 6px rgba(15, 23, 32, 0.25);
-}
-.linx-jobmap-pin.is-open {
-  --pin: #0a74d6;
-  border-color: rgba(56, 189, 248, 0.7);
-  box-shadow: 0 0 0 4px rgba(56, 189, 248, 0.18), 0 14px 30px -12px rgba(10, 116, 214, 0.55);
-}
-.linx-jobmap-ring {
-  position: absolute;
-  width: 18px;
-  height: 18px;
-  margin: -9px 0 0 -9px;
-  border-radius: 50%;
-  border: 2px solid #38bdf8;
-  animation: linx-ping 2.4s ease-out infinite;
-  pointer-events: none;
-}
-.linx-jobmap-ring.is-late { animation-delay: -1.2s; }
-@keyframes linx-ping {
-  from { transform: scale(0.6); opacity: 0.9; }
-  to { transform: scale(3.4); opacity: 0; }
-}
-.linx-jobmap-sample {
-  position: absolute;
-  right: 18px;
-  bottom: 16px;
-  font-size: 11px;
-  color: var(--color-ink-muted);
-  border: 1px solid var(--color-line);
-  border-radius: 999px;
-  padding: 3px 9px;
-  background: var(--color-surface-solid);
-}
-@media (max-width: 700px) {
-  .linx-jobmap { border-radius: 24px; }
-  .linx-jobmap-pin { font-size: 11px; padding: 5px 8px; gap: 4px; }
-  .linx-jobmap-pin .linx-jobmap-extra { display: none; }
-}
 
 @media (prefers-reduced-motion: reduce) {
   .linx-float { animation: none; }
-  .linx-jobmap-ring { animation: none; opacity: 0.4; }
 }

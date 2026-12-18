@@ -1,16 +1,20 @@
 import { useEffect, useRef, useState, type MouseEvent } from 'react';
 import {
   ArrowRight,
+  CalendarSync,
   Check,
+  CreditCard,
+  LayoutGrid,
+  MessageSquareText,
   Home,
   Menu,
   Search,
   Sparkles,
   X,
 } from 'lucide-react';
-import { AppScreen } from './landing/AppScreens';
+import { AppLoop } from './landing/AppLoop';
 import { AudiencePage } from './landing/AudiencePage';
-import { JobMapShowcase } from './landing/JobMapShowcase';
+import { NearbyLook } from './landing/NearbyLook';
 import { LiveNumbersRow } from './landing/LiveNumbersRow';
 import { QuickQuote } from './landing/QuickQuote';
 import {
@@ -69,7 +73,15 @@ const TRUST_POINTS = [
   { icon: IdShieldIcon, title: 'ID checked before booking', detail: 'Cleaners need an approved government ID' },
   { icon: CardPayoutIcon, title: 'Payments through Stripe', detail: 'Card checkout and cleaner payouts' },
   { icon: DoorKeyIcon, title: 'Door codes stay private', detail: 'Shared only with the cleaner you hire' },
-  { icon: TownPinIcon, title: 'Built for Maine & New England', detail: 'Local towns, local pros' },
+  { icon: TownPinIcon, title: 'Any US town', detail: 'See who is close to you' },
+] as const;
+
+// Home page feature tiles. Each one is a working part of the app today.
+const FEATURE_TILES = [
+  { icon: LayoutGrid, title: 'Ready board', line: 'Every place and its clean, at a glance.' },
+  { icon: CalendarSync, title: 'Calendar sync', line: 'Airbnb checkouts turn into cleans in a tap.' },
+  { icon: MessageSquareText, title: 'Text alerts', line: 'On the way, arrived, done. Sent to your phone.' },
+  { icon: CreditCard, title: 'Paid in the app', line: 'Card checkout and cleaner payouts with Stripe.' },
 ] as const;
 
 interface LandingOverviewProps {
@@ -374,7 +386,7 @@ export function LandingOverview({
                 </h1>
 
                 <p className="text-lg sm:text-xl text-ink-secondary leading-relaxed max-w-[26rem] mx-auto lg:mx-0">
-                  Book a local cleaner, or find cleaning work near you.
+                  Hosts find local cleaners. Cleaners find work nearby. Any town.
                 </p>
 
                 <div ref={heroCtaRef} className="flex flex-wrap items-center justify-center lg:justify-start gap-3">
@@ -413,23 +425,34 @@ export function LandingOverview({
                 </ul>
               </div>
 
-              <div className="linx-screen-stack" aria-hidden="true">
-                <div className="linx-screen-card linx-tilt-a linx-float">
-                  <AppScreen screen="find" />
-                </div>
-                <div className="linx-screen-card linx-tilt-b linx-float linx-float-late">
-                  <AppScreen screen="ready" />
-                </div>
-                <div className="linx-screen-card linx-tilt-c linx-float">
-                  <AppScreen screen="sched" />
-                </div>
-              </div>
+              <AppLoop />
             </div>
           </section>
 
           <LiveNumbersRow />
 
-          <JobMapShowcase />
+          <NearbyLook onStartHost={() => startAs('host')} onStartCleaner={() => startAs('cleaner')} />
+
+          {/* What the app does, a few words each. Every tile is a working feature. */}
+          <section aria-label="What LINX does" className="max-w-[1100px] mx-auto px-6 pb-8 space-y-4">
+            <ul className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+              {FEATURE_TILES.map((tile) => (
+                <li key={tile.title} className="rounded-[22px] p-4 sm:p-5 bg-glass backdrop-blur-2xl border border-white/90 dark:border-white/10">
+                  <tile.icon className="w-5 h-5 text-accent" aria-hidden="true" />
+                  <b className="mt-2 block font-display text-lg font-extrabold tracking-tight text-ink">{tile.title}</b>
+                  <span className="block text-sm text-ink-secondary leading-snug">{tile.line}</span>
+                </li>
+              ))}
+            </ul>
+            <p className="flex flex-wrap items-center justify-center gap-2 text-xs text-ink-muted">
+              <span className="font-semibold">Works with</span>
+              {['Airbnb calendar', 'Google Calendar', 'Stripe payments', 'Text alerts'].map((name) => (
+                <span key={name} className="rounded-full border border-line bg-surface-solid/60 px-3 py-1 font-medium text-ink-secondary">
+                  {name}
+                </span>
+              ))}
+            </p>
+          </section>
 
           {/* Two doors: everything else lives on its own page */}
           <section aria-label="Learn more" className="max-w-[860px] mx-auto px-6 pt-2 pb-10 grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -649,7 +672,7 @@ export function LandingOverview({
                 <span className="linx-wordmark text-lg font-semibold text-ink">LINX</span>
               </a>
               <p className="text-ink-muted max-w-xs leading-relaxed">
-                The cleaning marketplace for New England homes and short-term rentals.
+                The cleaning marketplace for homes and short-term rentals, in any US town.
               </p>
               <p className="text-ink-muted">
                 Questions?{' '}

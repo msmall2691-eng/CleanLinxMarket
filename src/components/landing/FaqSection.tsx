@@ -72,7 +72,7 @@ export const FAQ_GROUPS: FaqGroup[] = [
       },
       {
         q: 'Where does LINX work?',
-        a: 'In towns across New England: Maine, New Hampshire, Vermont, Massachusetts, Rhode Island and Connecticut.',
+        a: 'In any US town. Type your town under Look near you to see open jobs or cleaners within 25 miles.',
       },
     ],
   },
