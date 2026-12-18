@@ -161,7 +161,7 @@ const BASE_DELAY_MS = 1000;
 
 function isRetryable(status: number, method: string): boolean {
   if (!RETRYABLE_STATUS_CODES.has(status)) return false;
-  return method === 'GET' || method === 'POST';
+  return method === 'GET';
 }
 
 function retryDelay(attempt: number, retryAfterSeconds?: number): number {
@@ -216,7 +216,7 @@ export async function apiFetchJson<T>(
         'API_NETWORK_ERROR',
         'Unable to reach the LINX API service. Please check your connection and try again.'
       );
-      if (attempt < maxRetries) {
+      if (attempt < maxRetries && method === 'GET') {
         await sleep(retryDelay(attempt));
         continue;
       }

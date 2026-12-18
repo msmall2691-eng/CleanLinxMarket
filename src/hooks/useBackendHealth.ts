@@ -31,9 +31,12 @@ export function useBackendHealth(): BackendHealthState {
   const [consecutiveFailures, setConsecutiveFailures] = useState(0);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const mountedRef = useRef(true);
+  const abortRef = useRef<AbortController | null>(null);
 
   const runCheck = useCallback(async () => {
+    abortRef.current?.abort();
     const controller = new AbortController();
+    abortRef.current = controller;
     const timeout = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
     const start = Date.now();
     try {
@@ -71,9 +74,11 @@ export function useBackendHealth(): BackendHealthState {
   }, []);
 
   const scheduleNext = useCallback(() => {
+    if (!mountedRef.current) return;
     if (timerRef.current) clearTimeout(timerRef.current);
     const interval = ok ? POLL_INTERVAL_MS : POLL_INTERVAL_DEGRADED_MS;
     timerRef.current = setTimeout(() => {
+      if (!mountedRef.current) return;
       runCheck().then(scheduleNext);
     }, interval);
   }, [ok, runCheck]);
@@ -84,6 +89,7 @@ export function useBackendHealth(): BackendHealthState {
     return () => {
       mountedRef.current = false;
       if (timerRef.current) clearTimeout(timerRef.current);
+      abortRef.current?.abort();
     };
   }, [runCheck, scheduleNext]);
 
