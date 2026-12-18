@@ -277,7 +277,7 @@ export function CleanerProfileView({
         <div className="flex items-start gap-3">
           <CalendarClock
             className={`w-5 h-5 mt-0.5 shrink-0 ${
-              needsWeeklyConfirm ? 'text-[#EA580C] dark:text-[#FB923C]' : 'text-accent'
+              needsWeeklyConfirm ? 'text-[#C2410C] dark:text-[#FB923C]' : 'text-accent'
             }`}
             aria-hidden="true"
           />
@@ -692,9 +692,9 @@ export function CleanerProfileView({
                 <span
                   className={`text-xs font-semibold inline-flex items-center gap-1 ${
                     backgroundCheckStatus === 'verified'
-                      ? 'text-[#059669] dark:text-emerald-400'
+                      ? 'text-[#047857] dark:text-emerald-400'
                       : backgroundCheckStatus === 'pending' || bgCheckPending
-                        ? 'text-[#EA580C] dark:text-[#FB923C]'
+                        ? 'text-[#C2410C] dark:text-[#FB923C]'
                         : 'text-ink-muted'
                   }`}
                 >
@@ -742,9 +742,9 @@ export function CleanerProfileView({
                 <span
                   className={`text-xs font-semibold inline-flex items-center gap-1 ${
                     insuranceStatus === 'verified'
-                      ? 'text-[#059669] dark:text-emerald-400'
+                      ? 'text-[#047857] dark:text-emerald-400'
                       : insuranceStatus === 'pending'
-                        ? 'text-[#EA580C] dark:text-[#FB923C]'
+                        ? 'text-[#C2410C] dark:text-[#FB923C]'
                         : 'text-ink-muted'
                   }`}
                 >

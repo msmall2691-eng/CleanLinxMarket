@@ -45,7 +45,7 @@ export function PostJobTipPanel({
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-start gap-2.5 min-w-0">
             <CheckCircle2
-              className="w-4 h-4 text-[#059669] dark:text-emerald-400 shrink-0 mt-0.5"
+              className="w-4 h-4 text-[#047857] dark:text-emerald-400 shrink-0 mt-0.5"
               aria-hidden="true"
             />
             <div className="min-w-0">
@@ -60,7 +60,7 @@ export function PostJobTipPanel({
               </p>
             </div>
           </div>
-          <span className="font-mono tabular-nums text-base font-bold text-[#059669] dark:text-emerald-400 shrink-0">
+          <span className="font-mono tabular-nums text-base font-bold text-[#047857] dark:text-emerald-400 shrink-0">
             +${existingTip.toFixed(2)}
           </span>
         </div>

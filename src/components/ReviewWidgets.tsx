@@ -221,7 +221,7 @@ export function CleanerReviewForm({
             type="button"
             onClick={() => setWouldRebook(true)}
             className={`px-3 py-1 text-xs font-semibold rounded-lg transition-colors cursor-pointer whitespace-nowrap ${
-              wouldRebook ? 'bg-surface-solid text-[#059669] dark:text-emerald-400 shadow-xs' : 'text-ink-muted'
+              wouldRebook ? 'bg-surface-solid text-[#047857] dark:text-emerald-400 shadow-xs' : 'text-ink-muted'
             }`}
           >
             Yes
@@ -311,7 +311,7 @@ export function CleanerRatingBreakdown({
       </div>
       <div>
         <p className="text-ink-muted">Would rebook</p>
-        <p className="font-mono tabular-nums text-sm font-bold text-[#059669] dark:text-emerald-400 mt-0.5">
+        <p className="font-mono tabular-nums text-sm font-bold text-[#047857] dark:text-emerald-400 mt-0.5">
           {summary.wouldRebookPct}%
         </p>
       </div>
@@ -361,7 +361,7 @@ export function ReviewCard({
         {review.wouldRebook && (
           <>
             <span aria-hidden="true">·</span>
-            <span className="inline-flex items-center gap-1 font-semibold text-[#059669] dark:text-emerald-400">
+            <span className="inline-flex items-center gap-1 font-semibold text-[#047857] dark:text-emerald-400">
               <Check className="w-3 h-3" aria-hidden="true" />
               Would book again
             </span>

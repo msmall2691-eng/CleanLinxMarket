@@ -73,14 +73,14 @@ export function InsuranceBondingBadge({
       className={`inline-flex items-center font-medium rounded-lg border ${sizeClasses[size]} ${
         isPending
           ? 'bg-amber-500/10 text-amber-700 dark:text-amber-300 border-amber-500/30'
-          : 'bg-[#059669]/10 text-[#059669] dark:text-emerald-400 border-[#059669]/30'
+          : 'bg-[#059669]/10 text-[#047857] dark:text-emerald-400 border-[#059669]/30'
       } ${interactiveClasses} ${className}`}
     >
       <ShieldCheck className={`${iconSizes[size]} shrink-0`} aria-hidden="true" />
       <span className="font-semibold tracking-tight whitespace-nowrap">{badgeText}</span>
       {isBonded && isVerified && (
         <span
-          className="text-xs font-mono uppercase tracking-wider text-emerald-600/80 dark:text-emerald-400/80 hidden sm:inline"
+          className="text-xs font-mono uppercase tracking-wider text-emerald-700/80 dark:text-emerald-400/80 hidden sm:inline"
           aria-hidden="true"
         >
           · COI

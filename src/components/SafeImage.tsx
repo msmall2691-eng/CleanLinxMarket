@@ -13,6 +13,15 @@ interface SafeImageProps {
   variant?: 'photo' | 'avatar';
   /** Text size for the initials when variant is 'avatar'. */
   initialsClassName?: string;
+  /** Optional responsive sources, e.g. "a-800.webp 800w, a-1200.webp 1200w". */
+  srcSet?: string;
+  sizes?: string;
+  /** Images load as they scroll into view unless this is 'eager' (use for the first screen). */
+  loading?: 'lazy' | 'eager';
+  fetchPriority?: 'high' | 'low' | 'auto';
+  /** Intrinsic size, so the page doesn't jump when the image arrives. */
+  width?: number;
+  height?: number;
 }
 
 export function initialsFrom(name?: string): string {
@@ -30,6 +39,12 @@ export function SafeImage({
   fallbackLabel,
   variant = 'photo',
   initialsClassName = 'text-sm',
+  srcSet,
+  sizes,
+  loading = 'lazy',
+  fetchPriority,
+  width,
+  height,
 }: SafeImageProps) {
   const [failed, setFailed] = useState(false);
 
@@ -65,7 +80,14 @@ export function SafeImage({
   return (
     <img
       src={src}
+      srcSet={srcSet}
+      sizes={srcSet ? sizes : undefined}
       alt={alt}
+      loading={loading}
+      decoding="async"
+      fetchPriority={fetchPriority}
+      width={width}
+      height={height}
       referrerPolicy="no-referrer"
       onError={() => setFailed(true)}
       className={className}

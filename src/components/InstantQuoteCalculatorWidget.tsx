@@ -239,6 +239,7 @@ export function InstantQuoteCalculatorWidget({
             type="button"
             onClick={handleResetDefaults}
             title="Reset to default dimensions"
+            aria-label="Reset to default dimensions"
             className="p-1.5 text-ink-muted hover:text-ink rounded-lg hover:bg-surface-muted transition-colors cursor-pointer"
           >
             <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
@@ -559,7 +560,7 @@ export function InstantQuoteCalculatorWidget({
                 <span className="font-display text-xs font-bold text-ink-secondary">
                   Estimated quote
                 </span>
-                <span className="inline-flex items-center gap-1 text-xs font-medium text-emerald-600 dark:text-emerald-400">
+                <span className="inline-flex items-center gap-1 text-xs font-medium text-emerald-700 dark:text-emerald-400">
                   <ShieldCheck className="w-3.5 h-3.5" aria-hidden="true" />
                   Fair Market Pricing
                 </span>
@@ -582,7 +583,7 @@ export function InstantQuoteCalculatorWidget({
                     ${quoteResult.rangeLowUsd} – ${quoteResult.rangeHighUsd}
                   </span>
                   {quoteResult.discountPct > 0 && (
-                    <span className="text-emerald-600 font-bold">
+                    <span className="text-emerald-700 font-bold">
                       ({quoteResult.discountPct}% off recurring)
                     </span>
                   )}
@@ -604,7 +605,7 @@ export function InstantQuoteCalculatorWidget({
 
                 <div className="p-3 bg-surface-solid border border-line rounded-xl">
                   <div className="flex items-center gap-1.5 text-xs text-ink-muted mb-1">
-                    <DollarSign className="w-3.5 h-3.5 text-emerald-600" aria-hidden="true" />
+                    <DollarSign className="w-3.5 h-3.5 text-emerald-700" aria-hidden="true" />
                     <span>Cleaner Payout</span>
                   </div>
                   <p className="font-display font-semibold text-lg text-emerald-700 dark:text-emerald-400 tabular-nums leading-none">

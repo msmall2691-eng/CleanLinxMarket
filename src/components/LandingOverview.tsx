@@ -3,7 +3,7 @@ import {
   ArrowRight,
   Check,
 } from 'lucide-react';
-import { ASSETS } from '../data/assets';
+import { PHOTOS } from '../data/assets';
 import { BookingDemo } from './landing/BookingDemo';
 import {
   CalendarSyncIcon,
@@ -32,6 +32,9 @@ import type { AuthModalMode } from './AuthModal';
 import type { AuthErrorFeedback } from '../lib/authErrors';
 import { useScrollReveal, useStaggerReveal } from '../hooks/useScrollReveal';
 import { CountUp } from './landing/CountUp';
+import { FaqSection } from './landing/FaqSection';
+
+const HERO_PHOTOS = [PHOTOS.roomKitchen, PHOTOS.roomLiving, PHOTOS.roomBathroom, PHOTOS.roomMudroom];
 
 type Audience = 'both' | 'host' | 'cleaner';
 
@@ -124,6 +127,21 @@ export function LandingOverview({
   }, [pricing.isVisible]);
 
   // Which visitor the page is tuned for. 'both' shows everything.
+  // Load the other hero photos only after the page has finished loading.
+  const [heroExtrasReady, setHeroExtrasReady] = useState(false);
+  useEffect(() => {
+    let timer: number | undefined;
+    const start = () => {
+      timer = window.setTimeout(() => setHeroExtrasReady(true), 600);
+    };
+    if (document.readyState === 'complete') start();
+    else window.addEventListener('load', start, { once: true });
+    return () => {
+      window.removeEventListener('load', start);
+      if (timer) window.clearTimeout(timer);
+    };
+  }, []);
+
   const [audience, setAudience] = useState<Audience>('both');
   const showHost = audience !== 'cleaner';
   const showCleaner = audience !== 'host';
@@ -150,6 +168,9 @@ export function LandingOverview({
 
   return (
     <div className="min-h-screen text-ink bg-canvas">
+      <a href="#main" className="skip-link">
+        Skip to main content
+      </a>
       {/* Clean 3-Zone Top Navigation */}
       <header
         className={`landing-header sticky top-0 z-30 bg-glass backdrop-blur-2xl border-b ${
@@ -216,6 +237,12 @@ export function LandingOverview({
               className="hover:text-ink transition-colors whitespace-nowrap shrink-0"
             >
               Pricing
+            </a>
+            <a
+              href="#faq"
+              className="hover:text-ink transition-colors whitespace-nowrap shrink-0"
+            >
+              FAQ
             </a>
           </nav>
 
@@ -300,6 +327,7 @@ export function LandingOverview({
         </div>
       )}
 
+      <main id="main" tabIndex={-1} className="focus:outline-none">
       {/* Hero: copy on the left, photo in a soft rounded frame on the right */}
       <section id="top" className="relative scroll-mt-20 overflow-x-clip">
         <div className="max-w-[1160px] mx-auto px-6 pt-10 pb-10 sm:pt-14 sm:pb-12 lg:pt-16 lg:pb-14 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
@@ -378,15 +406,24 @@ export function LandingOverview({
               aria-hidden="true"
               className="relative ml-auto w-[84%] sm:w-[86%] rounded-[28px] overflow-hidden border border-line bg-surface-muted shadow-[0_30px_70px_-30px_rgba(15,23,42,0.35)] aspect-[4/5] sm:aspect-[4/3]"
             >
-              {[ASSETS.roomKitchen, ASSETS.roomLiving, ASSETS.roomBathroom, ASSETS.roomMudroom].map(
-                (src, i) => (
+              {HERO_PHOTOS.map((p, i) =>
+                i === 0 || heroExtrasReady ? (
                   <SafeImage
                     key={i}
-                    src={src}
+                    src={p.src}
+                    srcSet={p.srcSet}
+                    sizes="(min-width: 1024px) 560px, 90vw"
+                    width={p.width}
+                    height={p.height}
+                    loading={i === 0 ? 'eager' : 'lazy'}
+                    fetchPriority={i === 0 ? 'high' : 'low'}
                     alt=""
                     fallbackLabel=""
                     className="hero-carousel-item w-full h-full object-cover object-center"
                   />
+                ) : (
+                  // The other photos wait until the page has loaded, so the first screen is fast.
+                  <span key={i} className="hero-carousel-item" />
                 ),
               )}
             </div>
@@ -411,7 +448,7 @@ export function LandingOverview({
             </figure>
 
             <div className="absolute right-3 bottom-0 sm:right-4 sm:bottom-2 soft-card rounded-2xl px-3.5 py-2.5 sm:px-4 sm:py-3 flex items-center gap-3 max-w-[220px] sm:max-w-[250px] z-10">
-              <span className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-emerald-500/12 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
+              <span className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-emerald-500/12 text-emerald-700 dark:text-emerald-400 flex items-center justify-center shrink-0">
                 <Check className="w-5 h-5" aria-hidden="true" />
               </span>
               <div className="leading-tight">
@@ -521,7 +558,7 @@ export function LandingOverview({
                     : 'bg-emerald-500/[0.07] hover:bg-emerald-500/[0.12] border-emerald-500/25 hover:border-emerald-500/60'
               }`}
             >
-              <span className="w-12 h-12 rounded-2xl bg-surface-solid text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 flex items-center justify-center shadow-2xs shrink-0 group-hover:scale-105 transition-transform duration-300">
+              <span className="w-12 h-12 rounded-2xl bg-surface-solid text-emerald-700 dark:text-emerald-400 border border-emerald-500/30 flex items-center justify-center shadow-2xs shrink-0 group-hover:scale-105 transition-transform duration-300">
                 <CleanerKitIcon className="w-6 h-6" />
               </span>
               <div className="min-w-0 flex-1 space-y-0.5">
@@ -536,8 +573,8 @@ export function LandingOverview({
                 aria-hidden="true"
                 className={`w-9 h-9 rounded-full border flex items-center justify-center transition-colors shadow-2xs shrink-0 ${
                   audience === 'cleaner'
-                    ? 'bg-emerald-600 border-emerald-600 text-white'
-                    : 'bg-surface-solid border-line group-hover:border-emerald-600 group-hover:bg-emerald-600 group-hover:text-white text-ink-secondary'
+                    ? 'bg-emerald-700 border-emerald-700 text-white'
+                    : 'bg-surface-solid border-line group-hover:border-emerald-700 group-hover:bg-emerald-700 group-hover:text-white text-ink-secondary'
                 }`}
               >
                 {audience === 'cleaner' ? <Check className="w-4 h-4" /> : <ArrowRight className="w-4 h-4" />}
@@ -570,7 +607,7 @@ export function LandingOverview({
               onClick={startForAudience}
               className={`inline-flex items-center gap-2 px-5 py-2.5 text-sm font-semibold rounded-full transition-colors cursor-pointer whitespace-nowrap ${
                 audience === 'cleaner'
-                  ? 'text-white bg-emerald-600 hover:bg-emerald-700'
+                  ? 'text-white bg-emerald-700 hover:bg-emerald-800'
                   : 'text-cta-ink bg-cta hover:bg-cta-hover'
               }`}
             >
@@ -753,7 +790,7 @@ export function LandingOverview({
           >
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
-                <p className="text-xs font-semibold uppercase tracking-[0.12em] text-emerald-600 dark:text-emerald-400">
+                <p className="text-xs font-semibold uppercase tracking-[0.12em] text-emerald-700 dark:text-emerald-400">
                   For Independent Cleaners
                 </p>
                 <h3 className="font-display text-xl sm:text-2xl font-semibold text-ink mt-1">
@@ -767,7 +804,7 @@ export function LandingOverview({
                     ? onOpenPersona('cleaner')
                     : onOpenAuthModal('signup', 'cleaner')
                 }
-                className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-700 rounded-full whitespace-nowrap transition-colors cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-emerald-700 hover:bg-emerald-800 rounded-full whitespace-nowrap transition-colors cursor-pointer"
               >
                 <span>{isSignedIn ? 'Open board' : 'Get started'}</span>
                 <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
@@ -777,7 +814,7 @@ export function LandingOverview({
               {CLEANER_STEPS.map((step, i) => (
                 <li key={step.num} className="flex items-start gap-4 rounded-2xl bg-surface-solid/80 border border-line-soft p-4">
                   <span
-                    className={`w-8 h-8 rounded-full bg-emerald-600 text-white text-sm font-semibold flex items-center justify-center shrink-0 tabular-nums ${howItWorks.isVisible ? 'step-pop' : ''}`}
+                    className={`w-8 h-8 rounded-full bg-emerald-700 text-white text-sm font-semibold flex items-center justify-center shrink-0 tabular-nums ${howItWorks.isVisible ? 'step-pop' : ''}`}
                     style={{ animationDelay: `${0.3 + i * 0.15}s` }}
                   >
                     {i + 1}
@@ -803,7 +840,11 @@ export function LandingOverview({
           <div className={`lg:col-span-6 reveal-left ${community.isVisible ? 'reveal-visible' : ''}`}>
             <div className="rounded-[24px] overflow-hidden aspect-[16/10] lg:aspect-[5/4]">
               <SafeImage
-                src={ASSETS.coastalLighthouse}
+                src={PHOTOS.coastalLighthouse.src}
+                srcSet={PHOTOS.coastalLighthouse.srcSet}
+                sizes="(min-width: 1024px) 540px, 92vw"
+                width={PHOTOS.coastalLighthouse.width}
+                height={PHOTOS.coastalLighthouse.height}
                 alt="New England coastal lighthouse overlooking the Atlantic at sunset"
                 fallbackLabel="New England Coastal Community"
                 className="w-full h-full object-cover"
@@ -998,11 +1039,11 @@ export function LandingOverview({
               </p>
               <ul className="space-y-2.5 text-sm text-ink-secondary border-t border-line-soft pt-5">
                 <li className="flex items-start gap-2.5">
-                  <Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" aria-hidden="true" />
+                  <Check className="w-4 h-4 text-emerald-700 dark:text-emerald-400 shrink-0 mt-0.5" aria-hidden="true" />
                   <span>Keep {cleanerKeepPct}% of every completed job (board or direct profile booking) plus 100% of tips</span>
                 </li>
                 <li className="flex items-start gap-2.5">
-                  <Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" aria-hidden="true" />
+                  <Check className="w-4 h-4 text-emerald-700 dark:text-emerald-400 shrink-0 mt-0.5" aria-hidden="true" />
                   <span>No subscription, no lead fees, and SMS job updates included</span>
                 </li>
               </ul>
@@ -1014,7 +1055,7 @@ export function LandingOverview({
                   ? onOpenPersona('cleaner')
                   : onOpenAuthModal('signup', 'cleaner')
               }
-              className="w-full py-3 text-sm font-semibold text-ink bg-surface-solid border border-line hover:bg-emerald-600 hover:border-emerald-600 hover:text-white rounded-full transition-colors cursor-pointer"
+              className="w-full py-3 text-sm font-semibold text-ink bg-surface-solid border border-line hover:bg-emerald-700 hover:border-emerald-700 hover:text-white rounded-full transition-colors cursor-pointer"
             >
               {isSignedIn ? 'Browse Open Jobs' : 'Get Started'}
             </button>
@@ -1022,6 +1063,9 @@ export function LandingOverview({
           )}
         </div>
       </section>
+
+      <FaqSection />
+      </main>
 
       {/* Quiet Footer */}
       <footer className="border-t border-line py-8 mt-4">
@@ -1066,6 +1110,9 @@ export function LandingOverview({
             >
               Cleaners
             </button>
+            <a href="#faq" className="hover:text-ink transition-colors whitespace-nowrap">
+              FAQ
+            </a>
             <button
               type="button"
               onClick={() => setLegalModalTab('terms')}

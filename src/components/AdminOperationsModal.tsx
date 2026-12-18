@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { useDialogA11y } from '../hooks/useDialogA11y';
 import {
   AlertTriangle,
   CheckCircle2,
@@ -11,11 +12,14 @@ import {
 } from 'lucide-react';
 import {
   fetchAdminDisputes,
+  fetchAdminFunnel,
   fetchAdminOverview,
   fetchAdminVerifications,
   refundJobPayment,
   submitAdminVerificationDecision,
   fetchAdminIdDocumentUrl,
+  type AdminFunnelPath,
+  type AdminFunnelResponse,
   type AdminOverviewResponse,
   type AdminVerificationQueueItem,
 } from '../services/linxSaaS';
@@ -25,9 +29,35 @@ interface AdminOperationsModalProps {
   onClose: () => void;
 }
 
-type AdminTab = 'overview' | 'verifications' | 'disputes';
+type AdminTab = 'overview' | 'signups' | 'verifications' | 'disputes';
+
+const FUNNEL_PATH_LABELS: Array<{ path: AdminFunnelPath; label: string }> = [
+  { path: 'residential', label: 'Home cleaning' },
+  { path: 'str_host', label: 'Short-term rental host' },
+  { path: 'cleaner', label: 'Cleaner' },
+  { path: 'unspecified', label: 'No path picked' },
+];
+
+function sumCounts(counts: Record<AdminFunnelPath, number>): number {
+  return counts.residential + counts.str_host + counts.cleaner + counts.unspecified;
+}
+
+function percentOf(part: number, whole: number): string {
+  if (!whole) return '–';
+  return `${Math.round((part / whole) * 100)}%`;
+}
+
+function formatFunnelDate(date: string): string {
+  const [y, m, d] = date.split('-').map(Number);
+  return new Date(Date.UTC(y, m - 1, d, 12)).toLocaleDateString('en-US', {
+    month: 'short',
+    day: 'numeric',
+    timeZone: 'UTC',
+  });
+}
 
 export function AdminOperationsModal({ onClose }: AdminOperationsModalProps) {
+  const dialogRef = useDialogA11y<HTMLDivElement>(onClose);
   const [tab, setTab] = useState<AdminTab>('overview');
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -36,6 +66,9 @@ export function AdminOperationsModal({ onClose }: AdminOperationsModalProps) {
   const [overview, setOverview] = useState<AdminOverviewResponse | null>(null);
   const [verifications, setVerifications] = useState<AdminVerificationQueueItem[]>([]);
   const [disputes, setDisputes] = useState<Job[]>([]);
+  const [funnel, setFunnel] = useState<AdminFunnelResponse | null>(null);
+  const [funnelDays, setFunnelDays] = useState(30);
+  const [funnelError, setFunnelError] = useState<string | null>(null);
   const [reviewNotesByCleaner, setReviewNotesByCleaner] = useState<Record<string, string>>({});
   const [busyId, setBusyId] = useState<string | null>(null);
 
@@ -61,6 +94,22 @@ export function AdminOperationsModal({ onClose }: AdminOperationsModalProps) {
   useEffect(() => {
     void loadAll();
   }, [loadAll]);
+
+  // Sign-up numbers load on their own, so a problem here never blocks the rest of the console.
+  useEffect(() => {
+    let cancelled = false;
+    setFunnelError(null);
+    fetchAdminFunnel(funnelDays)
+      .then((data) => {
+        if (!cancelled) setFunnel(data);
+      })
+      .catch((err) => {
+        if (!cancelled) setFunnelError(err instanceof Error ? err.message : 'Unable to load sign-up numbers.');
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [funnelDays]);
 
   type CredentialDecision =
     | { idVerified: boolean }
@@ -125,6 +174,7 @@ export function AdminOperationsModal({ onClose }: AdminOperationsModalProps) {
 
   return (
     <div
+      ref={dialogRef}
       role="dialog"
       aria-modal="true"
       aria-label="Linx Platform Operations Console"
@@ -179,6 +229,7 @@ export function AdminOperationsModal({ onClose }: AdminOperationsModalProps) {
           <button
             type="button"
             onClick={() => setTab('overview')}
+            aria-pressed={tab === 'overview'}
             className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-colors cursor-pointer ${
               tab === 'overview'
                 ? 'bg-cta text-cta-ink'
@@ -189,7 +240,20 @@ export function AdminOperationsModal({ onClose }: AdminOperationsModalProps) {
           </button>
           <button
             type="button"
+            onClick={() => setTab('signups')}
+            aria-pressed={tab === 'signups'}
+            className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-colors cursor-pointer ${
+              tab === 'signups'
+                ? 'bg-cta text-cta-ink'
+                : 'bg-surface-muted text-ink-secondary hover:text-ink'
+            }`}
+          >
+            Sign-ups
+          </button>
+          <button
+            type="button"
             onClick={() => setTab('verifications')}
+            aria-pressed={tab === 'verifications'}
             className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-colors cursor-pointer ${
               tab === 'verifications'
                 ? 'bg-cta text-cta-ink'
@@ -201,6 +265,7 @@ export function AdminOperationsModal({ onClose }: AdminOperationsModalProps) {
           <button
             type="button"
             onClick={() => setTab('disputes')}
+            aria-pressed={tab === 'disputes'}
             className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-colors cursor-pointer ${
               tab === 'disputes'
                 ? 'bg-cta text-cta-ink'
@@ -238,13 +303,13 @@ export function AdminOperationsModal({ onClose }: AdminOperationsModalProps) {
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-3.5">
                     <div className="bg-surface-subtle border border-line rounded-2xl p-4">
                       <p className="text-xs text-ink-muted">Verified Cleaners</p>
-                      <p className="font-mono tabular-nums text-2xl font-bold text-[#059669] dark:text-emerald-400 mt-1">
+                      <p className="font-mono tabular-nums text-2xl font-bold text-[#047857] dark:text-emerald-400 mt-1">
                         {overview.counts.verifiedCleaners}/{overview.counts.totalCleaners}
                       </p>
                     </div>
                     <div className="bg-surface-subtle border border-line rounded-2xl p-4">
                       <p className="text-xs text-ink-muted">Pending Reviews</p>
-                      <p className="font-mono tabular-nums text-2xl font-bold text-[#EA580C] dark:text-[#FB923C] mt-1">
+                      <p className="font-mono tabular-nums text-2xl font-bold text-[#C2410C] dark:text-[#FB923C] mt-1">
                         {overview.counts.pendingVerifications}
                       </p>
                     </div>
@@ -285,8 +350,8 @@ export function AdminOperationsModal({ onClose }: AdminOperationsModalProps) {
                           <span
                             className={`font-semibold ${
                               item.ok
-                                ? 'text-[#059669] dark:text-emerald-400'
-                                : 'text-[#EA580C] dark:text-[#FB923C]'
+                                ? 'text-[#047857] dark:text-emerald-400'
+                                : 'text-[#C2410C] dark:text-[#FB923C]'
                             }`}
                           >
                             {item.ok ? 'Configured' : 'Env Needed'}
@@ -319,11 +384,148 @@ export function AdminOperationsModal({ onClose }: AdminOperationsModalProps) {
                 </div>
               )}
 
+              {tab === 'signups' && (
+                <div className="space-y-5">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                      <h3 className="text-sm font-bold text-ink">Sign-up funnel</h3>
+                      <p className="text-xs text-ink-muted mt-0.5">
+                        How many visitors reach each step, counted inside LINX.
+                      </p>
+                    </div>
+                    <div className="flex gap-1.5" role="group" aria-label="Time period">
+                      {[7, 30, 90].map((d) => (
+                        <button
+                          key={d}
+                          type="button"
+                          onClick={() => setFunnelDays(d)}
+                          aria-pressed={funnelDays === d}
+                          className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-colors cursor-pointer ${
+                            funnelDays === d
+                              ? 'bg-cta text-cta-ink'
+                              : 'bg-surface-muted text-ink-secondary hover:text-ink'
+                          }`}
+                        >
+                          {d} days
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  {funnelError ? (
+                    <p className="text-xs text-[#B91C1C] dark:text-red-300">{funnelError}</p>
+                  ) : !funnel ? (
+                    <p className="text-sm text-ink-muted py-8 text-center">Loading sign-up numbers...</p>
+                  ) : (
+                    (() => {
+                      const picked = sumCounts(funnel.totals.pathSelected);
+                      const started = sumCounts(funnel.totals.signupStarted);
+                      const finished = sumCounts(funnel.totals.signupCompleted);
+                      const steps = [
+                        { label: 'Visited the landing page', value: funnel.totals.landingViews, note: '' },
+                        { label: 'Picked a path', value: picked, note: percentOf(picked, funnel.totals.landingViews) },
+                        { label: 'Started sign-up', value: started, note: percentOf(started, funnel.totals.landingViews) },
+                        { label: 'Finished sign-up', value: finished, note: percentOf(finished, funnel.totals.landingViews) },
+                      ];
+                      const activeDays = [...funnel.daily]
+                        .reverse()
+                        .filter(
+                          (day) =>
+                            day.landingViews +
+                              sumCounts(day.pathSelected) +
+                              sumCounts(day.signupStarted) +
+                              sumCounts(day.signupCompleted) >
+                            0
+                        )
+                        .slice(0, 14);
+                      return (
+                        <>
+                          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3.5">
+                            {steps.map((step) => (
+                              <div key={step.label} className="bg-surface-subtle border border-line rounded-2xl p-4">
+                                <p className="text-xs text-ink-muted">{step.label}</p>
+                                <p className="font-mono tabular-nums text-2xl font-bold text-ink mt-1">{step.value}</p>
+                                {step.note && (
+                                  <p className="text-xs text-ink-muted mt-0.5">{step.note} of visits</p>
+                                )}
+                              </div>
+                            ))}
+                          </div>
+
+                          <div className="bg-surface-subtle border border-line rounded-2xl p-5 space-y-3 overflow-x-auto" tabIndex={0} role="region" aria-label="Sign-ups by path">
+                            <h4 className="text-sm font-bold text-ink">By path</h4>
+                            <table className="w-full text-xs">
+                              <thead>
+                                <tr className="text-left text-ink-muted">
+                                  <th scope="col" className="font-medium py-1.5 pr-3">Path</th>
+                                  <th scope="col" className="font-medium py-1.5 px-3 text-right">Picked</th>
+                                  <th scope="col" className="font-medium py-1.5 px-3 text-right">Started</th>
+                                  <th scope="col" className="font-medium py-1.5 px-3 text-right">Finished</th>
+                                  <th scope="col" className="font-medium py-1.5 pl-3 text-right">Finished of started</th>
+                                </tr>
+                              </thead>
+                              <tbody className="divide-y divide-line-soft">
+                                {FUNNEL_PATH_LABELS.map(({ path, label }) => (
+                                  <tr key={path}>
+                                    <th scope="row" className="text-left font-semibold text-ink py-2 pr-3">{label}</th>
+                                    <td className="font-mono tabular-nums text-right text-ink py-2 px-3">{funnel.totals.pathSelected[path]}</td>
+                                    <td className="font-mono tabular-nums text-right text-ink py-2 px-3">{funnel.totals.signupStarted[path]}</td>
+                                    <td className="font-mono tabular-nums text-right text-ink py-2 px-3">{funnel.totals.signupCompleted[path]}</td>
+                                    <td className="font-mono tabular-nums text-right text-ink-secondary py-2 pl-3">
+                                      {percentOf(funnel.totals.signupCompleted[path], funnel.totals.signupStarted[path])}
+                                    </td>
+                                  </tr>
+                                ))}
+                              </tbody>
+                            </table>
+                          </div>
+
+                          <div className="bg-surface-subtle border border-line rounded-2xl p-5 space-y-3 overflow-x-auto" tabIndex={0} role="region" aria-label="Sign-ups by day">
+                            <h4 className="text-sm font-bold text-ink">Recent days</h4>
+                            {activeDays.length === 0 ? (
+                              <p className="text-xs text-ink-muted">No visits counted in this period yet.</p>
+                            ) : (
+                              <table className="w-full text-xs">
+                                <thead>
+                                  <tr className="text-left text-ink-muted">
+                                    <th scope="col" className="font-medium py-1.5 pr-3">Day</th>
+                                    <th scope="col" className="font-medium py-1.5 px-3 text-right">Visits</th>
+                                    <th scope="col" className="font-medium py-1.5 px-3 text-right">Picked</th>
+                                    <th scope="col" className="font-medium py-1.5 px-3 text-right">Started</th>
+                                    <th scope="col" className="font-medium py-1.5 pl-3 text-right">Finished</th>
+                                  </tr>
+                                </thead>
+                                <tbody className="divide-y divide-line-soft">
+                                  {activeDays.map((day) => (
+                                    <tr key={day.date}>
+                                      <th scope="row" className="text-left font-semibold text-ink py-2 pr-3">{formatFunnelDate(day.date)}</th>
+                                      <td className="font-mono tabular-nums text-right text-ink py-2 px-3">{day.landingViews}</td>
+                                      <td className="font-mono tabular-nums text-right text-ink py-2 px-3">{sumCounts(day.pathSelected)}</td>
+                                      <td className="font-mono tabular-nums text-right text-ink py-2 px-3">{sumCounts(day.signupStarted)}</td>
+                                      <td className="font-mono tabular-nums text-right text-ink py-2 pl-3">{sumCounts(day.signupCompleted)}</td>
+                                    </tr>
+                                  ))}
+                                </tbody>
+                              </table>
+                            )}
+                          </div>
+
+                          <p className="text-xs text-ink-muted">
+                            Counted without cookies or visitor IDs. Browsers set to Do Not Track or Global Privacy
+                            Control are not counted, so real numbers are a little higher. Days follow New England time.
+                          </p>
+                        </>
+                      );
+                    })()
+                  )}
+                </div>
+              )}
+
               {tab === 'verifications' && (
                 <div className="space-y-3">
                   {verifications.length === 0 ? (
                     <div className="bg-surface-subtle border border-line rounded-2xl p-10 text-center space-y-1">
-                      <ShieldCheck className="w-7 h-7 text-[#059669] mx-auto" aria-hidden="true" />
+                      <ShieldCheck className="w-7 h-7 text-[#047857] mx-auto" aria-hidden="true" />
                       <p className="text-sm font-semibold text-ink">
                         Verification queue is clear
                       </p>

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useDialogA11y } from '../hooks/useDialogA11y';
 import { FileText, Shield, Users, X, RotateCcw } from 'lucide-react';
 import {
   CURRENT_LEGAL_VERSIONS,
@@ -22,10 +23,12 @@ export function LegalDocumentsModal({
   initialTab = 'terms',
   onClose,
 }: LegalDocumentsModalProps) {
+  const dialogRef = useDialogA11y<HTMLDivElement>(onClose);
   const [activeTab, setActiveTab] = useState<LegalDocumentKey>(initialTab);
 
   return (
     <div
+      ref={dialogRef}
       role="dialog"
       aria-modal="true"
       aria-label="Linx Legal Policies and Agreements"

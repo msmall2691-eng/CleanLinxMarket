@@ -73,9 +73,9 @@ export function IdVerificationCard({ idVerified, idReviewPending, idRejectionNot
         <span
           className={`text-xs font-semibold inline-flex items-center gap-1 ${
             idVerified
-              ? 'text-[#059669] dark:text-emerald-400'
+              ? 'text-[#047857] dark:text-emerald-400'
               : pending
-                ? 'text-[#EA580C] dark:text-[#FB923C]'
+                ? 'text-[#C2410C] dark:text-[#FB923C]'
                 : 'text-ink-muted'
           }`}
         >

@@ -255,9 +255,9 @@ export function InsuranceBondingModal({
               <span
                 className={`p-1.5 rounded-xl border ${
                   isVerified
-                    ? 'bg-[#059669]/10 text-[#059669] dark:text-emerald-400 border-[#059669]/30'
+                    ? 'bg-[#059669]/10 text-[#047857] dark:text-emerald-400 border-[#059669]/30'
                     : isPending
-                      ? 'bg-[#EA580C]/10 text-[#EA580C] dark:text-[#FB923C] border-[#EA580C]/30'
+                      ? 'bg-[#EA580C]/10 text-[#C2410C] dark:text-[#FB923C] border-[#EA580C]/30'
                       : 'bg-surface-muted text-ink-muted border-line'
                 }`}
               >
@@ -272,9 +272,9 @@ export function InsuranceBondingModal({
               <span
                 className={`text-xs font-mono font-semibold uppercase tracking-wider ${
                   isVerified
-                    ? 'text-[#059669] dark:text-emerald-400'
+                    ? 'text-[#047857] dark:text-emerald-400'
                     : isPending
-                      ? 'text-[#EA580C] dark:text-[#FB923C]'
+                      ? 'text-[#C2410C] dark:text-[#FB923C]'
                       : 'text-ink-muted'
                 }`}
               >
@@ -384,8 +384,8 @@ export function InsuranceBondingModal({
                         <span
                           className={`text-xs font-mono uppercase tracking-wider font-bold ${
                             isVerified
-                              ? 'text-emerald-600 dark:text-emerald-400'
-                              : 'text-[#EA580C] dark:text-[#FB923C]'
+                              ? 'text-emerald-700 dark:text-emerald-400'
+                              : 'text-[#C2410C] dark:text-[#FB923C]'
                           }`}
                         >
                           {isVerified
@@ -398,7 +398,7 @@ export function InsuranceBondingModal({
                       </div>
 
                       {isVerified ? (
-                        <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 text-xs font-semibold">
+                        <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/30 text-xs font-semibold">
                           <ShieldCheck className="w-4 h-4" />
                           <span>
                             {isBonded ? 'Verified Insured & Bonded' : 'Verified Insured'}

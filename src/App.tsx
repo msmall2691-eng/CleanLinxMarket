@@ -1,5 +1,4 @@
-import { useEffect, useState } from 'react';
-import { APIProvider } from '@vis.gl/react-google-maps';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import {
   AuthProvider,
   useAuth,
@@ -8,14 +7,24 @@ import {
 import { ThemeProvider } from './context/ThemeContext';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { LandingOverview } from './components/LandingOverview';
-import {
-  WorkspaceShell,
-  type WorkspaceLaunchAction,
-  type WorkspacePersona,
-} from './components/WorkspaceShell';
+import type { WorkspaceLaunchAction, WorkspacePersona } from './components/WorkspaceShell';
 import { AuthModal, type AuthModalMode } from './components/AuthModal';
 import { LegacyRoleMigrationModal } from './components/LegacyRoleMigrationModal';
 import { isCleanerAccountRole } from './types/linx';
+import { trackFunnel } from './lib/analytics';
+
+// The workspace (and Google Maps) is a separate download, so the landing page opens faster.
+const loadWorkspace = () => import('./components/WorkspaceRoot');
+// Named WorkspaceShell here because it is the WorkspaceShell, wrapped with Google Maps.
+const WorkspaceShell = lazy(loadWorkspace);
+
+function WorkspaceLoading() {
+  return (
+    <div className="min-h-screen bg-canvas flex items-center justify-center" role="status" aria-live="polite">
+      <p className="text-sm font-medium text-ink-muted">Loading your workspace...</p>
+    </div>
+  );
+}
 
 function LinxAppShell() {
   const {
@@ -57,7 +66,18 @@ function LinxAppShell() {
       authErrorDetails.retryAtMs > Date.now()
   );
 
+  // Once someone is signed in, start downloading the workspace in the background.
+  useEffect(() => {
+    if (user) void loadWorkspace();
+  }, [user]);
+
+  // Count one landing page view per visit for signed-out visitors (no cookies or IDs).
+  useEffect(() => {
+    if (authReady && !user && !inWorkspace) trackFunnel('landing_view');
+  }, [authReady, user, inWorkspace]);
+
   const handleOpenAuthModal = (mode: AuthModalMode, role?: WorkspacePersona) => {
+    if (mode === 'signup' && !user) trackFunnel('path_selected', role ?? null);
     if (!hasActiveRateLimit) {
       clearAuthError();
     }
@@ -102,8 +122,11 @@ function LinxAppShell() {
   };
 
   const handleSignUpSubmit = async (options: SignUpWithGoogleOptions) => {
+    const signupPath: WorkspacePersona = options.role === 'cleaner' ? 'cleaner' : options.hostType;
+    trackFunnel('signup_started', signupPath);
     const ok = await signUpWithGoogle(options);
     if (ok) {
+      trackFunnel('signup_completed', signupPath);
       const targetPersona: WorkspacePersona =
         options.role === 'cleaner' ? 'cleaner' : options.hostType;
       setSelectedPersona(targetPersona);
@@ -181,16 +204,18 @@ function LinxAppShell() {
   return (
     <>
       {inWorkspace && user && userAccount ? (
-        <WorkspaceShell
-          initialPersona={selectedPersona}
-          launchAction={launchIntent.action}
-          launchNonce={launchIntent.nonce}
-          onReturnHome={() => {
-            setInWorkspace(false);
-            window.scrollTo({ top: 0, behavior: 'instant' });
-          }}
-          onOpenAuthModal={handleOpenAuthModal}
-        />
+        <Suspense fallback={<WorkspaceLoading />}>
+          <WorkspaceShell
+            initialPersona={selectedPersona}
+            launchAction={launchIntent.action}
+            launchNonce={launchIntent.nonce}
+            onReturnHome={() => {
+              setInWorkspace(false);
+              window.scrollTo({ top: 0, behavior: 'instant' });
+            }}
+            onOpenAuthModal={handleOpenAuthModal}
+          />
+        </Suspense>
       ) : (
         <LandingOverview
           isSignedIn={Boolean(user)}
@@ -226,8 +251,6 @@ function LinxAppShell() {
 
 export default function App() {
   const [quotaExceeded, setQuotaExceeded] = useState(false);
-  const mapsApiKey = import.meta.env.VITE_GOOGLE_MAPS_API_KEY || '';
-
   useEffect(() => {
     const handleQuotaExceeded = () => setQuotaExceeded(true);
     window.addEventListener('gmp-quota-exceeded', handleQuotaExceeded);
@@ -253,16 +276,9 @@ export default function App() {
             </span>
           </div>
         )}
-        <APIProvider
-          apiKey={mapsApiKey}
-          libraries={['places', 'marker', 'geometry']}
-          language="en"
-          region="US"
-        >
-          <AuthProvider>
-            <LinxAppShell />
-          </AuthProvider>
-        </APIProvider>
+        <AuthProvider>
+          <LinxAppShell />
+        </AuthProvider>
       </ErrorBoundary>
     </ThemeProvider>
   );

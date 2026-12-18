@@ -50,15 +50,15 @@
   --linx-surface-muted: rgba(226, 235, 248, 0.64);
   --linx-ink: #0B1220;
   --linx-ink-secondary: #3E4F69;
-  --linx-ink-muted: #64748B;
+  --linx-ink-muted: #56657A;
   --linx-line: rgba(148, 163, 184, 0.30);
   --linx-line-strong: rgba(100, 116, 139, 0.42);
   --linx-line-soft: rgba(148, 163, 184, 0.16);
-  --linx-accent: #0066FF;
-  --linx-accent-hover: #0052CC;
-  --linx-accent-soft: rgba(0, 102, 255, 0.09);
-  --linx-accent-line: rgba(0, 102, 255, 0.28);
-  --linx-accent-ring: rgba(0, 102, 255, 0.18);
+  --linx-accent: #0057DB;
+  --linx-accent-hover: #0047B3;
+  --linx-accent-soft: rgba(0, 87, 219, 0.09);
+  --linx-accent-line: rgba(0, 87, 219, 0.28);
+  --linx-accent-ring: rgba(0, 87, 219, 0.18);
   --linx-cta: #0B1220;
   --linx-cta-hover: #1E293B;
   --linx-cta-ink: #FFFFFF;
@@ -82,12 +82,12 @@
   --linx-surface-muted: rgba(217, 233, 242, 0.62);
   --linx-ink: #08202D;
   --linx-ink-secondary: #345263;
-  --linx-ink-muted: #5B7787;
+  --linx-ink-muted: #4F6A79;
   --linx-line: rgba(125, 168, 190, 0.32);
   --linx-line-strong: rgba(91, 138, 163, 0.45);
   --linx-line-soft: rgba(125, 168, 190, 0.16);
-  --linx-accent: #0284C7;
-  --linx-accent-hover: #0369A1;
+  --linx-accent: #0369A1;
+  --linx-accent-hover: #075985;
   --linx-accent-soft: rgba(2, 132, 199, 0.10);
   --linx-accent-line: rgba(2, 132, 199, 0.30);
   --linx-accent-ring: rgba(2, 132, 199, 0.18);
@@ -114,12 +114,12 @@
   --linx-surface-muted: rgba(219, 234, 229, 0.62);
   --linx-ink: #0B221B;
   --linx-ink-secondary: #345248;
-  --linx-ink-muted: #567369;
+  --linx-ink-muted: #4B675D;
   --linx-line: rgba(120, 166, 151, 0.30);
   --linx-line-strong: rgba(88, 136, 121, 0.44);
   --linx-line-soft: rgba(120, 166, 151, 0.16);
-  --linx-accent: #0D9488;
-  --linx-accent-hover: #0F766E;
+  --linx-accent: #0F766E;
+  --linx-accent-hover: #115E59;
   --linx-accent-soft: rgba(13, 148, 136, 0.10);
   --linx-accent-line: rgba(13, 148, 136, 0.28);
   --linx-accent-ring: rgba(13, 148, 136, 0.18);
@@ -253,6 +253,11 @@
     transition: border-color 150ms ease, box-shadow 150ms ease, background-color 150ms ease;
   }
 
+  :where(button, a, summary, [role="button"], [role="tab"], [tabindex]:not([tabindex="-1"])):focus-visible {
+    outline: 2px solid var(--linx-accent);
+    outline-offset: 2px;
+  }
+
   input:focus-visible, select:focus-visible, textarea:focus-visible {
     outline: none;
     border-color: var(--linx-accent);
@@ -314,11 +319,11 @@
 }
 .bd-screen { padding: 3cqw 6cqw 6cqw; display: flex; flex-direction: column; gap: 3.2cqw; }
 .bd-title { font-weight: 700; font-size: 7cqw; line-height: 1.15; letter-spacing: -0.01em; }
-.bd-sub { font-size: 4.2cqw; color: #64748b; line-height: 1.3; margin-top: -1.6cqw; }
+.bd-sub { font-size: 4.2cqw; color: #526175; line-height: 1.3; margin-top: -1.6cqw; }
 .bd-label { font-size: 3.8cqw; font-weight: 600; color: #475569; text-transform: uppercase; letter-spacing: 0.06em; }
 .bd-gap { margin-top: 1cqw; }
 .bd-strong { font-weight: 650; font-size: 4.8cqw; color: #0f172a; }
-.bd-muted { font-size: 4cqw; color: #64748b; }
+.bd-muted { font-size: 4cqw; color: #526175; }
 .bd-card {
   border: 1px solid #e2e8f0; border-radius: 5cqw; padding: 4cqw;
   display: flex; flex-direction: column; gap: 1.2cqw; background: #f8fafc;
@@ -327,7 +332,8 @@
 .bd-price { border-top: 1px solid #e2e8f0; padding-top: 2.4cqw; margin-top: 1.6cqw; }
 .bd-chip {
   font-size: 3.6cqw; font-weight: 600; padding: 0.8cqw 2.6cqw; border-radius: 99px;
-  background: var(--linx-accent-soft, rgba(0,102,255,.09)); color: var(--linx-accent, #0066ff);
+  /* The demo screen stays light in every theme, so its chip keeps a fixed dark blue */
+  background: rgba(0, 87, 219, 0.09); color: #0057db;
 }
 .bd-list { display: flex; flex-direction: column; gap: 2.4cqw; }
 .bd-cleaner {
@@ -449,7 +455,7 @@
 }
 .tt-clean {
   background: var(--linx-accent);
-  color: #ffffff;
+  color: var(--linx-cta-ink, #ffffff);
   box-shadow: 0 8px 18px -10px var(--linx-accent);
   transform-origin: left center;
   transform: scaleX(0.08);
@@ -854,4 +860,29 @@
 .gsi-material-button .gsi-material-button-contents {
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+/* FAQ: hide the browser's own disclosure triangle (we draw a chevron). */
+.faq-item > summary::-webkit-details-marker {
+  display: none;
+}
+
+/* Keyboard users: a link that jumps past the header to the page content */
+.skip-link {
+  position: absolute;
+  left: 12px;
+  top: -64px;
+  z-index: 100;
+  padding: 10px 16px;
+  border-radius: 9999px;
+  background: var(--linx-surface-solid);
+  color: var(--linx-ink);
+  border: 1px solid var(--linx-line-strong);
+  font-weight: 600;
+  font-size: 0.875rem;
+  box-shadow: 0 10px 24px -12px rgba(15, 23, 42, 0.45);
+  transition: top 150ms ease;
+}
+.skip-link:focus {
+  top: 12px;
 }

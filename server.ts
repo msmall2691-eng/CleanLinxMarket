@@ -20,6 +20,8 @@ import {
   type ExpirationSweepAdapter,
 } from './server/expirationService.ts';
 import { SlidingWindowRateLimiter } from './server/rateLimiter.ts';
+import { createStaticAssetMiddleware } from './server/staticAssets.ts';
+import { getFunnelSummary, parseFunnelEvent, recordFunnelEvent } from './server/funnelAnalytics.ts';
 import {
   getAdminFirestore,
   getConfiguredFirestoreDatabaseId,
@@ -298,6 +300,10 @@ export function createLinxApp(options: CreateLinxAppOptions = {}) {
   });
   const authUserLimiter = new SlidingWindowRateLimiter({
     maxRequests: options.rateLimits?.authUserMax ?? 15,
+    windowMs,
+  });
+  const funnelIpLimiter = new SlidingWindowRateLimiter({
+    maxRequests: 20,
     windowMs,
   });
 
@@ -1288,8 +1294,45 @@ export function createLinxApp(options: CreateLinxAppOptions = {}) {
   });
 
   // -------------------------------------------------------------------------
+  // First-party sign-up funnel counts (no cookies, no visitor IDs, no outside service)
+  // -------------------------------------------------------------------------
+  app.post('/api/analytics/event', async (req: Request, res: Response) => {
+    const decision = funnelIpLimiter.check(`ip:${getClientIp(req)}`);
+    if (!decision.allowed) {
+      // Drop quietly: a busy page should never show an error for counting
+      res.status(204).end();
+      return;
+    }
+    const event = parseFunnelEvent(req.body);
+    if (!event) {
+      res.status(400).json({ code: 'INVALID_EVENT', error: 'Unknown analytics event.' });
+      return;
+    }
+    try {
+      await recordFunnelEvent(getAdminFirestore(), event);
+    } catch (err) {
+      console.warn('[analytics] could not record funnel event', err instanceof Error ? err.message : err);
+    }
+    res.status(204).end();
+  });
+
+  // -------------------------------------------------------------------------
   // Role-Gated Platform Admin Operations Console Endpoints
   // -------------------------------------------------------------------------
+  app.get('/api/admin/analytics/funnel', async (req: Request, res: Response) => {
+    if (!enforceRateLimit(validateIpLimiter, `ip:${getClientIp(req)}`, res, 'ip')) return;
+    try {
+      const idToken = extractBearerToken(req);
+      const identity = await getBookingAdapter().verifyIdToken(idToken);
+      assertAuthorizedAdmin(identity);
+      const days = Number.parseInt(String(req.query.days ?? '30'), 10);
+      const summary = await getFunnelSummary(getAdminFirestore(), Number.isFinite(days) ? days : 30);
+      res.status(200).json(summary);
+    } catch (err: unknown) {
+      handleBookingError(err, res, 'Unable to load sign-up numbers.');
+    }
+  });
+
   app.get('/api/admin/overview', async (req: Request, res: Response) => {
     if (!enforceRateLimit(validateIpLimiter, `ip:${getClientIp(req)}`, res, 'ip')) return;
     try {
@@ -1436,6 +1479,7 @@ async function startServer() {
   } else {
     const distDir = path.join(__dirname, 'dist');
     if (fs.existsSync(path.join(distDir, 'index.html'))) {
+      app.use(createStaticAssetMiddleware(distDir));
       app.use(express.static(distDir));
       app.get('*', (_req: Request, res: Response) => {
         res.sendFile(path.join(distDir, 'index.html'));

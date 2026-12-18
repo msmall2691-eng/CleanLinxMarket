@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useDialogA11y } from '../hooks/useDialogA11y';
 import { ArrowRight, Briefcase, Check, Home, LogOut, ShieldCheck } from 'lucide-react';
 import type { AccountRole, UserAccount } from '../types/linx';
 
@@ -15,6 +16,7 @@ export function LegacyRoleMigrationModal({
   onConfirmRole,
   onSignOut,
 }: LegacyRoleMigrationModalProps) {
+  const dialogRef = useDialogA11y<HTMLDivElement>();
   const suggestedRole: AccountRole =
     account.activeView === 'cleaner' ? 'cleaner' : 'customer';
   const [selectedRole, setSelectedRole] = useState<AccountRole>(suggestedRole);
@@ -39,6 +41,7 @@ export function LegacyRoleMigrationModal({
 
   return (
     <div
+      ref={dialogRef}
       role="dialog"
       aria-modal="true"
       aria-labelledby="legacy-role-migration-title"

@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { useDialogA11y } from '../hooks/useDialogA11y';
 import { AlertCircle, CheckCircle2, Clock, Lock, Repeat, Sparkles, X, Zap } from 'lucide-react';
 import {
   createInstantBookingViaBackend,
@@ -99,6 +100,8 @@ export function PostJobModal({
   onClose,
   onCreated,
 }: PostJobModalProps) {
+  // No Escape-to-close here: like the backdrop, it would throw away a half-filled job.
+  const dialogRef = useDialogA11y<HTMLDivElement>();
   const isStr = hostType === 'str_host';
 
   const orderedProperties = [...properties].sort((a, b) => {
@@ -382,11 +385,17 @@ export function PostJobModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-[#050912]/55 backdrop-blur-md flex items-center justify-center p-4 overflow-y-auto">
+    <div
+      ref={dialogRef}
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="post-job-title"
+      className="fixed inset-0 z-50 bg-[#050912]/55 backdrop-blur-md flex items-center justify-center p-4 overflow-y-auto"
+    >
       <div className="glass-modal rounded-3xl max-w-2xl w-full my-8 overflow-hidden">
         <div className="px-6 py-5 border-b border-line-soft flex items-center justify-between gap-4">
           <div>
-            <h2 className="font-display text-xl font-bold text-ink">
+            <h2 id="post-job-title" className="font-display text-xl font-bold text-ink">
               {bookingPath === 'direct_cleaner'
                 ? 'Book a Specific Cleaner'
                 : 'Post a Cleaning Job'}
@@ -487,7 +496,7 @@ export function PostJobModal({
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="font-semibold inline-flex items-center gap-1.5">
                       {canInstantBook ? (
-                        <CheckCircle2 className="w-3.5 h-3.5 text-[#059669]" aria-hidden="true" />
+                        <CheckCircle2 className="w-3.5 h-3.5 text-[#047857]" aria-hidden="true" />
                       ) : (
                         <Clock className="w-3.5 h-3.5 text-accent" aria-hidden="true" />
                       )}

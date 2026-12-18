@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useDialogA11y } from '../hooks/useDialogA11y';
 import { Briefcase, Home, Lock, LogOut, X } from 'lucide-react';
 import {
   FIELD_LIMITS,
@@ -24,6 +25,7 @@ export function AccountRoleModal({
   onSignOut,
   onClose,
 }: AccountRoleModalProps) {
+  const dialogRef = useDialogA11y<HTMLDivElement>(onClose);
   const isCleaner = isCleanerAccountRole(account.role);
   const [displayName, setDisplayName] = useState(account.displayName);
   const [hostType, setHostType] = useState<HostType>(account.hostType);
@@ -53,6 +55,7 @@ export function AccountRoleModal({
 
   return (
     <div
+      ref={dialogRef}
       role="dialog"
       aria-modal="true"
       aria-label="Account settings"

@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { useDialogA11y } from '../hooks/useDialogA11y';
 import {
   Award,
   Check,
@@ -28,6 +29,7 @@ export function CleanerCertificationsModal({
   onSaveCertifications,
   onClose,
 }: CleanerCertificationsModalProps) {
+  const dialogRef = useDialogA11y<HTMLDivElement>(onClose);
   const [eco, setEco] = useState<boolean>(Boolean(cleaner.ecoCertified));
   const [deep, setDeep] = useState<boolean>(Boolean(cleaner.deepCertified));
   const [osha, setOsha] = useState<boolean>(Boolean(cleaner.oshaCertified));
@@ -55,6 +57,7 @@ export function CleanerCertificationsModal({
 
   return (
     <div
+      ref={dialogRef}
       role="dialog"
       aria-modal="true"
       aria-label="Cleaner Specialized Training & Certifications"
@@ -68,7 +71,7 @@ export function CleanerCertificationsModal({
         {/* Modal Header */}
         <div className="px-6 py-5 border-b border-line flex items-center justify-between bg-surface-subtle">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-2xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
+            <div className="w-10 h-10 rounded-2xl bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 flex items-center justify-center">
               <Award className="w-5 h-5" aria-hidden="true" />
             </div>
             <div>
@@ -109,7 +112,7 @@ export function CleanerCertificationsModal({
             <div className={`p-4 rounded-2xl border transition-all ${eco ? 'bg-emerald-500/8 border-emerald-500/30' : 'bg-surface-subtle border-line'}`}>
               <div className="flex items-start justify-between gap-4">
                 <div className="flex items-start gap-3">
-                  <div className="w-9 h-9 rounded-xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0 mt-0.5">
+                  <div className="w-9 h-9 rounded-xl bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 flex items-center justify-center shrink-0 mt-0.5">
                     <Leaf className="w-5 h-5" aria-hidden="true" />
                   </div>
                   <div>
@@ -135,7 +138,7 @@ export function CleanerCertificationsModal({
                       onChange={(e) => setEco(e.target.checked)}
                       className="sr-only peer"
                     />
-                    <div className="w-11 h-6 bg-surface-muted peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-line after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-emerald-600"></div>
+                    <div className="w-11 h-6 bg-surface-muted peer-focus:outline-none peer-focus-visible:ring-2 peer-focus-visible:ring-accent peer-focus-visible:ring-offset-2 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-line after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-emerald-600"></div>
                   </label>
                 )}
               </div>
@@ -171,7 +174,7 @@ export function CleanerCertificationsModal({
                       onChange={(e) => setDeep(e.target.checked)}
                       className="sr-only peer"
                     />
-                    <div className="w-11 h-6 bg-surface-muted peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-line after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-sky-600"></div>
+                    <div className="w-11 h-6 bg-surface-muted peer-focus:outline-none peer-focus-visible:ring-2 peer-focus-visible:ring-accent peer-focus-visible:ring-offset-2 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-line after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-sky-600"></div>
                   </label>
                 )}
               </div>
@@ -207,7 +210,7 @@ export function CleanerCertificationsModal({
                       onChange={(e) => setOsha(e.target.checked)}
                       className="sr-only peer"
                     />
-                    <div className="w-11 h-6 bg-surface-muted peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-line after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-amber-600"></div>
+                    <div className="w-11 h-6 bg-surface-muted peer-focus:outline-none peer-focus-visible:ring-2 peer-focus-visible:ring-accent peer-focus-visible:ring-offset-2 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-line after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-amber-600"></div>
                   </label>
                 )}
               </div>

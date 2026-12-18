@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useDialogA11y } from '../hooks/useDialogA11y';
 import {
   AlertTriangle,
   Calendar,
@@ -149,6 +150,7 @@ export function GoogleCalendarModal({
   onOpenAirbnbIcalModal,
   onClose,
 }: GoogleCalendarModalProps) {
+  const dialogRef = useDialogA11y<HTMLDivElement>(onClose);
   const isCleaner = activeView === 'cleaner';
   const isStr = hostType === 'str_host';
 
@@ -711,6 +713,7 @@ export function GoogleCalendarModal({
 
   return (
     <div
+      ref={dialogRef}
       role="dialog"
       aria-modal="true"
       aria-label="Google Calendar Sync & Share"
@@ -855,7 +858,7 @@ export function GoogleCalendarModal({
               {/* Calendar Selector & Actions Strip */}
               <div className="bg-surface-subtle/80 backdrop-blur-sm border border-line rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div className="flex flex-wrap items-center gap-2.5 min-w-0">
-                  <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#059669] dark:text-emerald-400">
+                  <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#047857] dark:text-emerald-400">
                     <Check className="w-3.5 h-3.5" aria-hidden="true" />
                     Connected
                   </span>
@@ -965,7 +968,7 @@ export function GoogleCalendarModal({
                   {/* Privacy & Nationwide Legal Safeguard */}
                   <div className="flex flex-wrap items-center justify-between gap-2 bg-surface-subtle/70 border border-line rounded-2xl px-4 py-2.5 text-xs text-ink-secondary">
                     <span className="inline-flex items-center gap-1.5">
-                      <Lock className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" aria-hidden="true" />
+                      <Lock className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400 shrink-0" aria-hidden="true" />
                       <span>
                         Privacy lock: Street addresses and door/keypad codes stay locked inside Linx and never appear in calendar invites.
                       </span>
@@ -1052,12 +1055,12 @@ export function GoogleCalendarModal({
                               {synced && (
                                 <div className="flex items-center gap-2 shrink-0 pl-6 sm:pl-0">
                                   {isUpdated ? (
-                                    <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#EA580C] dark:text-[#FB923C]">
+                                    <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#C2410C] dark:text-[#FB923C]">
                                       <RefreshCw className="w-3 h-3" aria-hidden="true" />
                                       Schedule changed · Re-sync
                                     </span>
                                   ) : (
-                                    <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#059669] dark:text-emerald-400">
+                                    <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#047857] dark:text-emerald-400">
                                       <Check className="w-3 h-3" aria-hidden="true" />
                                       Synced
                                     </span>
@@ -1473,12 +1476,12 @@ export function GoogleCalendarModal({
                                           {formatReadableDate(t.checkoutDate)} · {t.timeWindow}
                                         </span>
                                         {t.sameDayFlip && !duplicateHostJob && (
-                                          <span className="text-[#EA580C] dark:text-[#FB923C] font-semibold">
+                                          <span className="text-[#C2410C] dark:text-[#FB923C] font-semibold">
                                             · Same-day turnover
                                           </span>
                                         )}
                                         {duplicateHostJob && (
-                                          <span className="inline-flex items-center gap-1 text-[#059669] dark:text-emerald-400 font-semibold">
+                                          <span className="inline-flex items-center gap-1 text-[#047857] dark:text-emerald-400 font-semibold">
                                             · <Check className="w-3 h-3" aria-hidden="true" /> Already
                                             scheduled
                                           </span>
@@ -1579,7 +1582,7 @@ export function GoogleCalendarModal({
                                   {ev.summary}
                                 </p>
                                 {conflicts.length > 0 && (
-                                  <p className="inline-flex items-center gap-1 text-xs font-semibold text-[#EA580C] dark:text-[#FB923C]">
+                                  <p className="inline-flex items-center gap-1 text-xs font-semibold text-[#C2410C] dark:text-[#FB923C]">
                                     <AlertTriangle className="w-3 h-3" aria-hidden="true" />
                                     Same day as Linx clean: {conflicts[0].propertyName} ({conflicts[0].timeWindow})
                                   </p>

@@ -524,7 +524,7 @@ export function MessagingDrawer({
                           <span
                             className={
                               job.status === 'paid'
-                                ? 'text-[#059669] dark:text-emerald-400 font-semibold'
+                                ? 'text-[#047857] dark:text-emerald-400 font-semibold'
                                 : 'text-accent font-semibold'
                             }
                           >
@@ -532,7 +532,7 @@ export function MessagingDrawer({
                           </span>
                         </span>
                         {unread > 0 ? (
-                          <span className="font-mono tabular-nums text-xs font-bold text-[#EA580C] dark:text-[#FB923C] shrink-0">
+                          <span className="font-mono tabular-nums text-xs font-bold text-[#C2410C] dark:text-[#FB923C] shrink-0">
                             {unread} new
                           </span>
                         ) : lastMsg ? (
@@ -673,7 +673,7 @@ export function MessagingDrawer({
                                 className="inline-flex items-center gap-1 px-2 py-1 text-xs font-medium text-ink bg-surface border border-line rounded-lg hover:border-accent-line cursor-pointer"
                               >
                                 {copiedCode ? (
-                                  <Check className="w-3 h-3 text-[#059669]" />
+                                  <Check className="w-3 h-3 text-[#047857]" />
                                 ) : (
                                   <Copy className="w-3 h-3" />
                                 )}
@@ -744,7 +744,7 @@ export function MessagingDrawer({
                 {/* Messages Stream */}
                 <div className="flex-1 overflow-y-auto px-5 py-4 space-y-3 bg-canvas/40">
                   {selectedJob.guestCheckoutNote && (
-                    <div className="bg-[#FFF7ED] dark:bg-orange-950/40 border border-[#FED7AA] dark:border-orange-800/60 rounded-xl px-3.5 py-2.5 text-xs text-[#C26B12] dark:text-orange-300">
+                    <div className="bg-[#FFF7ED] dark:bg-orange-950/40 border border-[#FED7AA] dark:border-orange-800/60 rounded-xl px-3.5 py-2.5 text-xs text-[#B45309] dark:text-orange-300">
                       <strong className="font-semibold">Turnover note:</strong>{' '}
                       {selectedJob.guestCheckoutNote}
                     </div>

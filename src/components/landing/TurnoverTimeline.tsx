@@ -108,7 +108,7 @@ export function TurnoverTimeline() {
               className="tt-bar tt-clean absolute inset-y-1 rounded-lg flex items-center gap-1.5 px-1.5 overflow-hidden"
               style={{ left: `${pct(WINDOW_START)}%`, width: `${pct(CLEAN_END) - pct(WINDOW_START)}%` }}
             >
-              <span className="w-6 h-6 rounded-full bg-white/25 text-[10px] font-bold flex items-center justify-center shrink-0">
+              <span className="w-6 h-6 rounded-full bg-black/20 text-[10px] font-bold flex items-center justify-center shrink-0">
                 SM
               </span>
               <span className="text-[11px] sm:text-xs font-semibold whitespace-nowrap">Sarah<span className="hidden sm:inline"> · booked</span></span>
