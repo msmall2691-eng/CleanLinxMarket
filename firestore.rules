@@ -67,9 +67,9 @@ service cloud.firestore {
       return get(userAccountPath()).data.role;
     }
 
-    // Customer includes canonical 'customer' and legacy 'host' pending backend migration
+    // Customer includes canonical 'customer' and legacy 'host'/'both' pending backend migration
     function isCustomerRole() {
-      return hasUserAccount() && currentUserRole() in ['customer', 'host'];
+      return hasUserAccount() && currentUserRole() in ['customer', 'host', 'both'];
     }
 
     // ---------------------------------------------------------
