@@ -11,7 +11,8 @@ export type NotificationEventKey =
   | 'completed'
   | 'booking_expired'
   | 'verification_updated'
-  | 'payment_captured';
+  | 'payment_captured'
+  | 'new_work';
 
 export interface NotificationChannelReadiness {
   smsConfigured: boolean;
@@ -227,6 +228,8 @@ function isEventEnabledForPrefs(
 ): boolean {
   switch (event) {
     case 'booking_confirmed':
+    case 'new_work':
+      // New requests, offers and backup turns ride on the booking alerts switch.
       return prefs.notifyBookingConfirmed;
     case 'on_the_way':
       return prefs.notifyOnTheWay;

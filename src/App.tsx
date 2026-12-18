@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import {
   AuthProvider,
   useAuth,
@@ -79,6 +79,27 @@ function LinxAppShell() {
   useEffect(() => {
     if (user) void loadWorkspace();
   }, [user]);
+
+  // Coming back from Stripe (card payment, tip or plan) in the same tab lands on "/" with
+  // ?payment=, ?tip= or ?billing=. Reopen the signed-in workspace so the job view (and its
+  // payment banner) shows, instead of leaving the person on the home page.
+  const checkoutReturnPendingRef = useRef(
+    typeof window !== 'undefined' &&
+      /[?&](payment|tip|billing)=/.test(window.location.search)
+  );
+  useEffect(() => {
+    if (!checkoutReturnPendingRef.current || !authReady) return;
+    if (!user) {
+      checkoutReturnPendingRef.current = false;
+      return;
+    }
+    if (!userAccount) return;
+    checkoutReturnPendingRef.current = false;
+    void handleOpenPersona(
+      isCleanerAccountRole(userAccount.role) ? 'cleaner' : userAccount.hostType || 'residential'
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [authReady, user, userAccount]);
 
   // Count one landing page view per visit for signed-out visitors (no cookies or IDs).
   useEffect(() => {

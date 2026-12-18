@@ -69,6 +69,7 @@ import {
   createCustomerBillingPortalSession,
   createJobPaymentCheckoutSession,
   createJobTipCheckoutSession,
+  confirmCheckoutSessionForHost,
   createSubscriptionCheckoutSession,
   getStripeReadiness,
   processVerifiedStripeWebhook,
@@ -84,11 +85,17 @@ import {
   saveUserNotificationPreferences,
   verifyTwilioSignature,
 } from './server/notificationDeliveryService.ts';
+import { queueCleanerWorkAlert } from './server/cleanerAlerts.ts';
 import {
   runScheduledIcalSyncSweep,
   syncPropertyIcalOnBackend,
 } from './server/icalSyncService.ts';
+import { startBackgroundSweeps } from './server/backgroundSweeps.ts';
 import { getPublicStats } from './server/publicStatsService.ts';
+import {
+  assertCleanerPayoutReady,
+  backfillPayoutReadyFlags,
+} from './server/payoutReadiness.ts';
 import {
   assertAuthorizedAdmin,
   getAdminDashboardOverview,
@@ -113,6 +120,7 @@ import type {
   CleanerBackgroundCheckStatus,
   CleanerInsuranceStatus,
   JobPhotoDraft,
+  UserAccount,
   UserNotificationPreferences,
 } from './src/types/linx.ts';
 
@@ -586,7 +594,24 @@ export function createLinxApp(options: CreateLinxAppOptions = {}) {
         return;
       }
       const payload = req.body as InstantBookingRequestPayload;
+      // Authenticate before any account lookup, then make sure the cleaner can be paid.
+      await getBookingAdapter().verifyIdToken(idToken);
+      if (payload?.cleanerId) {
+        await assertCleanerPayoutReady(
+          async (uid) => {
+            const snap = await getAdminFirestore().collection('users').doc(uid).get();
+            return snap.exists ? (snap.data() as UserAccount) : null;
+          },
+          String(payload.cleanerId).slice(0, 128),
+          'host'
+        );
+      }
       const booking = await executeInstantBooking(payload, idToken, getBookingAdapter());
+      queueCleanerWorkAlert(getAdminFirestore, {
+        cleanerId: booking.assignedCleanerId,
+        jobId: booking.jobId,
+        kind: 'instant_booking',
+      });
       res.status(201).json(booking);
     } catch (err: unknown) {
       handleBookingError(err, res, 'Unable to complete instant booking right now.');
@@ -654,6 +679,13 @@ export function createLinxApp(options: CreateLinxAppOptions = {}) {
         idToken,
         getMarketplaceAdapter()
       );
+      if (result.bookingType === 'direct_request') {
+        // The job's invited cleaner gets a text/email, not just an in-app note.
+        queueCleanerWorkAlert(getAdminFirestore, {
+          jobId: result.jobId,
+          kind: 'direct_request',
+        });
+      }
       res.status(201).json(result);
     } catch (err: unknown) {
       handleBookingError(err, res, 'Unable to create cleaning job right now.');
@@ -731,13 +763,21 @@ export function createLinxApp(options: CreateLinxAppOptions = {}) {
     try {
       const idToken = extractBearerToken(req);
       const bidId = String((req.body as { bidId?: string })?.bidId || '');
+      const jobId = paramValue(req, 'jobId');
       const result = await sendCustomerOfferOnBackend(
-        paramValue(req, 'jobId'),
+        jobId,
         bidId,
         idToken,
         getMarketplaceAdapter()
       );
-      res.status(200).json(result);
+      queueCleanerWorkAlert(getAdminFirestore, {
+        cleanerId: result.cleanerId,
+        jobId,
+        kind: 'offer',
+        acceptanceExpiresAt: result.acceptanceExpiresAt,
+        priceOverride: result.offerAmount,
+      });
+      res.status(200).json({ acceptanceExpiresAt: result.acceptanceExpiresAt });
     } catch (err: unknown) {
       handleBookingError(err, res, 'Unable to send offer to cleaner.');
     }
@@ -1098,6 +1138,26 @@ export function createLinxApp(options: CreateLinxAppOptions = {}) {
       res.status(200).json(session);
     } catch (err: unknown) {
       handleBookingError(err, res, 'Unable to create Stripe tip checkout session.');
+    }
+  });
+
+  // The host lands back here from Stripe. Record the payment now instead of
+  // waiting on the webhook (which may be late, retrying, or not set up).
+  app.post('/api/payments/checkout/confirm', async (req: Request, res: Response) => {
+    if (!enforceRateLimit(mutateIpLimiter, `ip:${getClientIp(req)}`, res, 'ip')) return;
+    try {
+      const idToken = extractBearerToken(req);
+      if (!enforceRateLimit(mutateUserLimiter, `tok:${hashTokenKey(idToken)}`, res, 'user')) return;
+      const identity = await getBookingAdapter().verifyIdToken(idToken);
+      const body = (req.body || {}) as { sessionId?: string };
+      const result = await confirmCheckoutSessionForHost({
+        db: getAdminFirestore(),
+        uid: identity.uid,
+        sessionId: String(body.sessionId || ''),
+      });
+      res.status(200).json(result);
+    } catch (err: unknown) {
+      handleBookingError(err, res, 'Unable to confirm this payment right now.');
     }
   });
 
@@ -1545,10 +1605,26 @@ async function startServer() {
 
   const httpServer = app.listen(port, '0.0.0.0', () => {
     console.log(`LINX API server listening on http://0.0.0.0:${port}`);
+    // Keep each cleaner's payoutsReady flag in step with their account and the
+    // LINX_REQUIRE_CLEANER_PAYOUTS setting (switching the check off clears blocks).
+    backfillPayoutReadyFlags(getAdminFirestore())
+      .then((n) => {
+        if (n > 0) console.log(`Payout readiness: updated ${n} cleaner profile(s).`);
+      })
+      .catch((err) => console.error('Payout readiness backfill failed:', err));
+  });
+
+  // Railway has no cron, so run expiries, backup hand-offs and calendar
+  // re-checks on timers inside the server.
+  const stopBackgroundSweeps = startBackgroundSweeps({
+    getDb: getAdminFirestore,
+    runExpiry: (db) => runExpirationSweep(new AdminExpirationAdapter(db), {}),
+    runIcal: (db) => runScheduledIcalSyncSweep(db),
   });
 
   const shutdown = (signal: string) => {
     console.log(`Received ${signal}; closing LINX API server gracefully...`);
+    stopBackgroundSweeps();
     httpServer.close(() => {
       process.exit(0);
     });

@@ -11,6 +11,7 @@ import {
 } from '../src/types/linx.ts';
 import { InstantBookingError } from './instantBookingService.ts';
 import { fromAdminSnapshot } from './adminAdapters.ts';
+import { mirrorPayoutReadyToProfile } from './payoutReadiness.ts';
 
 let cachedStripe: Stripe | null = null;
 let cachedStripeKey = '';
@@ -256,6 +257,7 @@ export async function syncCleanerConnectAccountStatus(params: {
     },
     { merge: true }
   );
+  await mirrorPayoutReadyToProfile(params.db, params.uid, chargesEnabled && payoutsEnabled);
 
   return {
     connected: true,
@@ -366,10 +368,33 @@ export async function createJobPaymentCheckoutSession(params: {
   if (!cleanerReadyForTransfer || !cleanerAccount?.stripeConnectAccountId) {
     // Without a connected account there is no destination for the cleaner's share, and
     // nothing later transfers it - so charging now would strand their pay on the platform.
+    // Tell the cleaner in the app (once per job) so the host's message is true.
+    if (job.assignedCleanerId) {
+      const notifId = `notif_payout_setup_${job.id}`;
+      await params.db
+        .collection('notifications')
+        .doc(notifId)
+        .set(
+          {
+            notificationId: notifId,
+            recipientUid: job.assignedCleanerId,
+            actorUid: params.uid,
+            type: 'verification_updated',
+            jobId: job.id,
+            title: 'Set up payouts to get paid',
+            body: `${job.hostName || 'Your host'} is ready to pay for ${job.propertyName || 'your clean'}. Open Earnings and tap "Set up payouts" so the money can reach your bank.`,
+            read: false,
+            createdAt: FieldValue.serverTimestamp(),
+            updatedAt: FieldValue.serverTimestamp(),
+          },
+          { merge: true }
+        )
+        .catch(() => undefined);
+    }
     throw new InstantBookingError(
       409,
       'CLEANER_PAYOUTS_NOT_READY',
-      'Your cleaner has not finished setting up payouts yet. We have let them know; you can pay as soon as they finish.'
+      "Your cleaner hasn't finished setting up payouts yet. We've sent them a reminder in LINX; you can pay as soon as they finish."
     );
   }
 
@@ -404,12 +429,12 @@ export async function createJobPaymentCheckoutSession(params: {
       hostId: job.hostId,
       cleanerId: job.assignedCleanerId,
     },
-    success_url: `${params.returnOrigin}/?payment=success&jobId=${encodeURIComponent(job.id)}`,
+    success_url: `${params.returnOrigin}/?payment=success&jobId=${encodeURIComponent(job.id)}&session_id={CHECKOUT_SESSION_ID}`,
     cancel_url: `${params.returnOrigin}/?payment=cancelled&jobId=${encodeURIComponent(job.id)}`,
   }, {
     // Same job + same amount within Stripe's 24h window returns the same session instead of a
     // second one, so a double-click or retried request cannot open two payable checkouts.
-    idempotencyKey: `linx:job-checkout:${job.id}:${amounts.applicationFeeCents}:${amounts.cleanerNetCents}:${amounts.hostBookingFeeCents}`,
+    idempotencyKey: `linx:job-checkout:v2:${job.id}:${amounts.applicationFeeCents}:${amounts.cleanerNetCents}:${amounts.hostBookingFeeCents}`,
   });
 
   if (!session.url) {
@@ -532,7 +557,7 @@ export async function createJobTipCheckoutSession(params: {
       tipCents: String(tipCents),
       tipNote: safeNote,
     },
-    success_url: `${params.returnOrigin}/?tip=success&jobId=${encodeURIComponent(job.id)}`,
+    success_url: `${params.returnOrigin}/?tip=success&jobId=${encodeURIComponent(job.id)}&session_id={CHECKOUT_SESSION_ID}`,
     cancel_url: `${params.returnOrigin}/?tip=cancelled&jobId=${encodeURIComponent(job.id)}`,
   });
 
@@ -735,6 +760,219 @@ function mapStripeSubscriptionStatus(status: string): StripeSubscriptionStatus {
   return 'none';
 }
 
+/** Marks a job paid from a finished card checkout. Safe to call more than once. */
+const PAYMENT_ALREADY_SETTLED = new Set(['captured', 'refunded', 'partially_refunded', 'disputed']);
+
+async function applyJobPaymentCaptured(
+  db: Firestore,
+  jobId: string,
+  paymentIntentId: string,
+  nowIso: string
+): Promise<void> {
+  const jobRef = db.collection('jobs').doc(jobId);
+  await db.runTransaction(async (tx) => {
+    const jobSnap = await tx.get(jobRef);
+    const job = fromAdminSnapshot<Job>(jobSnap);
+    // Already paid, or paid and then refunded or disputed: an old or repeated
+    // "paid" report must not undo that.
+    if (!job || PAYMENT_ALREADY_SETTLED.has(String(job.paymentStatus || ''))) return;
+
+    const hostSnap = await tx.get(db.collection('users').doc(job.hostId));
+    const hostAccount = fromAdminSnapshot<UserAccount>(hostSnap);
+    const amounts = computeServerJobCheckoutAmounts({
+      agreedPriceUsd: job.agreedPrice || job.postedPrice,
+      hasActiveCustomerSubscription: hasActiveSubscription(hostAccount),
+    });
+
+    tx.update(jobRef, {
+      status: job.status === 'completed' ? 'paid' : job.status,
+      paymentStatus: 'captured',
+      stripePaymentIntentId: paymentIntentId,
+      capturedAt: nowIso,
+      paidAt: job.status === 'completed' ? nowIso : job.paidAt || '',
+      updatedAt: FieldValue.serverTimestamp(),
+    });
+
+    const safeJobId = job.id.replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 80);
+    const ledgerId = `led_${safeJobId}_job_payout`;
+    const recordedDate = nowIso.slice(0, 10);
+    tx.set(
+      db.collection('ledgerEntries').doc(ledgerId),
+      {
+        entryId: ledgerId,
+        jobId: job.id,
+        hostId: job.hostId,
+        cleanerId: job.assignedCleanerId,
+        entryType: 'job_payout',
+        hostType: hostAccount?.hostType || 'str_host',
+        stateCode: job.stateCode || getStateFromLocation(job.town),
+        grossCents: amounts.agreedPriceCents,
+        platformFeeCents: amounts.cleanerPlatformFeeCents,
+        hostBookingFeeCents: amounts.hostBookingFeeCents,
+        tipCents: 0,
+        cleanerNetCents: amounts.cleanerNetCents,
+        taxYear: Number(recordedDate.slice(0, 4)),
+        recordedDate,
+        createdAt: FieldValue.serverTimestamp(),
+      },
+      { merge: true }
+    );
+
+    if (job.assignedCleanerId) {
+      const notifId = `notif_pay_${safeJobId}`;
+      tx.set(db.collection('notifications').doc(notifId), {
+        notificationId: notifId,
+        recipientUid: job.assignedCleanerId,
+        actorUid: job.hostId,
+        type: 'payment_captured',
+        jobId: job.id,
+        title: 'Stripe payment captured',
+        body: `Payment for ${job.propertyName} (${job.scheduledDate}) was captured via Stripe ($${(amounts.cleanerNetCents / 100).toFixed(2)} net payout).`,
+        read: false,
+        createdAt: FieldValue.serverTimestamp(),
+        updatedAt: FieldValue.serverTimestamp(),
+      });
+    }
+  });
+}
+
+/** Records a card tip from a finished tip checkout. Safe to call more than once. */
+async function applyJobTipPaid(
+  db: Firestore,
+  jobId: string,
+  session: Stripe.Checkout.Session,
+  nowIso: string
+): Promise<void> {
+  const tipCents = Number(session.metadata?.tipCents) || 0;
+  const tipNote = String(session.metadata?.tipNote || '').slice(0, FIELD_LIMITS.tipNote);
+  const sessionId = session.id;
+  const jobRef = db.collection('jobs').doc(jobId);
+  await db.runTransaction(async (tx) => {
+    const jobSnap = await tx.get(jobRef);
+    const job = fromAdminSnapshot<Job>(jobSnap);
+    if (!job || tipCents <= 0) return;
+    // The webhook and the return-page confirm can both land: apply once per checkout.
+    if ((job as Job & { tipStripeSessionId?: string }).tipStripeSessionId === sessionId) return;
+
+    const hostSnap = await tx.get(db.collection('users').doc(job.hostId));
+    const hostAccount = fromAdminSnapshot<UserAccount>(hostSnap);
+    const tipDollars = Math.round(tipCents) / 100;
+
+    tx.update(jobRef, {
+      tipAmount: tipDollars,
+      tipNote,
+      tippedAt: nowIso,
+      tipStripeSessionId: sessionId,
+      updatedAt: FieldValue.serverTimestamp(),
+    });
+
+    const safeJobId = job.id.replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 80);
+    const ledgerId = `led_${safeJobId}_tip`;
+    const recordedDate = nowIso.slice(0, 10);
+    tx.set(
+      db.collection('ledgerEntries').doc(ledgerId),
+      {
+        entryId: ledgerId,
+        jobId: job.id,
+        hostId: job.hostId,
+        cleanerId: job.assignedCleanerId,
+        entryType: 'tip',
+        hostType: hostAccount?.hostType || 'str_host',
+        stateCode: job.stateCode || getStateFromLocation(job.town),
+        grossCents: tipCents,
+        platformFeeCents: 0,
+        hostBookingFeeCents: 0,
+        tipCents,
+        cleanerNetCents: tipCents,
+        taxYear: Number(recordedDate.slice(0, 4)),
+        recordedDate,
+        createdAt: FieldValue.serverTimestamp(),
+      },
+      { merge: true }
+    );
+  });
+}
+
+function isCheckoutSessionPaid(session: Stripe.Checkout.Session): boolean {
+  return session.payment_status === 'paid' || session.payment_status === 'no_payment_required';
+}
+
+/**
+ * Applies a paid checkout session (job payment or tip). Callers must check
+ * the session is paid first. Used by the webhook and the return-page confirm.
+ */
+async function applyPaidCheckoutSession(
+  db: Firestore,
+  session: Stripe.Checkout.Session,
+  nowIso: string
+): Promise<void> {
+  const kind = session.metadata?.linxPaymentKind || '';
+  const jobId = session.metadata?.jobId || '';
+  if (!jobId) return;
+  const paymentIntentId =
+    typeof session.payment_intent === 'string'
+      ? session.payment_intent
+      : session.payment_intent?.id || '';
+  if (kind === 'job_payment') {
+    await applyJobPaymentCaptured(db, jobId, paymentIntentId, nowIso);
+  } else if (kind === 'job_tip') {
+    await applyJobTipPaid(db, jobId, session, nowIso);
+  }
+}
+
+/** Marks a job's card payment failed, unless it was already paid. */
+async function markJobPaymentFailed(db: Firestore, jobId: string): Promise<void> {
+  const jobRef = db.collection('jobs').doc(jobId);
+  await db.runTransaction(async (tx) => {
+    const job = fromAdminSnapshot<Job>(await tx.get(jobRef));
+    if (!job) return;
+    if (PAYMENT_ALREADY_SETTLED.has(String(job.paymentStatus || ''))) {
+      return;
+    }
+    tx.update(jobRef, {
+      paymentStatus: 'failed',
+      updatedAt: FieldValue.serverTimestamp(),
+    });
+  });
+}
+
+/**
+ * Checks a checkout the host just returned from and records it if Stripe says
+ * it is paid. This covers a webhook that is late, retrying, or not set up.
+ * Only the host who paid can confirm, and only a LINX job checkout or tip.
+ */
+export async function confirmCheckoutSessionForHost(params: {
+  db: Firestore;
+  uid: string;
+  sessionId: string;
+}): Promise<{ status: 'paid' | 'processing' | 'unpaid'; kind: 'job_payment' | 'job_tip'; jobId: string }> {
+  const sessionId = String(params.sessionId || '').trim();
+  if (!/^cs_[A-Za-z0-9_]{6,200}$/.test(sessionId)) {
+    throw new InstantBookingError(400, 'INVALID_SESSION', 'That checkout link is not valid.');
+  }
+  const stripe = getStripeClient();
+  let session: Stripe.Checkout.Session;
+  try {
+    session = await stripe.checkout.sessions.retrieve(sessionId);
+  } catch {
+    throw new InstantBookingError(404, 'SESSION_NOT_FOUND', 'We could not find that checkout.');
+  }
+  const kind = session.metadata?.linxPaymentKind;
+  const jobId = session.metadata?.jobId || '';
+  if ((kind !== 'job_payment' && kind !== 'job_tip') || !jobId) {
+    throw new InstantBookingError(400, 'NOT_A_JOB_CHECKOUT', 'That checkout is not a cleaning payment.');
+  }
+  if (session.metadata?.hostId !== params.uid) {
+    throw new InstantBookingError(403, 'FORBIDDEN', 'Only the host who paid can confirm this checkout.');
+  }
+  if (isCheckoutSessionPaid(session)) {
+    await applyPaidCheckoutSession(params.db, session, new Date().toISOString());
+    return { status: 'paid', kind, jobId };
+  }
+  // Bank payments finish later; the webhook records them when they clear.
+  return { status: session.status === 'complete' ? 'processing' : 'unpaid', kind, jobId };
+}
+
 export async function processVerifiedStripeWebhook(params: {
   db: Firestore;
   rawBody: Buffer;
@@ -789,138 +1027,48 @@ export async function processVerifiedStripeWebhook(params: {
     return { received: true, duplicate: true, eventType: event.type };
   }
 
+  try {
+    await handleVerifiedStripeEvent(params.db, event);
+  } catch (err) {
+    // Let Stripe's retry run the event again: without this, the "seen" marker
+    // would turn every retry into a duplicate and the payment would never land.
+    await eventRef.delete().catch(() => {});
+    throw err;
+  }
+
+  return { received: true, eventType: event.type };
+}
+
+/** Applies one verified Stripe event. Every branch is safe to run twice. */
+export async function handleVerifiedStripeEvent(
+  db: Firestore,
+  event: Stripe.Event
+): Promise<void> {
+  const params = { db };
   const nowIso = new Date().toISOString();
 
   if (event.type === 'checkout.session.completed') {
     const session = event.data.object as Stripe.Checkout.Session;
-    const kind = session.metadata?.linxPaymentKind || '';
+    // Card payments arrive paid. Bank payments arrive unpaid and finish later
+    // with checkout.session.async_payment_succeeded, so don't mark them paid yet.
+    if (isCheckoutSessionPaid(session)) {
+      await applyPaidCheckoutSession(params.db, session, nowIso);
+    }
+  } else if (event.type === 'checkout.session.async_payment_succeeded') {
+    const session = event.data.object as Stripe.Checkout.Session;
+    await applyPaidCheckoutSession(params.db, session, nowIso);
+  } else if (event.type === 'checkout.session.async_payment_failed') {
+    const session = event.data.object as Stripe.Checkout.Session;
     const jobId = session.metadata?.jobId || '';
-    const paymentIntentId =
-      typeof session.payment_intent === 'string'
-        ? session.payment_intent
-        : session.payment_intent?.id || '';
-
-    if (kind === 'job_payment' && jobId) {
-      const jobRef = params.db.collection('jobs').doc(jobId);
-      await params.db.runTransaction(async (tx) => {
-        const jobSnap = await tx.get(jobRef);
-        const job = fromAdminSnapshot<Job>(jobSnap);
-        if (!job || job.paymentStatus === 'captured') return;
-
-        const hostSnap = await tx.get(params.db.collection('users').doc(job.hostId));
-        const hostAccount = fromAdminSnapshot<UserAccount>(hostSnap);
-        const amounts = computeServerJobCheckoutAmounts({
-          agreedPriceUsd: job.agreedPrice || job.postedPrice,
-          hasActiveCustomerSubscription: hasActiveSubscription(hostAccount),
-        });
-
-        tx.update(jobRef, {
-          status: job.status === 'completed' ? 'paid' : job.status,
-          paymentStatus: 'captured',
-          stripePaymentIntentId: paymentIntentId,
-          capturedAt: nowIso,
-          paidAt: job.status === 'completed' ? nowIso : job.paidAt || '',
-          updatedAt: FieldValue.serverTimestamp(),
-        });
-
-        const safeJobId = job.id.replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 80);
-        const ledgerId = `led_${safeJobId}_job_payout`;
-        const recordedDate = nowIso.slice(0, 10);
-        tx.set(
-          params.db.collection('ledgerEntries').doc(ledgerId),
-          {
-            entryId: ledgerId,
-            jobId: job.id,
-            hostId: job.hostId,
-            cleanerId: job.assignedCleanerId,
-            entryType: 'job_payout',
-            hostType: hostAccount?.hostType || 'str_host',
-            stateCode: job.stateCode || getStateFromLocation(job.town),
-            grossCents: amounts.agreedPriceCents,
-            platformFeeCents: amounts.cleanerPlatformFeeCents,
-            hostBookingFeeCents: amounts.hostBookingFeeCents,
-            tipCents: 0,
-            cleanerNetCents: amounts.cleanerNetCents,
-            taxYear: Number(recordedDate.slice(0, 4)),
-            recordedDate,
-            createdAt: FieldValue.serverTimestamp(),
-          },
-          { merge: true }
-        );
-
-        if (job.assignedCleanerId) {
-          const notifId = `notif_pay_${safeJobId}`;
-          tx.set(params.db.collection('notifications').doc(notifId), {
-            notificationId: notifId,
-            recipientUid: job.assignedCleanerId,
-            actorUid: job.hostId,
-            type: 'payment_captured',
-            jobId: job.id,
-            title: 'Stripe payment captured',
-            body: `Payment for ${job.propertyName} (${job.scheduledDate}) was captured via Stripe ($${(amounts.cleanerNetCents / 100).toFixed(2)} net payout).`,
-            read: false,
-            createdAt: FieldValue.serverTimestamp(),
-            updatedAt: FieldValue.serverTimestamp(),
-          });
-        }
-      });
-    } else if (kind === 'job_tip' && jobId) {
-      const tipCents = Number(session.metadata?.tipCents) || 0;
-      const tipNote = String(session.metadata?.tipNote || '').slice(0, FIELD_LIMITS.tipNote);
-      const jobRef = params.db.collection('jobs').doc(jobId);
-      await params.db.runTransaction(async (tx) => {
-        const jobSnap = await tx.get(jobRef);
-        const job = fromAdminSnapshot<Job>(jobSnap);
-        if (!job || tipCents <= 0) return;
-
-        const hostSnap = await tx.get(params.db.collection('users').doc(job.hostId));
-        const hostAccount = fromAdminSnapshot<UserAccount>(hostSnap);
-        const tipDollars = Math.round(tipCents) / 100;
-
-        tx.update(jobRef, {
-          tipAmount: tipDollars,
-          tipNote,
-          tippedAt: nowIso,
-          updatedAt: FieldValue.serverTimestamp(),
-        });
-
-        const safeJobId = job.id.replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 80);
-        const ledgerId = `led_${safeJobId}_tip`;
-        const recordedDate = nowIso.slice(0, 10);
-        tx.set(
-          params.db.collection('ledgerEntries').doc(ledgerId),
-          {
-            entryId: ledgerId,
-            jobId: job.id,
-            hostId: job.hostId,
-            cleanerId: job.assignedCleanerId,
-            entryType: 'tip',
-            hostType: hostAccount?.hostType || 'str_host',
-            stateCode: job.stateCode || getStateFromLocation(job.town),
-            grossCents: tipCents,
-            platformFeeCents: 0,
-            hostBookingFeeCents: 0,
-            tipCents,
-            cleanerNetCents: tipCents,
-            taxYear: Number(recordedDate.slice(0, 4)),
-            recordedDate,
-            createdAt: FieldValue.serverTimestamp(),
-          },
-          { merge: true }
-        );
-      });
+    if (session.metadata?.linxPaymentKind === 'job_payment' && jobId) {
+      await markJobPaymentFailed(params.db, jobId);
     }
   } else if (event.type === 'payment_intent.payment_failed') {
     const pi = event.data.object as Stripe.PaymentIntent;
     const jobId = pi.metadata?.jobId;
-    if (jobId) {
-      await params.db.collection('jobs').doc(jobId).set(
-        {
-          paymentStatus: 'failed',
-          updatedAt: FieldValue.serverTimestamp(),
-        },
-        { merge: true }
-      );
+    // A failed tip must not mark the cleaning payment failed.
+    if (jobId && pi.metadata?.linxPaymentKind === 'job_payment') {
+      await markJobPaymentFailed(params.db, jobId);
     }
   } else if (event.type === 'charge.dispute.created') {
     const dispute = event.data.object as Stripe.Dispute;
@@ -954,6 +1102,11 @@ export async function processVerifiedStripeWebhook(params: {
           updatedAt: FieldValue.serverTimestamp(),
         },
         { merge: true }
+      );
+      await mirrorPayoutReadyToProfile(
+        params.db,
+        uid,
+        Boolean(acct.charges_enabled) && Boolean(acct.payouts_enabled)
       );
     }
   } else if (
@@ -996,6 +1149,4 @@ export async function processVerifiedStripeWebhook(params: {
       );
     }
   }
-
-  return { received: true, eventType: event.type };
 }

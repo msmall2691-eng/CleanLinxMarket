@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { assertCleanerPayoutReady } from './payoutReadiness.ts';
 import { FieldValue, type Firestore } from 'firebase-admin/firestore';
 import {
   FIELD_LIMITS,
@@ -66,6 +67,7 @@ import {
   verifyAdminFirebaseIdToken,
   FirebaseAuthVerificationError,
 } from './firebaseAdmin.ts';
+import { queueCleanerWorkAlert } from './cleanerAlerts.ts';
 import {
   commitBackupReofferWithAdmin,
   describeExhaustedChain,
@@ -1060,7 +1062,16 @@ export class AdminMarketplaceAdapter implements MarketplaceAdapter {
   }
 
   async commitBackupReoffer(commit: BackupReofferCommit): Promise<'reoffered' | 'already_processed'> {
-    return commitBackupReofferWithAdmin(this.db, commit);
+    const outcome = await commitBackupReofferWithAdmin(this.db, commit);
+    if (outcome === 'reoffered') {
+      queueCleanerWorkAlert(() => this.db, {
+        cleanerId: commit.nextCleanerId,
+        jobId: commit.jobId,
+        kind: 'backup_request',
+        acceptanceExpiresAt: commit.acceptanceExpiresAt,
+      });
+    }
+    return outcome;
   }
 
   async commitCleanerDeclineBooking(params: {
@@ -1963,6 +1974,7 @@ export async function createMarketplaceJobOnBackend(
         'Invited cleaner profile is not active in the marketplace.'
       );
     }
+    await assertCleanerPayoutReady((uid) => adapter.getUserAccount(uid), invitedCleanerId, 'host');
   }
 
   const isDirectRequest = Boolean(invitedCleanerId);
@@ -2349,7 +2361,7 @@ export async function sendCustomerOfferOnBackend(
   idToken: string,
   adapter: MarketplaceAdapter,
   now: Date = new Date()
-): Promise<{ acceptanceExpiresAt: string }> {
+): Promise<{ acceptanceExpiresAt: string; cleanerId: string; offerAmount: number }> {
   const { identity } = await authenticateCaller(idToken, adapter, {
     requireRole: 'customer',
   });
@@ -2381,6 +2393,7 @@ export async function sendCustomerOfferOnBackend(
       "This cleaner's ID isn't verified right now, so they can't be hired."
     );
   }
+  await assertCleanerPayoutReady((uid) => adapter.getUserAccount(uid), bid.cleanerId, 'host');
 
   const ianaTimezone = resolvePropertyTimezone(job.ianaTimezone, job.town);
   const expDate = computeAcceptanceExpirationDate(job.scheduledDate, 24, now, ianaTimezone);
@@ -2409,7 +2422,7 @@ export async function sendCustomerOfferOnBackend(
     },
   });
 
-  return { acceptanceExpiresAt };
+  return { acceptanceExpiresAt, cleanerId: bid.cleanerId, offerAmount: bid.bidAmount };
 }
 
 export async function cleanerAcceptBookingOnBackend(
@@ -2467,6 +2480,7 @@ export async function cleanerAcceptBookingOnBackend(
     );
   }
   assertCleanerIdApproved(cleaner);
+  await assertCleanerPayoutReady((uid) => adapter.getUserAccount(uid), identity.uid, 'cleaner');
 
   // Authoritative price derivation — NEVER trusts client-supplied agreedPrice
   let selectedBidId = clampString(bidIdInput || job.selectedBidId || '', 128);
@@ -2952,6 +2966,17 @@ export async function releaseJobPaymentOnBackend(
   const { identity, account } = await authenticateCaller(idToken, adapter, {
     requireRole: 'customer',
   });
+  // When card payments are switched on, money must move through Stripe Checkout.
+  // Recording a "manual" payout would mark the job paid without the cleaner
+  // receiving anything, so it is only allowed where Stripe is not configured
+  // (local development and tests).
+  if ((process.env.STRIPE_SECRET_KEY || '').trim()) {
+    throw new InstantBookingError(
+      409,
+      'CARD_PAYMENT_REQUIRED',
+      'Please pay by card so your cleaner receives the money.'
+    );
+  }
   const safeJobId = clampString(jobId, 128);
   const job = await adapter.getJob(safeJobId);
   if (!job) throw new InstantBookingError(404, 'JOB_NOT_FOUND', 'Job not found.');
