@@ -215,6 +215,46 @@
   --linx-glow-shadow: 0 0 0 1px var(--linx-accent-line), 0 18px 42px -16px var(--linx-accent-ring), inset 0 1px 0 rgba(255, 255, 255, 0.14);
 }
 
+/* Status colours: green = good, orange = needs attention, red = problem.
+   Text colour, soft background and border, with lighter text in dark themes. */
+@theme {
+  --color-success: var(--linx-success);
+  --color-success-soft: var(--linx-success-soft);
+  --color-success-line: var(--linx-success-line);
+  --color-warning: var(--linx-warning);
+  --color-warning-soft: var(--linx-warning-soft);
+  --color-warning-line: var(--linx-warning-line);
+  --color-danger: var(--linx-danger);
+  --color-danger-soft: var(--linx-danger-soft);
+  --color-danger-line: var(--linx-danger-line);
+}
+
+:root {
+  --linx-success: #047857;
+  --linx-success-soft: #ECFDF5;
+  --linx-success-line: #BBF7D0;
+  --linx-warning: #C2410C;
+  --linx-warning-soft: #FFF7ED;
+  --linx-warning-line: #FED7AA;
+  --linx-danger: #DC2626;
+  --linx-danger-soft: #FEF2F2;
+  --linx-danger-line: #FECACA;
+}
+
+:root.dark,
+[data-theme="obsidian-focus"],
+[data-theme="midnight-cove"] {
+  --linx-success: #34D399;
+  --linx-success-soft: rgba(2, 44, 34, 0.5);
+  --linx-success-line: rgba(6, 95, 70, 0.6);
+  --linx-warning: #FB923C;
+  --linx-warning-soft: rgba(67, 20, 7, 0.5);
+  --linx-warning-line: rgba(154, 52, 18, 0.6);
+  --linx-danger: #F87171;
+  --linx-danger-soft: rgba(69, 10, 10, 0.5);
+  --linx-danger-line: rgba(153, 27, 27, 0.6);
+}
+
 @layer base {
   html {
     font-family: var(--font-sans);
@@ -576,9 +616,9 @@
   position: absolute;
   left: 0.02em;
   right: 0.06em;
-  bottom: 0.06em;
-  height: 0.16em;
-  border-radius: 6px;
+  bottom: -0.1em;
+  height: 0.09em;
+  border-radius: 999px;
   background: var(--linx-warm-line, #F7B57A);
   opacity: 0.85;
   z-index: -1;

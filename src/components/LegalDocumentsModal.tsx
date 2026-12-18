@@ -32,12 +32,12 @@ export function LegalDocumentsModal({
       role="dialog"
       aria-modal="true"
       aria-label="LINX Legal Policies and Agreements"
-      className="fixed inset-0 z-[60] linx-scrim flex items-center justify-center p-4"
+      className="fixed inset-0 z-[60] linx-scrim flex items-center justify-center p-3 sm:p-4"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="glass-modal rounded-3xl w-full max-w-3xl max-h-[88vh] flex flex-col overflow-hidden">
+      <div className="glass-modal rounded-3xl w-full max-w-3xl max-h-[calc(100dvh-1.5rem)] sm:max-h-[88vh] flex flex-col overflow-hidden">
         <div className="px-6 pt-5 pb-4 border-b border-line flex items-center justify-between gap-4">
           <div>
             <h2 className="font-display text-lg font-bold text-ink">
@@ -51,7 +51,7 @@ export function LegalDocumentsModal({
             type="button"
             onClick={onClose}
             aria-label="Close legal policies modal"
-            className="p-2 text-ink-muted hover:text-ink rounded-xl hover:bg-surface-muted transition-colors cursor-pointer"
+            className="w-10 h-10 inline-flex items-center justify-center shrink-0 text-ink-muted hover:text-ink rounded-xl hover:bg-surface-muted transition-colors cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
@@ -79,7 +79,7 @@ export function LegalDocumentsModal({
           })}
         </div>
 
-        <div className="px-6 py-5 overflow-y-auto space-y-4 text-xs sm:text-sm text-ink-secondary leading-relaxed">
+        <div className="px-6 py-5 min-h-0 overflow-y-auto overscroll-contain space-y-4 text-xs sm:text-sm text-ink-secondary leading-relaxed">
           {activeTab === 'terms' && (
             <>
               <h3 className="text-sm font-bold text-ink">1. Marketplace Role &amp; Accounts</h3>

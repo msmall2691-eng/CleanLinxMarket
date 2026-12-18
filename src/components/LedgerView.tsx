@@ -408,23 +408,23 @@ export function LedgerView({
           <div
             role="group"
             aria-label="Residential billing plan"
-            className="inline-flex items-center gap-1 p-1 bg-surface-muted/80 backdrop-blur-md border border-line-soft rounded-xl shrink-0 self-start md:self-auto"
+            className="inline-flex items-center gap-1 p-1 bg-surface-muted/80 backdrop-blur-md border border-line-soft rounded-full shrink-0 self-start md:self-auto"
           >
             <button
               type="button"
               onClick={() => setResidentialPlan('per_clean')}
-              className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-all whitespace-nowrap cursor-pointer ${
+              className={`px-3 py-2 min-h-10 text-xs font-semibold rounded-full transition-all whitespace-nowrap cursor-pointer ${
                 residentialPlan === 'per_clean'
                   ? 'bg-surface-solid text-ink shadow-xs'
                   : 'text-ink-secondary hover:text-ink'
               }`}
             >
-              Pay Per Clean ($6)
+              Pay per clean ($6)
             </button>
             <button
               type="button"
               onClick={() => setResidentialPlan('home_pass')}
-              className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-all whitespace-nowrap cursor-pointer ${
+              className={`px-3 py-2 min-h-10 text-xs font-semibold rounded-full transition-all whitespace-nowrap cursor-pointer ${
                 residentialPlan === 'home_pass'
                   ? 'bg-surface-solid text-ink shadow-xs'
                   : 'text-ink-secondary hover:text-ink'
@@ -494,7 +494,7 @@ export function LedgerView({
                     setSelectedTown(null);
                     setSelectedMonthKey(null);
                   }}
-                  className="px-4 py-2 text-xs font-semibold text-ink bg-surface-muted rounded-xl hover:bg-[#E2E8F0] cursor-pointer"
+                  className="px-4 py-2 text-xs font-semibold text-ink bg-surface-subtle border border-line-strong rounded-full hover:border-accent-line transition-colors cursor-pointer"
                 >
                   Show all completed jobs
                 </button>
@@ -511,16 +511,16 @@ export function LedgerView({
                     {isResidentialHost ? 'Home & City' : 'Property & City'}
                   </th>
                   <th className="py-3 px-4">
-                    {activeView === 'cleaner' ? 'Scope' : 'Solo Cleaner'}
+                    {activeView === 'cleaner' ? 'Scope' : 'Solo cleaner'}
                   </th>
                   <th className="py-3 px-4">Status</th>
-                  <th className="py-3 px-4 text-right">Base Clean</th>
+                  <th className="py-3 px-4 text-right">Base clean</th>
                   {activeView === 'cleaner' && (
                     <th className="py-3 px-4 text-right">Fee (10%)</th>
                   )}
                   <th className="py-3 px-4 text-right">Tip (0% fee)</th>
                   <th className="py-3 px-6 text-right">
-                    {activeView === 'cleaner' ? 'Net Payout' : 'Total Paid'}
+                    {activeView === 'cleaner' ? 'Net payout' : 'Total paid'}
                   </th>
                 </tr>
               </thead>
@@ -539,7 +539,7 @@ export function LedgerView({
                           {!isResidentialHost && (
                             <>
                               {' · '}
-                              {j.source === 'airbnb_ical' ? 'Airbnb Sync' : 'Manual'}
+                              {j.source === 'airbnb_ical' ? 'Airbnb sync' : 'Manual'}
                             </>
                           )}
                         </p>

@@ -239,6 +239,9 @@ export function DayRouteCard({ jobs, homeTown, onSelectJob }: DayRouteCardProps)
     return labels;
   }, [points, stops, homeLeg, showHome]);
 
+  // No jobs to route on any day yet: leave the space for the open jobs instead.
+  if (routeJobs.length === 0) return null;
+
   return (
     <section
       aria-labelledby={`${gradientId}-title`}
@@ -260,7 +263,7 @@ export function DayRouteCard({ jobs, homeTown, onSelectJob }: DayRouteCardProps)
         <div
           role="group"
           aria-label="Choose a day"
-          className="flex flex-wrap items-center gap-1 p-1 bg-surface-muted/80 border border-line-soft rounded-full"
+          className="flex flex-nowrap items-center gap-1 p-1 max-w-full overflow-x-auto bg-surface-muted/80 border border-line-soft rounded-full"
         >
           {dayOptions.map((d) => {
             const active = d.iso === selectedIso;
@@ -270,7 +273,7 @@ export function DayRouteCard({ jobs, homeTown, onSelectJob }: DayRouteCardProps)
                 type="button"
                 aria-pressed={active}
                 onClick={() => setChosenIso(d.iso)}
-                className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-full transition-colors cursor-pointer whitespace-nowrap ${
+                className={`inline-flex shrink-0 items-center gap-1.5 min-h-9 px-3 py-1.5 text-xs font-semibold rounded-full transition-colors cursor-pointer whitespace-nowrap ${
                   active ? 'bg-surface text-ink shadow-sm' : 'text-ink-secondary hover:text-ink'
                 }`}
               >
@@ -296,7 +299,8 @@ export function DayRouteCard({ jobs, homeTown, onSelectJob }: DayRouteCardProps)
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
           {/* Schematic + totals */}
           <div className="lg:col-span-7 space-y-4">
-            <div className="rounded-2xl bg-surface-subtle border border-line-soft px-2 py-3">
+            {/* The drawing's labels get too small on phones; the stop list below says the same. */}
+            <div className="hidden sm:block rounded-2xl bg-surface-subtle border border-line-soft px-2 py-3">
               <svg
                 aria-hidden="true"
                 focusable="false"

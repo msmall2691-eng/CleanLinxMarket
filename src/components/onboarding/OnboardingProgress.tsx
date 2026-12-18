@@ -35,7 +35,7 @@ export function OnboardingProgress({ persona, current, stepProgress = 0 }: Onboa
           style={{ width: `${Math.max(percent, 6)}%` }}
         />
       </div>
-      <ol className="grid grid-cols-3 gap-2 text-[11px] sm:text-xs font-medium">
+      <ol className="grid grid-cols-3 gap-2 text-xs font-medium">
         {steps.map((label, i) => {
           const stepNumber = i + 1;
           const done = stepNumber < current;
@@ -49,7 +49,7 @@ export function OnboardingProgress({ persona, current, stepProgress = 0 }: Onboa
               } ${active ? 'text-ink' : done ? 'text-accent' : 'text-ink-muted'}`}
             >
               <span
-                className={`w-5 h-5 rounded-full flex items-center justify-center shrink-0 text-[10px] font-semibold ${
+                className={`w-6 h-6 rounded-full flex items-center justify-center shrink-0 text-xs font-semibold ${
                   done
                     ? 'bg-accent text-white'
                     : active
@@ -59,12 +59,16 @@ export function OnboardingProgress({ persona, current, stepProgress = 0 }: Onboa
               >
                 {done ? <Check className="w-3 h-3" aria-hidden="true" /> : stepNumber}
               </span>
-              <span className="truncate">{label}</span>
+              <span className="hidden sm:inline truncate">{label}</span>
               {done && <span className="sr-only">(done)</span>}
             </li>
           );
         })}
       </ol>
+      {/* On phones the three labels don't fit, so name the current step once. */}
+      <p className="sm:hidden text-xs font-medium text-ink-secondary">
+        Step {current} of {steps.length}: <span className="text-ink">{steps[current - 1]}</span>
+      </p>
     </nav>
   );
 }
