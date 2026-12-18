@@ -184,6 +184,20 @@ export async function createJobStripeTipCheckout(
   );
 }
 
+export interface ConfirmCheckoutResponse {
+  status: 'paid' | 'processing' | 'unpaid';
+  kind: 'job_payment' | 'job_tip';
+  jobId: string;
+}
+
+/** Records a checkout the host just finished, without waiting on Stripe's webhook. */
+export async function confirmCheckoutSession(sessionId: string): Promise<ConfirmCheckoutResponse> {
+  return apiFetchJson<ConfirmCheckoutResponse>('/api/payments/checkout/confirm', {
+    method: 'POST',
+    body: { sessionId },
+  });
+}
+
 export async function refundJobPayment(
   jobId: string,
   options?: { amountCents?: number; reason?: string }

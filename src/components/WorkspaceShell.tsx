@@ -102,7 +102,7 @@ import {
 } from './PropertiesCalendarView';
 import { LedgerView } from './LedgerView';
 import { AdminOperationsModal } from './AdminOperationsModal';
-import { fetchPlatformStatus } from '../services/linxSaaS';
+import { confirmCheckoutSession, fetchPlatformStatus } from '../services/linxSaaS';
 import { SafeImage } from './SafeImage';
 import { RADIUS_OPTIONS_MILES, SouthernMaineMap } from './SouthernMaineMap';
 import {
@@ -234,6 +234,86 @@ export function WorkspaceShell({
   } = useAuth();
 
   const [showAccountModal, setShowAccountModal] = useState(false);
+
+  // Coming back from a Stripe card page (?payment=… or ?tip=…): confirm it
+  // with the server so the job shows paid right away, then tidy the address.
+  const [paymentReturn, setPaymentReturn] = useState<{
+    tone: 'success' | 'info' | 'error';
+    text: string;
+    jobId?: string;
+  } | null>(null);
+  const paymentReturnHandledRef = useRef(false);
+  useEffect(() => {
+    if (paymentReturnHandledRef.current || !authReady || !userAccount?.uid) return;
+    if (typeof window === 'undefined') return;
+    const params = new URLSearchParams(window.location.search);
+    const paymentFlag = params.get('payment');
+    const tipFlag = params.get('tip');
+    if (!paymentFlag && !tipFlag) return;
+    paymentReturnHandledRef.current = true;
+    const isTip = !paymentFlag && Boolean(tipFlag);
+    const flag = paymentFlag || tipFlag;
+    const sessionId = params.get('session_id') || '';
+    const jobId = params.get('jobId') || undefined;
+    for (const key of ['payment', 'tip', 'session_id', 'jobId']) params.delete(key);
+    const rest = params.toString();
+    window.history.replaceState(
+      null,
+      '',
+      `${window.location.pathname}${rest ? `?${rest}` : ''}${window.location.hash}`
+    );
+
+    if (flag === 'cancelled') {
+      setPaymentReturn({
+        tone: 'info',
+        text: isTip ? 'Tip cancelled. Nothing was charged.' : 'Payment cancelled. Nothing was charged.',
+        jobId,
+      });
+      return;
+    }
+    if (flag !== 'success') return;
+    if (!sessionId) {
+      setPaymentReturn({
+        tone: 'success',
+        text: isTip ? 'Thanks! Your tip is on its way.' : 'Thanks! Your payment is being recorded.',
+        jobId,
+      });
+      return;
+    }
+    setPaymentReturn({ tone: 'info', text: 'Confirming your payment...', jobId });
+    confirmCheckoutSession(sessionId)
+      .then((res) => {
+        if (res.status === 'paid') {
+          setPaymentReturn({
+            tone: 'success',
+            text:
+              res.kind === 'job_tip'
+                ? 'Tip sent. 100% goes to your cleaner.'
+                : 'Payment received. Your cleaner is paid through Stripe.',
+            jobId: res.jobId,
+          });
+        } else if (res.status === 'processing') {
+          setPaymentReturn({
+            tone: 'info',
+            text: 'Your bank payment is processing. We will mark it paid when it clears.',
+            jobId: res.jobId,
+          });
+        } else {
+          setPaymentReturn({
+            tone: 'error',
+            text: 'Stripe has not received this payment yet. You can try again from the job.',
+            jobId: res.jobId,
+          });
+        }
+      })
+      .catch(() => {
+        setPaymentReturn({
+          tone: 'info',
+          text: 'We could not confirm the payment yet. If you were charged, it will show on the job shortly.',
+          jobId,
+        });
+      });
+  }, [authReady, userAccount?.uid]);
 
   const accountRole = userAccount?.role;
   const activeView: ActiveView = isCleanerAccountRole(accountRole)
@@ -3054,6 +3134,47 @@ export function WorkspaceShell({
           {activeView === 'host' && hostTab === 'jobs' && (
             // Flex column so phones can show the scheduled cleans before the overview tiles.
             <div className="flex flex-col gap-6">
+              {paymentReturn && (
+                <div
+                  role="status"
+                  className={`flex flex-wrap items-center justify-between gap-3 rounded-2xl px-4 py-3 text-xs text-ink border ${
+                    paymentReturn.tone === 'success'
+                      ? 'bg-success-soft border-success/30'
+                      : paymentReturn.tone === 'error'
+                        ? 'bg-warning-soft border-warning/30'
+                        : 'bg-accent-soft border-accent-line'
+                  }`}
+                >
+                  <div className="flex items-center gap-2 min-w-0">
+                    {paymentReturn.tone === 'success' ? (
+                      <Check className="w-4 h-4 text-success shrink-0" aria-hidden="true" />
+                    ) : (
+                      <DollarSign className="w-4 h-4 text-accent shrink-0" aria-hidden="true" />
+                    )}
+                    <span className="font-medium">{paymentReturn.text}</span>
+                  </div>
+                  <div className="flex items-center gap-3 shrink-0">
+                    {paymentReturn.jobId && (
+                      <button
+                        type="button"
+                        onClick={() => setSelectedJobId(paymentReturn.jobId || null)}
+                        className="font-semibold text-accent hover:underline cursor-pointer"
+                      >
+                        View job
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => setPaymentReturn(null)}
+                      aria-label="Dismiss payment notice"
+                      className="inline-flex items-center justify-center w-10 h-10 -my-2 -mr-2 rounded-full text-ink-muted hover:text-ink hover:bg-surface-muted transition-colors cursor-pointer"
+                    >
+                      <X className="w-4 h-4" aria-hidden="true" />
+                    </button>
+                  </div>
+                </div>
+              )}
+
               {isStrHost && (gcalAutoSyncing || gcalAutoSyncBanner) && (
                 <div className="flex flex-wrap items-center justify-between gap-3 bg-accent-soft border border-accent-line rounded-2xl px-4 py-3 text-xs text-ink">
                   <div className="flex items-center gap-2 min-w-0">
