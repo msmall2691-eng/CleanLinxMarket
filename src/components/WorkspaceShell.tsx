@@ -118,6 +118,7 @@ import {
   isSmsEventEnabled,
   loadSmsPreferences,
   saveSmsPreferences,
+  SMS_SIMULATION_ENABLED,
   type SimulatedSmsNotification,
   type SmsPreferences,
   type SmsTriggerEvent,
@@ -420,6 +421,28 @@ export function WorkspaceShell({
   const geometryLib = useMapsLibrary('geometry');
 
   const uid = user?.uid || '';
+
+  // The getting-started checklist shows as a card on the main screen; a user can hide it.
+  const [checklistHidden, setChecklistHidden] = useState<boolean>(false);
+  useEffect(() => {
+    if (!uid) {
+      setChecklistHidden(false);
+      return;
+    }
+    try {
+      setChecklistHidden(window.localStorage.getItem(`linx_checklist_hidden_${uid}`) === '1');
+    } catch {
+      setChecklistHidden(false);
+    }
+  }, [uid]);
+  const hideChecklist = useCallback(() => {
+    setChecklistHidden(true);
+    try {
+      if (uid) window.localStorage.setItem(`linx_checklist_hidden_${uid}`, '1');
+    } catch {
+      /* storage unavailable: hide for this visit only */
+    }
+  }, [uid]);
   const displayName = userAccount?.displayName || user?.displayName || 'Linx Member';
   const cleanerProfile = firestoreCleanerProfile;
 
@@ -636,6 +659,8 @@ export function WorkspaceShell({
 
   const dispatchSimulatedSms = useCallback(
     (job: Job, event: SmsTriggerEvent, options?: { isPreviewTest?: boolean }) => {
+      // Real users get real texts from the server; the simulation is a local preview only.
+      if (!SMS_SIMULATION_ENABLED) return;
       const isTest = Boolean(options?.isPreviewTest);
       if (isTest) {
         if (!smsPrefs.enabled) return;
@@ -657,7 +682,9 @@ export function WorkspaceShell({
     if (!seededFsSmsRef.current) {
       if (fsHostJobs.length > 0) {
         seededFsSmsRef.current = true;
-        setSmsHistory(buildInitialSmsHistoryFromJobs(fsHostJobs, smsPrefs));
+        setSmsHistory(
+          SMS_SIMULATION_ENABLED ? buildInitialSmsHistoryFromJobs(fsHostJobs, smsPrefs) : []
+        );
       } else {
         setSmsHistory([]);
       }
@@ -1836,69 +1863,82 @@ export function WorkspaceShell({
     );
   }
 
-  if (onboardingStep === 'checklist' && user && userAccount) {
-    const isCleaner = isCleanerAccountRole(accountRole);
-    const checklistItems = isCleaner
-      ? [
-          {
-            id: 'profile',
-            label: 'Finish your profile',
-            hint: 'Set your hourly guide and go live so hosts can find you.',
-            done: Boolean(cleanerProfile?.marketplaceActive && cleanerProfile?.hourlyGuide && cleanerProfile.hourlyGuide > 0),
-            action: () => setCleanerTab('profile'),
-          },
-          {
-            id: 'verify',
-            label: 'Verify your ID',
-            hint: 'Hosts can book you once Linx approves your government ID.',
-            done: cleanerProfile?.backgroundCheckStatus === 'verified',
-            action: () => setShowBgCheckModal(true),
-          },
-          {
-            id: 'browse',
-            label: 'Browse open jobs',
-            hint: 'Bid on local cleans that fit your week.',
-            done: assignedJobs.length > 0,
-            action: () => setCleanerTab('board'),
-          },
-        ]
-      : [
-          {
-            id: 'property',
-            label: 'Add a property',
-            hint: 'Save the home once and reuse it for every clean.',
-            done: properties.length > 0,
-            action: () => setHostTab('properties'),
-          },
-          {
-            id: 'post',
-            label: 'Post your first clean',
-            hint: 'Pick a date, then take bids or book a cleaner directly.',
-            done: hostJobs.length > 0,
-            action: () => {
-              setPostPreset(undefined);
-              setShowPostModal(true);
+  // Getting-started steps. These render as a card inside the workspace (not a separate
+  // screen) so every step's button can open the tab or pop-up it points at.
+  const checklistIsCleaner = isCleanerAccountRole(accountRole);
+  const openIdVerification = () => {
+    setCleanerTab('profile');
+    window.setTimeout(() => {
+      document
+        .getElementById('linx-id-verification')
+        ?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }, 120);
+  };
+  const checklistItems =
+    onboardingStep !== 'checklist'
+      ? []
+      : checklistIsCleaner
+        ? [
+            {
+              id: 'profile',
+              label: 'Finish your profile',
+              hint: 'Set your hourly guide and go live so hosts can find you.',
+              done: Boolean(
+                cleanerProfile?.marketplaceActive &&
+                  cleanerProfile?.hourlyGuide &&
+                  cleanerProfile.hourlyGuide > 0
+              ),
+              action: () => setCleanerTab('profile'),
             },
-          },
-          ...(hostType === 'str_host'
-            ? [
-                {
-                  id: 'calendar',
-                  label: 'Connect Airbnb calendar',
-                  hint: 'Bring in your bookings so turnovers line up with checkouts.',
-                  done: properties.some((p) => Boolean(p.icalUrl)),
-                  action: () => openIcalSyncModal(null),
-                },
-              ]
-            : []),
-        ];
-    return (
-      <GettingStartedChecklist
-        persona={isCleaner ? 'cleaner' : 'host'}
-        items={checklistItems}
-      />
-    );
-  }
+            {
+              id: 'verify',
+              label: 'Upload your ID',
+              hint: cleanerProfile?.idReviewPending
+                ? 'Sent. Linx is reviewing your ID now.'
+                : 'Hosts can book you once Linx approves your government ID.',
+              done: Boolean(cleanerProfile?.idVerified),
+              action: openIdVerification,
+            },
+            {
+              id: 'browse',
+              label: 'Browse open jobs',
+              hint: 'Bid on local cleans that fit your week.',
+              done: assignedJobs.length > 0,
+              action: () => setCleanerTab('board'),
+            },
+          ]
+        : [
+            {
+              id: 'property',
+              label: 'Add a property',
+              hint: 'Save the home once and reuse it for every clean.',
+              done: properties.length > 0,
+              action: () => setHostTab('properties'),
+            },
+            {
+              id: 'post',
+              label: 'Post your first clean',
+              hint: 'Pick a date, then take bids or book a cleaner directly.',
+              done: hostJobs.length > 0,
+              action: () => {
+                setPostPreset(undefined);
+                setShowPostModal(true);
+              },
+            },
+            ...(hostType === 'str_host'
+              ? [
+                  {
+                    id: 'calendar',
+                    label: 'Connect Airbnb calendar',
+                    hint: 'Bring in your bookings so turnovers line up with checkouts.',
+                    done: properties.some((p) => Boolean(p.icalUrl)),
+                    action: () => openIcalSyncModal(null),
+                  },
+                ]
+              : []),
+          ];
+  const showChecklistCard =
+    onboardingStep === 'checklist' && Boolean(user && userAccount) && !checklistHidden;
 
   return (
     <div className="min-h-screen bg-canvas text-ink flex flex-col">
@@ -2123,6 +2163,16 @@ export function WorkspaceShell({
 
       {/* Centered Full-Bleed Bento Workspace Canvas */}
       <main className="flex-1 w-full max-w-[1320px] mx-auto px-4 sm:px-6 py-6 sm:py-8 pb-28 lg:pb-12">
+        {showChecklistCard && (
+          <div className="mb-6">
+            <GettingStartedChecklist
+              variant="card"
+              persona={checklistIsCleaner ? 'cleaner' : 'host'}
+              items={checklistItems}
+              onDismiss={hideChecklist}
+            />
+          </div>
+        )}
         {/* CLEANER: OPEN JOB BOARD COCKPIT */}
         {activeView === 'cleaner' && cleanerTab === 'board' && (
           <div className="space-y-6">
@@ -2571,7 +2621,7 @@ export function WorkspaceShell({
                       existingReview={reviewByJobId.get(selectedJob.id) || null}
                       cleanerSummariesByUid={ratingSummaryByCleaner}
                       smsNotifications={smsByJobId[selectedJob.id] || []}
-                      smsPrefs={smsPrefs}
+                      smsPrefs={SMS_SIMULATION_ENABLED ? smsPrefs : undefined}
                       isPendingServerSync={pendingJobIds.has(selectedJob.id)}
                       onStatusSmsTriggered={(targetJob, evt) =>
                         dispatchSimulatedSms(targetJob, evt)
@@ -2701,7 +2751,7 @@ export function WorkspaceShell({
                       existingReview={reviewByJobId.get(selectedJob.id) || null}
                       cleanerSummariesByUid={ratingSummaryByCleaner}
                       smsNotifications={smsByJobId[selectedJob.id] || []}
-                      smsPrefs={smsPrefs}
+                      smsPrefs={SMS_SIMULATION_ENABLED ? smsPrefs : undefined}
                       isPendingServerSync={pendingJobIds.has(selectedJob.id)}
                       onStatusSmsTriggered={(targetJob, evt) =>
                         dispatchSimulatedSms(targetJob, evt)
@@ -3092,7 +3142,7 @@ export function WorkspaceShell({
                       existingReview={reviewByJobId.get(selectedJob.id) || null}
                       cleanerSummariesByUid={ratingSummaryByCleaner}
                       smsNotifications={smsByJobId[selectedJob.id] || []}
-                      smsPrefs={smsPrefs}
+                      smsPrefs={SMS_SIMULATION_ENABLED ? smsPrefs : undefined}
                       isPendingServerSync={pendingJobIds.has(selectedJob.id)}
                       onStatusSmsTriggered={(targetJob, evt) =>
                         dispatchSimulatedSms(targetJob, evt)
@@ -3664,18 +3714,20 @@ export function WorkspaceShell({
         />
       )}
 
-      {/* Simulated SMS – dev only; production texting is via Twilio */}
-      {import.meta.env.DEV && (
-        <>
-          <SmsSimulationToast
-            sms={activeToastSms}
-            onDismiss={() => setActiveToastSms(null)}
-            onOpenJob={handleInspectJobFromSms}
-            onOpenInbox={handleOpenSmsInbox}
-          />
-          {showSmsInbox && (
+      {/* Simulated SMS toast – local preview only; production texting is via Twilio */}
+      {SMS_SIMULATION_ENABLED && (
+        <SmsSimulationToast
+          sms={activeToastSms}
+          onDismiss={() => setActiveToastSms(null)}
+          onOpenJob={handleInspectJobFromSms}
+          onOpenInbox={handleOpenSmsInbox}
+        />
+      )}
+      {/* Alert settings: real users see only their live text and email settings */}
+      {showSmsInbox && (
             <SmsInboxModal
               isSignedIn={true}
+              showSimulation={SMS_SIMULATION_ENABLED}
               prefs={smsPrefs}
               history={smsHistory}
               sampleJob={sampleSmsJob}
@@ -3687,8 +3739,6 @@ export function WorkspaceShell({
               onInspectJob={handleInspectJobFromSms}
               onClose={() => setShowSmsInbox(false)}
             />
-          )}
-        </>
       )}
 
       {/* Role-Gated Platform Operations Admin Console */}

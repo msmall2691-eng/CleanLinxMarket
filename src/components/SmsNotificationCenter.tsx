@@ -124,6 +124,8 @@ export function SmsSimulationToast({
 
 interface SmsInboxModalProps {
   isSignedIn?: boolean;
+  /** Show the local SMS preview tools. Off for real users, who only see live alert settings. */
+  showSimulation?: boolean;
   prefs: SmsPreferences;
   history: SimulatedSmsNotification[];
   sampleJob: Job | null;
@@ -135,6 +137,7 @@ interface SmsInboxModalProps {
 
 export function SmsInboxModal({
   isSignedIn = false,
+  showSimulation = true,
   prefs,
   history,
   sampleJob,
@@ -220,7 +223,7 @@ export function SmsInboxModal({
     <div
       role="dialog"
       aria-modal="true"
-      aria-label="Homeowner SMS notifications and simulation settings"
+      aria-label={showSimulation ? 'Homeowner SMS notifications and simulation settings' : 'Text and email alerts'}
       className="fixed inset-0 z-50 bg-[#050912]/55 backdrop-blur-md flex items-center justify-center p-4"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
@@ -231,10 +234,12 @@ export function SmsInboxModal({
         <div className="px-6 py-5 border-b border-line-soft flex items-center justify-between gap-4">
           <div className="min-w-0">
             <h2 className="font-display text-lg font-bold text-ink">
-              Homeowner SMS Alerts
+              {showSimulation ? 'Homeowner SMS Alerts' : 'Text and email alerts'}
             </h2>
             <p className="text-xs text-ink-muted mt-0.5">
-              Automatic texts when your cleaner taps On My Way or Arrived
+              {showSimulation
+                ? 'Automatic texts when your cleaner taps On My Way or Arrived'
+                : 'Get a text or email when your cleaner is on the way, arrives and finishes'}
             </p>
           </div>
           <button
@@ -332,6 +337,8 @@ export function SmsInboxModal({
             </form>
           )}
 
+          {showSimulation && (
+          <>
           {/* Homeowner SMS Preferences */}
           <div className="space-y-4">
             <div className="flex items-center justify-between gap-4">
@@ -505,6 +512,8 @@ export function SmsInboxModal({
               </div>
             )}
           </div>
+          </>
+          )}
         </div>
       </div>
     </div>

@@ -1,4 +1,4 @@
-import { Briefcase, Check, ChevronRight, Home, PartyPopper } from 'lucide-react';
+import { Briefcase, Check, ChevronRight, Home, PartyPopper, X } from 'lucide-react';
 import { OnboardingProgress } from './OnboardingProgress';
 
 interface ChecklistItem {
@@ -13,9 +13,19 @@ interface ChecklistItem {
 interface GettingStartedChecklistProps {
   persona: 'host' | 'cleaner';
   items: ChecklistItem[];
+  /** 'page' is the full onboarding screen; 'card' sits at the top of the workspace. */
+  variant?: 'page' | 'card';
+  /** Card only: lets the user hide the checklist. */
+  onDismiss?: () => void;
 }
 
-export function GettingStartedChecklist({ persona, items }: GettingStartedChecklistProps) {
+export function GettingStartedChecklist({
+  persona,
+  items,
+  variant = 'page',
+  onDismiss,
+}: GettingStartedChecklistProps) {
+  const isCard = variant === 'card';
   const doneCount = items.filter((i) => i.done).length;
   const allDone = items.length > 0 && doneCount === items.length;
   const nextItem = items.find((i) => !i.done);
@@ -30,12 +40,33 @@ export function GettingStartedChecklist({ persona, items }: GettingStartedCheckl
       : `Good start. ${items.length - doneCount} to go.`;
 
   return (
-    <div className="max-w-lg mx-auto px-4 py-12 space-y-6">
-      <OnboardingProgress
-        persona={persona}
-        current={3}
-        stepProgress={items.length ? doneCount / items.length : 0}
-      />
+    <section
+      aria-labelledby="linx-getting-started-title"
+      className={
+        isCard
+          ? 'soft-card relative rounded-3xl border border-accent-line/60 p-5 sm:p-6 space-y-5'
+          : 'max-w-lg mx-auto px-4 py-12 space-y-6'
+      }
+    >
+      {!isCard && (
+        <OnboardingProgress
+          persona={persona}
+          current={3}
+          stepProgress={items.length ? doneCount / items.length : 0}
+        />
+      )}
+
+      {isCard && onDismiss && (
+        <button
+          type="button"
+          onClick={onDismiss}
+          aria-label="Hide getting started steps"
+          className="absolute top-3 right-3 inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-ink-muted hover:text-ink rounded-full hover:bg-surface-muted transition-colors cursor-pointer"
+        >
+          <span>Hide</span>
+          <X className="w-3.5 h-3.5" aria-hidden="true" />
+        </button>
+      )}
 
       <div className="flex items-start gap-4">
         <span className="w-12 h-12 rounded-2xl bg-accent-soft text-accent border border-accent-line/60 flex items-center justify-center shrink-0">
@@ -46,7 +77,10 @@ export function GettingStartedChecklist({ persona, items }: GettingStartedCheckl
           )}
         </span>
         <div className="space-y-1">
-          <h2 className="text-2xl font-semibold text-ink">
+          <h2
+            id="linx-getting-started-title"
+            className={`${isCard ? 'text-xl pr-16' : 'text-2xl'} font-semibold text-ink`}
+          >
             {persona === 'host' ? 'Get your first clean booked' : 'Start getting jobs'}
           </h2>
           <p className="text-sm text-ink-secondary">{encouragement}</p>
@@ -56,7 +90,7 @@ export function GettingStartedChecklist({ persona, items }: GettingStartedCheckl
         </div>
       </div>
 
-      <ul className="space-y-3">
+      <ul className={isCard ? 'grid gap-3 md:grid-cols-3' : 'space-y-3'}>
         {items.map((item, i) => {
           const isNext = item.id === nextItem?.id;
           return (
@@ -65,7 +99,7 @@ export function GettingStartedChecklist({ persona, items }: GettingStartedCheckl
                 type="button"
                 onClick={item.action}
                 disabled={item.done}
-                className={`w-full flex items-center gap-3 px-4 py-3.5 rounded-2xl border text-left transition ${
+                className={`w-full h-full flex items-center gap-3 px-4 py-3.5 rounded-2xl border text-left transition ${
                   item.done
                     ? 'border-emerald-500/25 bg-emerald-500/[0.06] text-ink-secondary'
                     : isNext
@@ -108,6 +142,6 @@ export function GettingStartedChecklist({ persona, items }: GettingStartedCheckl
           );
         })}
       </ul>
-    </div>
+    </section>
   );
 }
