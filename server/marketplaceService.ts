@@ -808,6 +808,12 @@ export class AdminMarketplaceAdapter implements MarketplaceAdapter {
         }
       }
 
+      // The host's board shows "N applied", so keep a running count of live applications.
+      tx.update(jobRef, {
+        applicantCount: FieldValue.increment(1),
+        updatedAt: FieldValue.serverTimestamp(),
+      });
+
       tx.set(bidRef, {
         ...toAdminPayload(params.bidDoc),
         createdAt: bidSnap.exists
@@ -852,6 +858,9 @@ export class AdminMarketplaceAdapter implements MarketplaceAdapter {
       });
 
       const jobData = jobSnap.data() || {};
+      if (Number(jobData.applicantCount || 0) > 0) {
+        tx.update(jobRef, { applicantCount: FieldValue.increment(-1) });
+      }
       if (
         jobData.status === 'open' &&
         (jobData.selectedBidId === params.bidId || jobData.invitedCleanerId === params.cleanerId)

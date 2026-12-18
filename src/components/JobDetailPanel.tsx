@@ -25,6 +25,7 @@ import {
 } from 'lucide-react';
 import { createJobStripeCheckout, createJobStripeTipCheckout } from '../services/linxSaaS';
 import { useAuth } from '../context/AuthContext';
+import { FeeHelp } from './FeeHelp';
 import { BackupChainTrail } from './BackupCleanersControl';
 import { db, handleFirestoreError, OperationType } from '../lib/firebase';
 import { StreetViewPreview } from './cleaner/StreetViewPreview';
@@ -1174,7 +1175,8 @@ export function JobDetailPanel({
                     </span>
                     <span className="text-ink-muted mx-1.5">·</span>
                     <span className="text-ink-muted">
-                      Platform fee: <strong className="font-mono text-ink">{job.platformFeePct}%</strong>
+                      Platform fee: <strong className="font-mono text-ink">{job.platformFeePct}%</strong>{' '}
+                      <FeeHelp side="cleaner" />
                     </span>
                   </div>
                   <div className="font-mono tabular-nums font-semibold text-success">
@@ -1256,7 +1258,8 @@ export function JobDetailPanel({
                   <p className="text-xs text-ink-muted mt-0.5 font-mono tabular-nums">
                     ${formatUsd(finalPrice)} cleaning
                     {hostBookingFee > 0 ? ` + $${formatUsd(hostBookingFee)} booking fee` : ' · no booking fee on your plan'}
-                    {' '}= ${formatUsd(cardTotal)}
+                    {' '}= ${formatUsd(cardTotal)}{' '}
+                    <FeeHelp side="host" />
                   </p>
                 </div>
 
@@ -1621,7 +1624,8 @@ export function JobDetailPanel({
           </div>
           <div>
             <p className="text-xs text-ink-muted">
-              Cleaner net ({100 - job.platformFeePct}%{existingTip > 0 ? ' + tip' : ''})
+              Cleaner net ({100 - job.platformFeePct}%{existingTip > 0 ? ' + tip' : ''}){' '}
+              <FeeHelp side="cleaner" />
             </p>
             <p className="font-mono tabular-nums text-lg font-semibold text-success mt-0.5">
               ${cleanerNet.toFixed(2)}

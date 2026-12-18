@@ -3505,9 +3505,13 @@ export function WorkspaceShell({
                                 </p>
                               )}
                               {job.status === 'completed' ? (
-                                <p className="text-xs font-semibold text-warning">
-                                  {needsReview ? 'Pay & review →' : 'Pay now →'}
-                                </p>
+                                <span className="inline-block mt-1 px-3 py-1 rounded-full bg-cta text-cta-ink text-xs font-semibold">
+                                  {needsReview ? 'Pay & review' : 'Pay'}
+                                </span>
+                              ) : job.status === 'open' && (job.applicantCount || 0) > 0 ? (
+                                <span className="inline-block mt-1 px-3 py-1 rounded-full bg-cta text-cta-ink text-xs font-semibold">
+                                  {job.applicantCount} applied · Hire
+                                </span>
                               ) : job.status === 'paid' && needsReview ? (
                                 <p className="text-xs font-medium text-warning">
                                   Leave review →
