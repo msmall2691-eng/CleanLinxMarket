@@ -131,6 +131,7 @@ import {
   CleanerCockpitBento,
   HostCockpitBento,
 } from './CockpitBentoStrip';
+import { DayRouteCard } from './cleaner/DayRouteCard';
 import {
   BackgroundCheckModal,
   clearBackgroundCheckRecord,
@@ -2207,6 +2208,15 @@ export function WorkspaceShell({
               onOpenInsurance={() => {
                 setSelectedViewerCleaner(null);
                 setShowInsuranceModal(true);
+              }}
+            />
+
+            <DayRouteCard
+              jobs={assignedJobs}
+              homeTown={cleanerProfile?.homeTown}
+              onSelectJob={(job) => {
+                setCleanerTab('my_jobs');
+                setSelectedJobId(job.id);
               }}
             />
 
