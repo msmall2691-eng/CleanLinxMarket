@@ -12,9 +12,17 @@ import { AuthModal, type AuthModalMode } from './components/AuthModal';
 import { LegacyRoleMigrationModal } from './components/LegacyRoleMigrationModal';
 import { isCleanerAccountRole } from './types/linx';
 import { trackFunnel } from './lib/analytics';
+import { isChunkLoadError, reloadOnceForNewVersion } from './lib/chunkReload';
 
 // The workspace (and Google Maps) is a separate download, so the landing page opens faster.
-const loadWorkspace = () => import('./components/WorkspaceRoot');
+const loadWorkspace = () =>
+  import('./components/WorkspaceRoot').catch((error: unknown) => {
+    // After a new deploy the old file is gone; reload once to get the new one.
+    if (isChunkLoadError(error) && reloadOnceForNewVersion()) {
+      return new Promise<never>(() => {});
+    }
+    throw error;
+  });
 // Named WorkspaceShell here because it is the WorkspaceShell, wrapped with Google Maps.
 const WorkspaceShell = lazy(loadWorkspace);
 

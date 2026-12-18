@@ -54,7 +54,7 @@ export async function createSignedMediaUploadUrl(params: {
     throw new InstantBookingError(
       503,
       'STORAGE_BUCKET_NOT_CONFIGURED',
-      'Cloud Storage media bucket (GCS_MEDIA_BUCKET) is not configured yet on this server.'
+      "Photo uploads aren't turned on yet. Please try again later."
     );
   }
 
@@ -146,7 +146,7 @@ export async function createSignedMediaReadUrl(objectPath: string): Promise<stri
     throw new InstantBookingError(
       503,
       'STORAGE_BUCKET_NOT_CONFIGURED',
-      'Cloud Storage media bucket (GCS_MEDIA_BUCKET) is not configured yet on this server.'
+      "Photo uploads aren't turned on yet. Please try again later."
     );
   }
   const [url] = await getStorage(getAdminApp())
