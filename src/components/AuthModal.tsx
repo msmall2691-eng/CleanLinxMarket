@@ -22,6 +22,7 @@ import {
 } from '../lib/authErrors';
 import { AuthFeedbackAlert } from './AuthFeedbackAlert';
 import { LegalDocumentsModal } from './LegalDocumentsModal';
+import { LinxMark } from './brand/LinxMark';
 import type { WorkspacePersona } from './WorkspaceShell';
 
 export type AuthModalMode = 'signup' | 'signin';
@@ -165,25 +166,23 @@ export function AuthModal({
       role="dialog"
       aria-modal="true"
       aria-label={mode === 'signup' ? 'Create your LINX account' : 'Sign in to LINX'}
-      className="fixed inset-0 z-50 linx-scrim flex items-center justify-center p-4"
+      className="fixed inset-0 z-50 linx-scrim flex items-center justify-center p-3 sm:p-4"
       onClick={(e) => {
         if (e.target === e.currentTarget && !signingIn) onClose();
       }}
     >
-      <div className="glass-modal rounded-3xl w-full max-w-lg max-h-[92vh] overflow-hidden flex flex-col">
+      <div className="glass-modal rounded-3xl w-full max-w-lg max-h-[calc(100dvh-1.5rem)] sm:max-h-[92vh] overflow-hidden flex flex-col">
         {/* Top Bar */}
         <div className="px-6 pt-6 pb-4 flex items-center justify-between gap-4">
           <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl bg-cta text-cta-ink font-display font-bold text-lg flex items-center justify-center shrink-0">
-              L
-            </div>
+            <LinxMark className="w-9 h-9 rounded-xl shadow-xs shrink-0" />
             <div>
               <h2 className="font-display text-xl font-semibold tracking-tight text-ink">
                 {mode === 'signup' ? 'Create your LINX account' : 'Welcome back'}
               </h2>
               <p className="text-xs text-ink-muted">
                 {mode === 'signup'
-                  ? 'Choose Customer or Cleaner to keep account permissions cleanly separated.'
+                  ? 'Pick whether you need cleaning or do the cleaning.'
                   : 'Sign in with Google to open your account.'}
               </p>
             </div>
@@ -194,7 +193,7 @@ export function AuthModal({
             disabled={signingIn}
             onClick={onClose}
             aria-label="Close authentication modal"
-            className="p-2 text-ink-muted hover:text-ink rounded-xl hover:bg-surface-muted transition-colors cursor-pointer shrink-0"
+            className="w-10 h-10 inline-flex items-center justify-center text-ink-muted hover:text-ink rounded-xl hover:bg-surface-muted transition-colors cursor-pointer shrink-0"
           >
             <X className="w-4 h-4" />
           </button>
@@ -237,7 +236,7 @@ export function AuthModal({
         </div>
 
         {/* Body */}
-        <div className="px-6 pb-6 overflow-y-auto space-y-5">
+        <div className="px-6 pb-6 min-h-0 overflow-y-auto overscroll-contain space-y-5">
           {effectiveError && (
             <AuthFeedbackAlert
               error={effectiveError}
@@ -315,7 +314,7 @@ export function AuthModal({
                   value={displayName}
                   onChange={(e) => setDisplayName(e.target.value)}
                   placeholder="Defaults to your Google name"
-                  className="w-full px-3.5 py-2.5 text-sm bg-surface-subtle border border-line-strong rounded-xl text-ink"
+                  className="w-full px-3.5 py-2.5 text-base sm:text-sm bg-surface-subtle border border-line-strong rounded-xl text-ink"
                 />
               </div>
 
@@ -339,7 +338,7 @@ export function AuthModal({
                     >
                       Terms of Service
                     </button>
-                    ,{' '}
+                    {isCleanerRole ? ',' : ' and'}{' '}
                     <button
                       type="button"
                       onClick={() => setLegalModalTab('privacy')}

@@ -300,7 +300,7 @@ export function PostJobModal({
       return;
     }
     if (bookingPath === 'direct_cleaner' && !selectedCleaner) {
-      setFormError('Please select a cleaner for direct booking, or switch to Post an Open Job.');
+      setFormError('Please select a cleaner for direct booking, or switch to Post an open job.');
       return;
     }
 
@@ -390,15 +390,15 @@ export function PostJobModal({
       role="dialog"
       aria-modal="true"
       aria-labelledby="post-job-title"
-      className="fixed inset-0 z-50 linx-scrim flex items-center justify-center p-4 overflow-y-auto"
+      className="fixed inset-0 z-50 linx-scrim flex items-center justify-center p-4"
     >
-      <div className="glass-modal rounded-3xl max-w-2xl w-full my-8 overflow-hidden">
-        <div className="px-6 py-5 border-b border-line-soft flex items-center justify-between gap-4">
+      <div className="glass-modal rounded-3xl max-w-2xl w-full max-h-[calc(100dvh-2rem)] flex flex-col overflow-hidden">
+        <div className="shrink-0 px-5 sm:px-6 py-4 sm:py-5 border-b border-line-soft flex items-center justify-between gap-4">
           <div>
             <h2 id="post-job-title" className="font-display text-xl font-bold text-ink">
               {bookingPath === 'direct_cleaner'
-                ? 'Book a Specific Cleaner'
-                : 'Post a Cleaning Job'}
+                ? 'Book a specific cleaner'
+                : 'Post a cleaning job'}
             </h2>
             <p className="text-xs text-ink-muted mt-0.5">
               {bookingPath === 'direct_cleaner'
@@ -410,13 +410,17 @@ export function PostJobModal({
             type="button"
             onClick={onClose}
             aria-label="Close modal"
-            className="p-2 text-ink-muted hover:text-ink rounded-xl hover:bg-surface-muted transition-colors cursor-pointer"
+            className="inline-flex items-center justify-center w-10 h-10 shrink-0 text-ink-muted hover:text-ink rounded-full hover:bg-surface-muted transition-colors cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="p-6 space-y-5 max-h-[78vh] overflow-y-auto">
+        {/* One scroll area for the form; the action row sticks to its bottom edge. */}
+        <form
+          onSubmit={handleSubmit}
+          className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-5 sm:px-6 pt-5 sm:pt-6 space-y-5"
+        >
           {/* Primary Booking Path Selector */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
             <button
@@ -430,7 +434,7 @@ export function PostJobModal({
             >
               <div className="flex items-center gap-2 text-xs font-bold text-ink">
                 <Sparkles className="w-3.5 h-3.5 text-accent" aria-hidden="true" />
-                <span>Post an Open Job</span>
+                <span>Post an open job</span>
               </div>
               <p className="text-xs text-ink-muted mt-1">
                 Receive applications &amp; quotes from cleaners in your area, then send an offer.
@@ -448,7 +452,7 @@ export function PostJobModal({
             >
               <div className="flex items-center gap-2 text-xs font-bold text-ink">
                 <Zap className="w-3.5 h-3.5 text-accent" aria-hidden="true" />
-                <span>Book a Specific Cleaner</span>
+                <span>Book a specific cleaner</span>
               </div>
               <p className="text-xs text-ink-muted mt-1">
                 Instant book eligible slots or send a 24-hour direct booking request.
@@ -471,7 +475,7 @@ export function PostJobModal({
                 <select
                   value={invitedCleanerId}
                   onChange={(e) => setInvitedCleanerId(e.target.value)}
-                  className="w-full px-3.5 py-2.5 text-sm bg-surface-solid border border-line-strong rounded-xl text-ink"
+                  className="w-full px-3.5 py-2.5 text-base sm:text-sm bg-surface-solid border border-line-strong rounded-xl text-ink"
                 >
                   <option value="">Choose an active cleaner...</option>
                   {cleaners.map((c) => {
@@ -533,7 +537,7 @@ export function PostJobModal({
                             : 'bg-surface-solid text-ink border-line'
                         }`}
                       >
-                        Instant Book Now
+                        Instant book now
                       </button>
                       <button
                         type="button"
@@ -544,7 +548,7 @@ export function PostJobModal({
                             : 'bg-surface-solid text-ink border-line'
                         }`}
                       >
-                        Send Manual Request Instead
+                        Send manual request instead
                       </button>
                     </div>
                   )}
@@ -561,7 +565,7 @@ export function PostJobModal({
               <select
                 value={selectedPropertyId}
                 onChange={(e) => handleSelectProperty(e.target.value)}
-                className="w-full px-3.5 py-2.5 text-sm bg-surface-subtle/80 border border-line-strong rounded-xl text-ink"
+                className="w-full px-3.5 py-2.5 text-base sm:text-sm bg-surface-subtle/80 border border-line-strong rounded-xl text-ink"
               >
                 <option value="">Enter details manually</option>
                 {orderedProperties.map((p) => (
@@ -585,7 +589,7 @@ export function PostJobModal({
                 value={propertyName}
                 onChange={(e) => setPropertyName(e.target.value)}
                 placeholder={isStr ? 'e.g. Harbor View Cottage' : 'e.g. Maple Street Home'}
-                className="w-full px-3.5 py-2.5 text-sm bg-surface-subtle border border-line-strong rounded-xl text-ink"
+                className="w-full px-3.5 py-2.5 text-base sm:text-sm bg-surface-subtle border border-line-strong rounded-xl text-ink"
               />
             </div>
 
@@ -596,7 +600,7 @@ export function PostJobModal({
               <select
                 value={town}
                 onChange={(e) => setTown(e.target.value)}
-                className="w-full px-3.5 py-2.5 text-sm bg-surface-subtle border border-line-strong rounded-xl text-ink"
+                className="w-full px-3.5 py-2.5 text-base sm:text-sm bg-surface-subtle border border-line-strong rounded-xl text-ink"
               >
                 <NewEnglandTownOptions />
               </select>
@@ -612,7 +616,7 @@ export function PostJobModal({
                 max={20}
                 value={beds}
                 onChange={(e) => setBeds(e.target.value)}
-                className="w-full px-3.5 py-2.5 text-sm font-mono tabular-nums bg-surface-subtle border border-line-strong rounded-xl text-ink"
+                className="w-full px-3.5 py-2.5 text-base sm:text-sm font-mono tabular-nums bg-surface-subtle border border-line-strong rounded-xl text-ink"
               />
             </div>
             <div>
@@ -624,7 +628,7 @@ export function PostJobModal({
                 max={20}
                 value={baths}
                 onChange={(e) => setBaths(e.target.value)}
-                className="w-full px-3.5 py-2.5 text-sm font-mono tabular-nums bg-surface-subtle border border-line-strong rounded-xl text-ink"
+                className="w-full px-3.5 py-2.5 text-base sm:text-sm font-mono tabular-nums bg-surface-subtle border border-line-strong rounded-xl text-ink"
               />
             </div>
             <div>
@@ -635,7 +639,7 @@ export function PostJobModal({
                 max={30000}
                 value={sqft}
                 onChange={(e) => setSqft(e.target.value)}
-                className="w-full px-3.5 py-2.5 text-sm font-mono tabular-nums bg-surface-subtle border border-line-strong rounded-xl text-ink"
+                className="w-full px-3.5 py-2.5 text-base sm:text-sm font-mono tabular-nums bg-surface-subtle border border-line-strong rounded-xl text-ink"
               />
             </div>
           </div>
@@ -646,13 +650,13 @@ export function PostJobModal({
               <select
                 value={cleanType}
                 onChange={(e) => setCleanType(e.target.value as CleanType)}
-                className="w-full px-3.5 py-2.5 text-sm bg-surface-subtle border border-line-strong rounded-xl text-ink"
+                className="w-full px-3.5 py-2.5 text-base sm:text-sm bg-surface-subtle border border-line-strong rounded-xl text-ink"
               >
-                <option value="standard">Residential Cleaning</option>
-                <option value="turnover">Short-Term Rental Turnover</option>
-                <option value="deep">Deep Cleaning</option>
-                <option value="move_out">Move-In / Move-Out Clean</option>
-                <option value="commercial">Commercial / Office Clean</option>
+                <option value="standard">Residential cleaning</option>
+                <option value="turnover">Short-term rental turnover</option>
+                <option value="deep">Deep cleaning</option>
+                <option value="move_out">Move-in / move-out clean</option>
+                <option value="commercial">Commercial / office clean</option>
               </select>
             </div>
             <div>
@@ -663,7 +667,7 @@ export function PostJobModal({
                 min={todayIsoDate(0)}
                 value={scheduledDate}
                 onChange={(e) => setScheduledDate(e.target.value)}
-                className="w-full px-3.5 py-2.5 text-sm font-mono tabular-nums bg-surface-subtle border border-line-strong rounded-xl text-ink"
+                className="w-full px-3.5 py-2.5 text-base sm:text-sm font-mono tabular-nums bg-surface-subtle border border-line-strong rounded-xl text-ink"
               />
             </div>
             <div>
@@ -673,7 +677,7 @@ export function PostJobModal({
               <select
                 value={urgency}
                 onChange={(e) => setUrgency(e.target.value as JobUrgency)}
-                className="w-full px-3.5 py-2.5 text-sm bg-surface-subtle border border-line-strong rounded-xl text-ink"
+                className="w-full px-3.5 py-2.5 text-base sm:text-sm bg-surface-subtle border border-line-strong rounded-xl text-ink"
               >
                 <option value="standard">Standard</option>
                 <option value="same_day">Same-Day Turnover</option>
@@ -692,7 +696,7 @@ export function PostJobModal({
                 value={timeWindow}
                 onChange={(e) => setTimeWindow(e.target.value)}
                 placeholder="10:30 AM – 2:30 PM"
-                className="w-full px-3.5 py-2.5 text-sm bg-surface-subtle border border-line-strong rounded-xl text-ink"
+                className="w-full px-3.5 py-2.5 text-base sm:text-sm bg-surface-subtle border border-line-strong rounded-xl text-ink"
               />
             </div>
             <div>
@@ -706,7 +710,7 @@ export function PostJobModal({
                 required
                 value={postedPrice}
                 onChange={(e) => setPostedPrice(e.target.value)}
-                className="w-full px-3.5 py-2.5 text-sm font-mono tabular-nums bg-surface-subtle border border-line-strong rounded-xl text-ink"
+                className="w-full px-3.5 py-2.5 text-base sm:text-sm font-mono tabular-nums bg-surface-subtle border border-line-strong rounded-xl text-ink"
               />
             </div>
           </div>
@@ -720,7 +724,7 @@ export function PostJobModal({
               <select
                 value={recurrence}
                 onChange={(e) => setRecurrence(e.target.value as JobRecurrence)}
-                className="w-full px-3.5 py-2.5 text-sm bg-surface-subtle border border-line-strong rounded-xl text-ink"
+                className="w-full px-3.5 py-2.5 text-base sm:text-sm bg-surface-subtle border border-line-strong rounded-xl text-ink"
               >
                 {(Object.keys(JOB_RECURRENCE_LABELS) as JobRecurrence[]).map((r) => (
                   <option key={r} value={r}>
@@ -737,7 +741,7 @@ export function PostJobModal({
               <select
                 value={flexibility}
                 onChange={(e) => setFlexibility(e.target.value as SchedulingFlexibility)}
-                className="w-full px-3.5 py-2.5 text-sm bg-surface-subtle border border-line-strong rounded-xl text-ink"
+                className="w-full px-3.5 py-2.5 text-base sm:text-sm bg-surface-subtle border border-line-strong rounded-xl text-ink"
               >
                 {(Object.keys(SCHEDULING_FLEXIBILITY_LABELS) as SchedulingFlexibility[]).map((f) => (
                   <option key={f} value={f}>
@@ -781,7 +785,7 @@ export function PostJobModal({
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
               placeholder="Describe the scope, pets, linens, or supplies. Never put your street address or gate code here."
-              className="w-full px-3.5 py-2.5 text-sm bg-surface-subtle border border-line-strong rounded-xl text-ink resize-none"
+              className="w-full px-3.5 py-2.5 text-base sm:text-sm bg-surface-subtle border border-line-strong rounded-xl text-ink resize-none"
             />
           </div>
 
@@ -817,7 +821,7 @@ export function PostJobModal({
                   value={streetAddress}
                   onChange={(e) => setStreetAddress(e.target.value)}
                   placeholder="48 Harbor View Rd, Portland, ME"
-                  className="w-full px-3.5 py-2 text-sm bg-surface-solid border border-line-strong rounded-xl text-ink"
+                  className="w-full px-3.5 py-2 text-base sm:text-sm bg-surface-solid border border-line-strong rounded-xl text-ink"
                 />
               </div>
               <div>
@@ -830,7 +834,7 @@ export function PostJobModal({
                   value={gateCode}
                   onChange={(e) => setGateCode(e.target.value)}
                   placeholder="Keypad #4819"
-                  className="w-full px-3.5 py-2 text-sm font-mono bg-surface-solid border border-line-strong rounded-xl text-ink"
+                  className="w-full px-3.5 py-2 text-base sm:text-sm font-mono bg-surface-solid border border-line-strong rounded-xl text-ink"
                 />
               </div>
             </div>
@@ -845,7 +849,7 @@ export function PostJobModal({
                 value={accessNotes}
                 onChange={(e) => setAccessNotes(e.target.value)}
                 placeholder="Side mudroom door, park in driveway"
-                className="w-full px-3.5 py-2 text-sm bg-surface-solid border border-line-strong rounded-xl text-ink"
+                className="w-full px-3.5 py-2 text-base sm:text-sm bg-surface-solid border border-line-strong rounded-xl text-ink"
               />
             </div>
 
@@ -860,13 +864,13 @@ export function PostJobModal({
                   value={guestCheckoutNote}
                   onChange={(e) => setGuestCheckoutNote(e.target.value)}
                   placeholder="Guest checks out 10:00 AM · Next check-in 4:00 PM"
-                  className="w-full px-3.5 py-2 text-sm bg-surface-solid border border-line-strong rounded-xl text-ink"
+                  className="w-full px-3.5 py-2 text-base sm:text-sm bg-surface-solid border border-line-strong rounded-xl text-ink"
                 />
               </div>
             )}
           </div>
 
-          <div className="pt-2 flex items-center justify-end gap-3">
+          <div className="sticky bottom-0 -mx-5 sm:-mx-6 px-5 sm:px-6 py-4 bg-surface-solid border-t border-line-soft flex flex-wrap items-center justify-end gap-3">
             <button
               type="button"
               onClick={onClose}
@@ -884,10 +888,10 @@ export function PostJobModal({
                 {submitting
                   ? 'Processing...'
                   : bookingPath === 'open_job'
-                    ? 'Post Open Job to Marketplace'
+                    ? 'Post open job to marketplace'
                     : willUseInstantBook
-                      ? `Instant Book ${selectedCleaner?.displayName.split(' ')[0]}`
-                      : `Send Booking Request to ${selectedCleaner?.displayName.split(' ')[0] || 'Cleaner'}`}
+                      ? `Instant book ${selectedCleaner?.displayName.split(' ')[0]}`
+                      : `Send booking request to ${selectedCleaner?.displayName.split(' ')[0] || 'Cleaner'}`}
               </span>
             </button>
           </div>

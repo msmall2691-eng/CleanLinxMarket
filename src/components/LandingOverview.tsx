@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react';
 import {
   ArrowRight,
   Check,
+  Menu,
+  X,
 } from 'lucide-react';
 import { PHOTOS } from '../data/assets';
 import { BookingDemo } from './landing/BookingDemo';
@@ -31,7 +33,6 @@ import type { WorkspaceLaunchAction, WorkspacePersona } from './WorkspaceShell';
 import type { AuthModalMode } from './AuthModal';
 import type { AuthErrorFeedback } from '../lib/authErrors';
 import { useScrollReveal, useStaggerReveal } from '../hooks/useScrollReveal';
-import { CountUp } from './landing/CountUp';
 import { FaqSection } from './landing/FaqSection';
 import { LinxMark } from './brand/LinxMark';
 import { LinxBuddy } from './brand/LinxBuddy';
@@ -101,7 +102,7 @@ const CLEANER_STEPS = [
   },
   {
     num: '03',
-    title: 'Keep 90% + 100% of tips',
+    title: 'Keep 90% of each job, plus all tips',
     detail: 'Build repeat local clients directly with transparent 10% platform fees and automatic year-end payout logs.',
   },
 ];
@@ -158,6 +159,15 @@ export function LandingOverview({
 
   // Shrink the sticky header once the page has scrolled a little.
   const [scrolled, setScrolled] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  useEffect(() => {
+    if (!mobileMenuOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setMobileMenuOpen(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [mobileMenuOpen]);
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 12);
     onScroll();
@@ -190,7 +200,7 @@ export function LandingOverview({
         }`}
       >
         <div
-          className={`landing-header-inner max-w-[1160px] mx-auto px-6 flex items-center justify-between gap-6 ${
+          className={`landing-header-inner relative max-w-[1160px] mx-auto px-4 sm:px-6 flex items-center justify-between gap-3 sm:gap-6 ${
             scrolled ? 'h-14' : 'h-16'
           }`}
         >
@@ -254,7 +264,7 @@ export function LandingOverview({
             </a>
           </nav>
 
-          <div className="flex items-center gap-2.5 shrink-0">
+          <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
             {isSignedIn ? (
               <button
                 type="button"
@@ -270,21 +280,76 @@ export function LandingOverview({
                   type="button"
                   disabled={signingIn}
                   onClick={() => onOpenAuthModal('signin')}
-                  className="hidden sm:inline-flex px-5 py-2 text-xs font-semibold text-ink bg-surface-solid hover:bg-surface-subtle border border-line rounded-full transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                  className="inline-flex items-center min-h-10 px-3.5 sm:px-5 py-2 text-xs font-semibold text-ink bg-surface-solid hover:bg-surface-subtle border border-line rounded-full transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                 >
-                  Sign In
+                  Sign in
                 </button>
                 <button
                   type="button"
                   disabled={signingIn}
                   onClick={() => onOpenAuthModal('signup', 'residential')}
-                  className="px-5 py-2 text-xs font-semibold text-cta-ink bg-cta hover:bg-cta-hover rounded-full active:scale-[0.98] disabled:opacity-60 transition-all whitespace-nowrap shrink-0 cursor-pointer"
+                  className="inline-flex items-center min-h-10 px-3.5 sm:px-5 py-2 text-xs font-semibold text-cta-ink bg-cta hover:bg-cta-hover rounded-full active:scale-[0.98] disabled:opacity-60 transition-all whitespace-nowrap shrink-0 cursor-pointer"
                 >
-                  Get Started
+                  Get started
                 </button>
               </>
             )}
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen((open) => !open)}
+              aria-expanded={mobileMenuOpen}
+              aria-controls="landing-mobile-menu"
+              aria-label={mobileMenuOpen ? 'Close menu' : 'Open menu'}
+              className="md:hidden inline-flex items-center justify-center w-10 h-10 rounded-full text-ink hover:bg-surface-subtle transition-colors cursor-pointer"
+            >
+              {mobileMenuOpen ? <X className="w-5 h-5" aria-hidden="true" /> : <Menu className="w-5 h-5" aria-hidden="true" />}
+            </button>
           </div>
+
+          {mobileMenuOpen && (
+            <nav
+              id="landing-mobile-menu"
+              aria-label="Menu"
+              className="md:hidden absolute left-4 right-4 top-full mt-2 rounded-3xl glass-panel p-2 shadow-[0_24px_48px_-24px_rgba(15,23,42,0.45)] flex flex-col text-base font-medium text-ink"
+            >
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  if (isSignedIn) onOpenPersona('residential', 'cleaners');
+                  else onOpenAuthModal('signup', 'residential');
+                }}
+                className="text-left px-4 py-3 rounded-2xl hover:bg-surface-subtle cursor-pointer"
+              >
+                {isSignedIn ? 'Find a cleaner' : 'I need a cleaner'}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  if (isSignedIn) onOpenPersona('cleaner');
+                  else onOpenAuthModal('signup', 'cleaner');
+                }}
+                className="text-left px-4 py-3 rounded-2xl hover:bg-surface-subtle cursor-pointer"
+              >
+                {isSignedIn ? 'Browse jobs' : "I'm a cleaner"}
+              </button>
+              {[
+                ['#how-it-works', 'How it works'],
+                ['#pricing', 'Pricing'],
+                ['#faq', 'FAQ'],
+              ].map(([href, label]) => (
+                <a
+                  key={href}
+                  href={href}
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="px-4 py-3 rounded-2xl hover:bg-surface-subtle"
+                >
+                  {label}
+                </a>
+              ))}
+            </nav>
+          )}
         </div>
       </header>
 
@@ -435,7 +500,7 @@ export function LandingOverview({
                       />
                     ) : null}
                     {status ? (
-                      <span className="hero-status-chip absolute left-3 top-3 sm:left-4 sm:top-4 inline-flex items-center gap-2 rounded-full bg-white/92 dark:bg-[#0B1220]/85 backdrop-blur px-3 py-1.5 text-xs font-semibold text-[#121212] dark:text-white shadow-[0_8px_24px_-12px_rgba(15,23,42,0.45)]">
+                      <span className="hero-status-chip absolute right-3 top-3 sm:right-4 sm:top-4 inline-flex items-center gap-2 rounded-full bg-white/92 dark:bg-[#0B1220]/85 backdrop-blur px-3 py-1.5 text-xs font-semibold text-[#121212] dark:text-white shadow-[0_8px_24px_-12px_rgba(15,23,42,0.45)]">
                         <span className={`w-2 h-2 rounded-full ${status.dot}`} />
                         {status.label}
                       </span>
@@ -470,7 +535,7 @@ export function LandingOverview({
               </span>
               <div className="leading-tight">
                 <p className="font-display text-sm sm:text-base font-semibold text-ink">
-                  Keep {cleanerKeepPct}% + 100% of tips
+                  Keep {cleanerKeepPct}% of each job, plus all tips
                 </p>
                 <p className="text-xs text-ink-muted mt-0.5">For independent cleaners</p>
               </div>
@@ -646,24 +711,24 @@ export function LandingOverview({
 
       {/* Feature cards */}
       <section aria-label="Why LINX" className="max-w-[1120px] mx-auto px-6 pt-6 sm:pt-8">
-        <div ref={valuePillars.ref} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div ref={valuePillars.ref} className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
           {[
-            { icon: IdShieldIcon, title: 'Clear Verification', desc: 'Separate ID, background, and insurance checks—plus locked door codes.' },
-            { icon: DirectChatIcon, title: 'Direct Connections', desc: 'Message and book solo pros directly with transparent platform fees.' },
-            { icon: CalendarSyncIcon, title: 'Smarter Scheduling', desc: 'Instant quotes, weekly cleaner hours, and optional Airbnb & iCal sync.' },
-            { icon: TownPinIcon, title: 'Built for Local Work', desc: 'Live map, distance filters, and reliable New England pros nearby.' },
+            { icon: IdShieldIcon, title: 'Clear verification', desc: 'Separate ID, background, and insurance checks—plus locked door codes.' },
+            { icon: DirectChatIcon, title: 'Direct connections', desc: 'Message and book solo pros directly with transparent platform fees.' },
+            { icon: CalendarSyncIcon, title: 'Smarter scheduling', desc: 'Instant quotes, weekly cleaner hours, and optional Airbnb & iCal sync.' },
+            { icon: TownPinIcon, title: 'Built for local work', desc: 'Live map, distance filters, and reliable New England pros nearby.' },
           ].map((pillar, i) => (
             <div
               key={pillar.title}
               className={`${i % 2 === 0 ? 'reveal-left' : 'reveal-right'} ${valuePillars.isVisible ? 'reveal-visible' : ''}`}
               style={{ transitionDelay: `${valuePillars.delays[i]}ms` }}
             >
-            <div className="soft-card soft-card-hover h-full rounded-3xl p-5 sm:p-6 flex flex-row sm:flex-col items-start gap-4 sm:gap-3">
+            <div className="soft-card soft-card-hover h-full rounded-3xl p-4 sm:p-6 flex flex-col items-start gap-3">
               <span className={`w-11 h-11 rounded-2xl flex items-center justify-center shrink-0 ${i === 1 ? 'bg-[var(--linx-warm-soft)] text-[var(--linx-warm-ink)]' : 'bg-accent-soft text-accent'}`}>
                 <pillar.icon className="w-5 h-5" aria-hidden="true" />
               </span>
               <div className="space-y-1.5 sm:space-y-2">
-                <h3 className="font-display text-lg font-semibold text-ink">
+                <h3 className="font-display text-base sm:text-lg font-semibold text-ink leading-snug">
                   {pillar.title}
                 </h3>
                 <p className="text-sm text-ink-secondary leading-relaxed">
@@ -748,7 +813,7 @@ export function LandingOverview({
           {/* Customer Journey */}
           {showHost && (
           <div
-            className={`rounded-[28px] p-6 sm:p-7 space-y-6 border border-accent-line/50 reveal-left ${howItWorks.isVisible ? 'reveal-visible' : ''}`}
+            className={`rounded-[28px] p-6 sm:p-7 flex flex-col gap-6 border border-accent-line/50 reveal-left ${howItWorks.isVisible ? 'reveal-visible' : ''}`}
             style={{
               background:
                 'linear-gradient(160deg, var(--linx-accent-soft) 0%, var(--linx-surface-solid) 75%)',
@@ -764,18 +829,6 @@ export function LandingOverview({
                   Book and manage cleans with clarity
                 </h3>
               </div>
-              <button
-                type="button"
-                onClick={() =>
-                  isSignedIn
-                    ? onOpenPersona('residential', 'post_job')
-                    : onOpenAuthModal('signup', 'residential')
-                }
-                className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-cta-ink bg-cta hover:bg-cta-hover rounded-full whitespace-nowrap transition-colors cursor-pointer"
-              >
-                <span>{isSignedIn ? 'Get a quote' : 'Get started'}</span>
-                <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
-              </button>
             </div>
             <ol className="space-y-3">
               {CUSTOMER_STEPS.map((step, i) => (
@@ -793,13 +846,27 @@ export function LandingOverview({
                 </li>
               ))}
             </ol>
+            <div className="mt-auto">
+                <button
+                  type="button"
+                  onClick={() =>
+                    isSignedIn
+                      ? onOpenPersona('residential', 'post_job')
+                      : onOpenAuthModal('signup', 'residential')
+                  }
+                  className="inline-flex items-center justify-center gap-1.5 min-h-11 px-5 py-2.5 text-sm font-semibold text-cta-ink bg-cta hover:bg-cta-hover rounded-full whitespace-nowrap transition-colors cursor-pointer"
+                >
+                  <span>{isSignedIn ? 'Get a quote' : 'Get started'}</span>
+                  <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+                </button>
+            </div>
           </div>
           )}
 
           {/* Cleaner Journey */}
           {showCleaner && (
           <div
-            className={`rounded-[28px] p-6 sm:p-7 space-y-6 border border-emerald-500/25 reveal-right ${howItWorks.isVisible ? 'reveal-visible' : ''}`}
+            className={`rounded-[28px] p-6 sm:p-7 flex flex-col gap-6 border border-emerald-500/25 reveal-right ${howItWorks.isVisible ? 'reveal-visible' : ''}`}
             style={{
               background:
                 'linear-gradient(160deg, rgba(16, 185, 129, 0.09) 0%, var(--linx-surface-solid) 75%)',
@@ -815,18 +882,6 @@ export function LandingOverview({
                   Pick the jobs that fit your week
                 </h3>
               </div>
-              <button
-                type="button"
-                onClick={() =>
-                  isSignedIn
-                    ? onOpenPersona('cleaner')
-                    : onOpenAuthModal('signup', 'cleaner')
-                }
-                className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-emerald-700 hover:bg-emerald-800 rounded-full whitespace-nowrap transition-colors cursor-pointer"
-              >
-                <span>{isSignedIn ? 'Open board' : 'Get started'}</span>
-                <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
-              </button>
             </div>
             <ol className="space-y-3">
               {CLEANER_STEPS.map((step, i) => (
@@ -844,6 +899,20 @@ export function LandingOverview({
                 </li>
               ))}
             </ol>
+            <div className="mt-auto">
+                <button
+                  type="button"
+                  onClick={() =>
+                    isSignedIn
+                      ? onOpenPersona('cleaner')
+                      : onOpenAuthModal('signup', 'cleaner')
+                  }
+                  className="inline-flex items-center justify-center gap-1.5 min-h-11 px-5 py-2.5 text-sm font-semibold text-white bg-emerald-700 hover:bg-emerald-800 rounded-full whitespace-nowrap transition-colors cursor-pointer"
+                >
+                  <span>{isSignedIn ? 'Open board' : 'Get started'}</span>
+                  <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+                </button>
+            </div>
           </div>
           )}
         </div>
@@ -955,7 +1024,7 @@ export function LandingOverview({
                 </p>
               </div>
               <p className="linx-kpi text-5xl font-semibold text-ink">
-                <CountUp end={FIELD_LIMITS.residentialPerJobFee} prefix="$" duration={700} />
+                ${FIELD_LIMITS.residentialPerJobFee}
                 <span className="font-sans text-sm font-medium tracking-normal text-ink-muted">
                   {' '}flat / booking
                 </span>
@@ -1004,7 +1073,7 @@ export function LandingOverview({
                 </p>
               </div>
               <p className="linx-kpi text-5xl font-semibold text-white">
-                <CountUp end={FIELD_LIMITS.strMonthlyFeePerProperty} prefix="$" />
+                ${FIELD_LIMITS.strMonthlyFeePerProperty}
                 <span className="font-sans text-sm font-medium tracking-normal text-slate-300">
                   {' '}/ property / mo
                 </span>
@@ -1050,7 +1119,7 @@ export function LandingOverview({
                 </p>
               </div>
               <p className="linx-kpi text-5xl font-semibold text-ink">
-                <CountUp end={FIELD_LIMITS.flatCleanerFeePct} suffix="%" duration={900} />
+                {FIELD_LIMITS.flatCleanerFeePct}%
                 <span className="font-sans text-sm font-medium tracking-normal text-ink-muted">
                   {' '}platform fee
                 </span>
@@ -1058,7 +1127,7 @@ export function LandingOverview({
               <ul className="space-y-2.5 text-sm text-ink-secondary border-t border-line-soft pt-5">
                 <li className="flex items-start gap-2.5">
                   <Check className="w-4 h-4 text-emerald-700 dark:text-emerald-400 shrink-0 mt-0.5" aria-hidden="true" />
-                  <span>Keep {cleanerKeepPct}% of every completed job (board or direct profile booking) plus 100% of tips</span>
+                  <span>Keep {cleanerKeepPct}% of every completed job (board or direct profile booking), plus all tips</span>
                 </li>
                 <li className="flex items-start gap-2.5">
                   <Check className="w-4 h-4 text-emerald-700 dark:text-emerald-400 shrink-0 mt-0.5" aria-hidden="true" />

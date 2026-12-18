@@ -186,8 +186,12 @@ function todayIsoDateFrom(d: Date): string {
   return `${d.getFullYear()}-${mm}-${dd}`;
 }
 
+// Rows shown before "See all". Rows are sorted so the ones that need attention come first.
+const COLLAPSED_ROW_LIMIT = 4;
+
 export function ReadyBoard({ properties, jobs, onOpenJob, onOpenProperties }: ReadyBoardProps) {
   const [now, setNow] = useState(() => new Date());
+  const [showAll, setShowAll] = useState(false);
 
   const rows = useMemo(
     () =>
@@ -214,6 +218,8 @@ export function ReadyBoard({ properties, jobs, onOpenJob, onOpenProperties }: Re
   const readyCount = rows.filter((r) => r.state === 'ready').length;
   const liveCount = rows.filter((r) => r.state === 'cleaning' || r.state === 'on_the_way').length;
   const needsCount = rows.filter((r) => r.state === 'needs_cleaner').length;
+  const canCollapse = rows.length > COLLAPSED_ROW_LIMIT;
+  const visibleRows = canCollapse && !showAll ? rows.slice(0, COLLAPSED_ROW_LIMIT) : rows;
 
   return (
     <section className="glass-panel rounded-3xl overflow-hidden" aria-labelledby="ready-board-title">
@@ -233,8 +239,8 @@ export function ReadyBoard({ properties, jobs, onOpenJob, onOpenProperties }: Re
         </div>
       </div>
 
-      <ul className="px-2 pb-2">
-        {rows.map((row) => {
+      <ul id="ready-board-rows" className="px-2 pb-2">
+        {visibleRows.map((row) => {
           const clickable = Boolean(row.job);
           const body = (
             <>
@@ -283,6 +289,20 @@ export function ReadyBoard({ properties, jobs, onOpenJob, onOpenProperties }: Re
           );
         })}
       </ul>
+
+      {canCollapse && (
+        <div className="px-5 pb-3 -mt-1">
+          <button
+            type="button"
+            onClick={() => setShowAll((v) => !v)}
+            aria-expanded={showAll}
+            aria-controls="ready-board-rows"
+            className="inline-flex items-center gap-1 min-h-10 text-xs font-semibold text-accent hover:text-accent-hover cursor-pointer"
+          >
+            {showAll ? 'Show fewer' : `See all (${rows.length})`}
+          </button>
+        </div>
+      )}
 
       {rows.every((r) => r.state === 'idle') && (
         <div className="px-5 pb-4 -mt-1">

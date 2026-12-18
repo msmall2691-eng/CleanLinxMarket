@@ -942,14 +942,14 @@ export function JobDetailPanel({
             type="button"
             onClick={onClose}
             aria-label="Close job panel"
-            className="p-2 text-ink-muted hover:text-ink rounded-lg hover:bg-surface-muted transition-colors cursor-pointer"
+            className="inline-flex items-center justify-center w-10 h-10 text-ink-muted hover:text-ink rounded-full hover:bg-surface-muted transition-colors cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
       </div>
 
-      <div className="p-6 space-y-6 overflow-y-auto max-h-[calc(100vh-190px)]">
+      <div className="p-4 sm:p-6 space-y-6 xl:overflow-y-auto xl:max-h-[calc(100vh-190px)]">
         {actionNotice && (
           <div className="bg-accent-soft border border-accent-line rounded-lg px-4 py-3 text-xs text-accent font-medium">
             {actionNotice}
@@ -1230,7 +1230,7 @@ export function JobDetailPanel({
                     onChange={(e) => setBidAmount(e.target.value)}
                     aria-label="Your quote amount (USD)"
                     placeholder="Quote amount ($)"
-                    className="w-full px-3 py-2 text-sm font-mono tabular-nums bg-surface-solid border border-line-strong rounded-xl text-ink"
+                    className="w-full px-3 py-2 text-base sm:text-sm font-mono tabular-nums bg-surface-solid border border-line-strong rounded-xl text-ink"
                   />
                 )}
 
@@ -1240,7 +1240,7 @@ export function JobDetailPanel({
                   value={bidMessage}
                   onChange={(e) => setBidMessage(e.target.value)}
                   placeholder="Optional note on timing, experience, or supplies..."
-                  className="w-full px-3 py-2 text-sm bg-surface-solid border border-line-strong rounded-xl text-ink resize-none"
+                  className="w-full px-3 py-2 text-base sm:text-sm bg-surface-solid border border-line-strong rounded-xl text-ink resize-none"
                 />
 
                 {actionError && (
@@ -1345,7 +1345,7 @@ export function JobDetailPanel({
                           onChange={(e) => setReleaseCustomTip(e.target.value)}
                           placeholder="15"
                           aria-label="Custom tip amount"
-                          className="w-full pl-6 pr-3 py-1.5 text-xs font-mono tabular-nums bg-surface-solid border border-line-strong rounded-lg text-ink"
+                          className="w-full pl-6 pr-3 py-1.5 text-base sm:text-sm font-mono tabular-nums bg-surface-solid border border-line-strong rounded-lg text-ink"
                         />
                       </div>
                     )}
@@ -1357,7 +1357,7 @@ export function JobDetailPanel({
                         value={releaseTipNote}
                         onChange={(e) => setReleaseTipNote(e.target.value)}
                         placeholder={`Optional note for ${job.assignedCleanerName || 'your cleaner'}...`}
-                        className="w-full px-3 py-1.5 text-xs bg-surface-solid border border-line-strong rounded-lg text-ink"
+                        className="w-full px-3 py-1.5 text-base sm:text-sm bg-surface-solid border border-line-strong rounded-lg text-ink"
                       />
                     )}
                   </div>
@@ -1668,7 +1668,7 @@ export function JobDetailPanel({
                           required
                           value={editDate}
                           onChange={(e) => setEditDate(e.target.value)}
-                          className="w-full px-3 py-1.5 text-sm bg-surface-solid border border-line-strong rounded-lg text-ink"
+                          className="w-full px-3 py-1.5 text-base sm:text-sm bg-surface-solid border border-line-strong rounded-lg text-ink"
                         />
                       </div>
                       <div>
@@ -1678,7 +1678,7 @@ export function JobDetailPanel({
                           required
                           value={editWindow}
                           onChange={(e) => setEditWindow(e.target.value)}
-                          className="w-full px-3 py-1.5 text-sm bg-surface-solid border border-line-strong rounded-lg text-ink"
+                          className="w-full px-3 py-1.5 text-base sm:text-sm bg-surface-solid border border-line-strong rounded-lg text-ink"
                         />
                       </div>
                     </div>
@@ -1696,7 +1696,7 @@ export function JobDetailPanel({
                             ? 'e.g. Guest extended checkout to 11:30 AM'
                             : 'e.g. Moving to Thursday morning'
                         }
-                        className="w-full px-3 py-1.5 text-sm bg-surface-solid border border-line-strong rounded-lg text-ink"
+                        className="w-full px-3 py-1.5 text-base sm:text-sm bg-surface-solid border border-line-strong rounded-lg text-ink"
                       />
                     </div>
                     <div className="flex justify-end">
@@ -2021,7 +2021,7 @@ export function JobDetailPanel({
                 value={chatText}
                 onChange={(e) => setChatText(e.target.value)}
                 placeholder="Message..."
-                className="flex-1 px-3 py-2 text-sm bg-surface-solid border border-line-strong rounded-xl text-ink"
+                className="flex-1 px-3 py-2 text-base sm:text-sm bg-surface-solid border border-line-strong rounded-xl text-ink"
               />
               <button
                 type="submit"
