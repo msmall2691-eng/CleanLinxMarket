@@ -73,7 +73,7 @@ export function PostJobTipPanel({
     );
   }
 
-  // Only host can send a standalone tip once the job is paid (for completed jobs, tipping is inline in Pay & Release)
+  // Only the host can tip, once the job is paid. The tip is a separate card payment through Stripe.
   const canHostSendStandaloneTip =
     activeView === 'host' &&
     isHost &&
@@ -200,7 +200,7 @@ export function PostJobTipPanel({
 
       <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
         <span className="text-xs text-ink-muted">
-          100% goes to {cleanerLabel}
+          Paid by card · 100% goes to {cleanerLabel}
         </span>
         <button
           type="submit"
@@ -208,8 +208,8 @@ export function PostJobTipPanel({
           className="px-4 py-2 text-xs font-semibold text-cta-ink bg-cta rounded-full hover:bg-cta-hover disabled:opacity-50 transition-colors cursor-pointer whitespace-nowrap"
         >
           {submitting
-            ? 'Sending tip...'
-            : `Send $${Number.isFinite(resolvedTip) ? resolvedTip.toFixed(2).replace(/\.00$/, '') : '0'} Direct Tip`}
+            ? 'Opening card page...'
+            : `Tip $${Number.isFinite(resolvedTip) ? resolvedTip.toFixed(2).replace(/\.00$/, '') : '0'} by card`}
         </button>
       </div>
     </form>
