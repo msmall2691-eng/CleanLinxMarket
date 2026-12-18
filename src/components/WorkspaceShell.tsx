@@ -4390,7 +4390,11 @@ function JobDetailSheet({
     // pop-up opened from the job keeps its own Escape handling.
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== 'Escape') return;
-      if (!sheetRef.current?.contains(document.activeElement)) return;
+      const sheet = sheetRef.current;
+      if (!sheet?.contains(document.activeElement)) return;
+      // A pop-up opened from the job (key handover, insurance) handles its own
+      // Escape, including its unsaved-changes guard, so leave the sheet open.
+      if (sheet.querySelector('[role="dialog"], [role="alertdialog"]')) return;
       event.stopPropagation();
       closeRef.current();
     };
