@@ -1451,4 +1451,17 @@ describe('Fixed-price jobs book in one tap', () => {
     );
     assert.equal(adapter.jobs.get(jobId)!.status, 'open');
   });
+
+  test('a job the host already offered to another cleaner cannot be claimed', async () => {
+    const adapter = seedMarketplaceAdapter();
+    const { jobId } = await createMarketplaceJobOnBackend(fixedJob() as never, 'tok_cust', adapter, TEST_NOW);
+    const job = adapter.jobs.get(jobId)!;
+    adapter.jobs.set(jobId, { ...job, invitedCleanerId: 'cleaner_other', selectedBidId: 'bid_other' });
+    await assert.rejects(
+      () => claimFixedPriceJobOnBackend(jobId, 'tok_cleaner', adapter, TEST_NOW),
+      (err: unknown) => err instanceof InstantBookingError && err.code === 'JOB_OFFER_PENDING'
+    );
+    assert.equal(adapter.jobs.get(jobId)!.status, 'open');
+    assert.equal(adapter.jobs.get(jobId)!.assignedCleanerId || '', '');
+  });
 });

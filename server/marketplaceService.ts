@@ -967,6 +967,15 @@ export class AdminMarketplaceAdapter implements MarketplaceAdapter {
             'Someone else just booked this clean.'
           );
         }
+        // An outstanding offer belongs to the invited cleaner; a claim must not take it
+        // (the accept path would otherwise mark that cleaner's bid as the accepted one).
+        if (job.invitedCleanerId || job.selectedBidId) {
+          throw new InstantBookingError(
+            409,
+            'JOB_OFFER_PENDING',
+            'The host has offered this clean to another cleaner.'
+          );
+        }
       } else {
         if (job.status !== 'pending_acceptance' && job.status !== 'open') {
           throw new InstantBookingError(
@@ -1135,11 +1144,18 @@ export class AdminMarketplaceAdapter implements MarketplaceAdapter {
           updatedAt: FieldValue.serverTimestamp(),
         });
       } else if (job.status === 'open') {
+        const declinedLiveBid =
+          Boolean(declineBidSnap?.exists) &&
+          ['pending', 'offer_sent'].includes(String(declineBidSnap?.data()?.status || ''));
         tx.update(jobRef, {
           invitedCleanerId: '',
           selectedBidId: '',
           acceptanceExpiresAt: '',
           acceptanceExpiresAtTimestamp: FieldValue.delete(),
+          // A declined offer is no longer a live application on the host's board.
+          ...(declinedLiveBid && Number(job.applicantCount || 0) > 0
+            ? { applicantCount: FieldValue.increment(-1) }
+            : {}),
           updatedAt: FieldValue.serverTimestamp(),
         });
         if (declineBidRef && declineBidSnap?.exists) {
@@ -2632,10 +2648,18 @@ export async function claimFixedPriceJobOnBackend(
   if (job.status !== 'open' || job.assignedCleanerId) {
     throw new InstantBookingError(409, 'JOB_ALREADY_TAKEN', 'Someone else just booked this clean.');
   }
-  const today = now.toISOString().slice(0, 10);
-  if (!job.scheduledDate || job.scheduledDate < today) {
-    throw new InstantBookingError(410, 'JOB_IN_PAST', 'This clean’s date has passed.');
+  if (job.invitedCleanerId || job.selectedBidId) {
+    throw new InstantBookingError(
+      409,
+      'JOB_OFFER_PENDING',
+      'The host has offered this clean to another cleaner.'
+    );
   }
+  if (!job.scheduledDate) {
+    throw new InstantBookingError(422, 'JOB_DATE_MISSING', 'This clean has no date yet.');
+  }
+  // Past dates and start times are checked below by evaluateInstantBookingEligibility,
+  // in the property's own time zone (a UTC date check here would reject evening cleans).
 
   const cleaner = await adapter.getCleanerProfile(identity.uid);
   if (!cleaner || cleaner.marketplaceActive === false) {
