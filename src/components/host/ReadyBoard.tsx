@@ -147,6 +147,22 @@ function buildRow(property: Property, jobs: Job[], now: Date): BoardRow {
   const lastDone = mine
     .filter((j) => DONE.includes(j.status))
     .sort((a, b) => (b.completedAt || b.scheduledDate).localeCompare(a.completedAt || a.scheduledDate))[0];
+
+  // A clean whose date has passed but never finished: never show the place as ready.
+  const overdue = mine
+    .filter((j) => UPCOMING.includes(j.status) && j.scheduledDate < today)
+    .sort((a, b) => b.scheduledDate.localeCompare(a.scheduledDate))[0];
+  if (overdue && (!lastDone || overdue.scheduledDate >= lastDone.scheduledDate)) {
+    const when = [formatDay(overdue.scheduledDate), overdue.timeWindow].filter(Boolean).join(' · ');
+    return {
+      property,
+      state: 'needs_cleaner',
+      job: overdue,
+      detail: `Not finished yet · was set for ${when}`,
+      progress: null,
+    };
+  }
+
   if (lastDone) {
     const doneAt = parseDate(lastDone.completedAt);
     const when = doneAt
