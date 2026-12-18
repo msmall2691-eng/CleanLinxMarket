@@ -45,7 +45,8 @@ jobs:
             tests/phase2-booking-architecture.test.ts \
             tests/phase2-hardening.test.ts \
             tests/phase25-backend.test.ts \
-            tests/funnel-analytics.test.ts
+            tests/funnel-analytics.test.ts \
+            tests/job-alerts.test.ts
 
       - name: Run live Firestore security rules tests against Firestore Emulator
         env:

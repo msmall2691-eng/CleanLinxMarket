@@ -18,6 +18,8 @@ import {
   addJobPhotosOnBackend,
   buildDefaultCleanerProfile,
   cleanerAcceptBookingOnBackend,
+  claimFixedPriceJobOnBackend,
+  createMarketplaceJobOnBackend,
   getCleanerPublicAvailability,
   migrateUserAccountRole,
   releaseJobPaymentOnBackend,
@@ -358,6 +360,7 @@ class InMemoryMarketplaceAdapter implements MarketplaceAdapter {
     jobId: string;
     cleanerId: string;
     cleanerName: string;
+    claim?: boolean;
     selectedBidId?: string;
     agreedPrice: number;
     confirmedAt: string;
@@ -367,6 +370,12 @@ class InMemoryMarketplaceAdapter implements MarketplaceAdapter {
       data: Omit<MarketplaceNotification, 'id' | 'createdAt' | 'updatedAt'>;
     };
   }): Promise<{ slotReservationIds: string[]; agreedPrice: number }> {
+    if (params.claim) {
+      const current = this.jobs.get(params.jobId);
+      if (!current || current.status !== 'open' || current.allowBids !== false || current.assignedCleanerId) {
+        throw new InstantBookingError(409, 'JOB_ALREADY_TAKEN', 'Someone else just booked this clean.');
+      }
+    }
     for (const s of params.slotDocs) {
       if (this.slots.has(s.slotId)) {
         throw new InstantBookingError(409, 'SCHEDULE_CONFLICT', 'Slot already taken.');
@@ -1364,5 +1373,82 @@ describe('Cleaner text and email alerts', () => {
       assert.match(sms, /2026-12-20, 11:00 AM - 3:00 PM · \$140/);
       if (kind !== 'instant_booking') assert.match(sms, /by Dec 19, 12:00 PM ET/);
     }
+  });
+});
+
+describe('Fixed-price jobs book in one tap', () => {
+  const fixedJob = (overrides: Record<string, unknown> = {}) => ({
+    propertyId: 'prop_harbor',
+    propertyName: 'Harbor Loft',
+    town: 'Portland, ME',
+    streetAddress: '14 Harbor Rd, Portland, ME',
+    beds: 2,
+    baths: 1,
+    sqft: 1100,
+    cleanType: 'turnover',
+    scheduledDate: '2026-07-20',
+    timeWindow: '10:00 AM - 12:00 PM',
+    postedPrice: 180,
+    allowBids: false,
+    ...overrides,
+  });
+
+  test('a ready cleaner books a fixed-price job at the posted price', async () => {
+    const adapter = seedMarketplaceAdapter();
+    const { jobId } = await createMarketplaceJobOnBackend(fixedJob() as never, 'tok_cust', adapter, TEST_NOW);
+    const out = await claimFixedPriceJobOnBackend(jobId, 'tok_cleaner', adapter, TEST_NOW);
+    assert.equal(out.status, 'hired');
+    assert.equal(out.agreedPrice, 180);
+    const job = adapter.jobs.get(jobId)!;
+    assert.equal(job.status, 'hired');
+    assert.equal(job.assignedCleanerId, 'cleaner_hana');
+    assert.ok(adapter.notifications.has(`notif_confirmed_${jobId}_host`));
+  });
+
+  test('the second tap on the same job is told someone else booked it', async () => {
+    const adapter = seedMarketplaceAdapter();
+    adapter.tokens.set('tok_cleaner2', {
+      uid: 'cleaner_two',
+      email: 'two@linx.test',
+      displayName: 'Two Cleaner',
+      emailVerified: true,
+    });
+    adapter.accounts.set('cleaner_two', makeUser('cleaner_two', 'cleaner', 'Two Cleaner'));
+    adapter.cleaners.set('cleaner_two', makeCleaner('cleaner_two'));
+    const { jobId } = await createMarketplaceJobOnBackend(fixedJob() as never, 'tok_cust', adapter, TEST_NOW);
+    await claimFixedPriceJobOnBackend(jobId, 'tok_cleaner', adapter, TEST_NOW);
+    await assert.rejects(
+      () => claimFixedPriceJobOnBackend(jobId, 'tok_cleaner2', adapter, TEST_NOW),
+      (err: unknown) => err instanceof InstantBookingError && err.code === 'JOB_ALREADY_TAKEN'
+    );
+  });
+
+  test('a job open to quotes cannot be booked in one tap', async () => {
+    const adapter = seedMarketplaceAdapter();
+    const { jobId } = await createMarketplaceJobOnBackend(
+      fixedJob({ allowBids: true }) as never,
+      'tok_cust',
+      adapter,
+      TEST_NOW
+    );
+    await assert.rejects(
+      () => claimFixedPriceJobOnBackend(jobId, 'tok_cleaner', adapter, TEST_NOW),
+      (err: unknown) => err instanceof InstantBookingError && err.code === 'CLAIM_NOT_ALLOWED'
+    );
+  });
+
+  test('hosts cannot book their own clean, and an unapproved ID cannot book', async () => {
+    const adapter = seedMarketplaceAdapter();
+    const { jobId } = await createMarketplaceJobOnBackend(fixedJob() as never, 'tok_cust', adapter, TEST_NOW);
+    await assert.rejects(
+      () => claimFixedPriceJobOnBackend(jobId, 'tok_cust', adapter, TEST_NOW),
+      (err: unknown) => err instanceof InstantBookingError && err.statusCode === 403
+    );
+    adapter.cleaners.set('cleaner_hana', makeCleaner('cleaner_hana', { idVerified: false }));
+    await assert.rejects(
+      () => claimFixedPriceJobOnBackend(jobId, 'tok_cleaner', adapter, TEST_NOW),
+      (err: unknown) => err instanceof InstantBookingError
+    );
+    assert.equal(adapter.jobs.get(jobId)!.status, 'open');
   });
 });
