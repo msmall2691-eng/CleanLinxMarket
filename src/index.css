@@ -64,8 +64,8 @@
   --linx-cta-hover: #075AA8;
   --linx-cta-ink: #FFFFFF;
   --linx-cta-shadow: 0 12px 28px -10px rgba(10, 116, 214, 0.45);
-  --linx-focal: rgba(255, 255, 255, 0.55);
-  --linx-focal-border: rgba(255, 255, 255, 0.85);
+  --linx-focal: rgba(12, 26, 40, 0.94);
+  --linx-focal-border: rgba(241, 246, 250, 0.14);
   --linx-focal-glow: rgba(56, 189, 248, 0.35);
   --linx-glass: rgba(241, 246, 250, 0.74);
   --linx-glass-highlight: rgba(255, 255, 255, 0.9);
