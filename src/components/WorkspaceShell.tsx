@@ -126,6 +126,7 @@ import {
 import { SmsInboxModal, SmsSimulationToast } from './SmsNotificationCenter';
 import { AccountRoleModal } from './AccountRoleModal';
 import { BookAgainQuickCard } from './BookAgainQuickCard';
+import { ReadyBoard } from './host/ReadyBoard';
 import {
   CleanerCockpitBento,
   HostCockpitBento,
@@ -2849,6 +2850,23 @@ export function WorkspaceShell({
                   )}
                 </div>
               )}
+
+              <ReadyBoard
+                properties={
+                  propertiesForCurrentMode.length > 0 ? propertiesForCurrentMode : properties
+                }
+                jobs={hostJobs}
+                onOpenJob={(jobId) => {
+                  setHostTab('jobs');
+                  setHostDateFilter(null);
+                  setHostStatusFilter('all');
+                  setSelectedJobId(jobId);
+                }}
+                onOpenProperties={() => {
+                  setHostTab('properties');
+                  setSelectedJobId(null);
+                }}
+              />
 
               <HostCockpitBento
                 hostType={hasStrProperties ? 'str_host' : 'residential'}
