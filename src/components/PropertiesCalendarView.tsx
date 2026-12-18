@@ -48,7 +48,7 @@ import {
 } from '../lib/turnoverPricing';
 import type { GoogleCalendarSyncRule } from '../lib/googleCalendar';
 import type { PostJobInput } from './PostJobModal';
-import { NewEnglandTownOptions } from './NewEnglandTownOptions';
+import { TownInput, isValidTownValue, TOWN_INPUT_HINT } from './TownInput';
 import { InstantQuoteCalculatorWidget } from './InstantQuoteCalculatorWidget';
 import { BackupCleanersControl } from './BackupCleanersControl';
 
@@ -374,6 +374,10 @@ export function PropertiesCalendarView({
   const handleAddProperty = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!name.trim() || !streetAddress.trim()) return;
+    if (!isValidTownValue(town)) {
+      setNotice(TOWN_INPUT_HINT);
+      return;
+    }
     setSavingProp(true);
     setNotice(null);
     try {
@@ -666,14 +670,15 @@ export function PropertiesCalendarView({
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-ink-secondary mb-1">City</label>
-              <select
+              <label htmlFor="add-property-town" className="block text-xs font-semibold text-ink-secondary mb-1">City</label>
+              <TownInput
+                id="add-property-town"
+                required
                 value={town}
-                onChange={(e) => setTown(e.target.value)}
-                className="w-full px-3.5 py-2 text-sm bg-surface-solid/90 border border-line-strong rounded-xl text-ink"
-              >
-                <NewEnglandTownOptions />
-              </select>
+                onChange={setTown}
+                extraLocations={properties.map((p) => p.town)}
+                inputClassName="w-full px-3.5 py-2 text-base sm:text-sm bg-surface-solid/90 border border-line-strong rounded-xl text-ink placeholder:text-ink-muted"
+              />
             </div>
             <div>
               <label className="block text-xs font-semibold text-ink-secondary mb-1">Property mode</label>

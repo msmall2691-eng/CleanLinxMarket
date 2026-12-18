@@ -15,7 +15,7 @@ import {
   type CleanerProfile,
 } from '../types/linx';
 import { formatReadableDate, todayIsoDate } from '../lib/ical';
-import { NewEnglandTownOptions } from './NewEnglandTownOptions';
+import { TownInput, isValidTownValue } from './TownInput';
 
 export interface BackgroundCheckRecord {
   status: 'pending' | 'verified';
@@ -150,7 +150,11 @@ export function BackgroundCheckModal({
         : 'request';
 
   const canSubmitRequest =
-    legalName.trim().length >= 2 && fcraConsent && soloConfirm && !saving;
+    legalName.trim().length >= 2 &&
+    isValidTownValue(serviceTown) &&
+    fcraConsent &&
+    soloConfirm &&
+    !saving;
 
   const handleSubmitRequest = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -386,14 +390,14 @@ export function BackgroundCheckModal({
                     >
                       Home city
                     </label>
-                    <select
+                    <TownInput
                       id="bg-town"
+                      required
                       value={serviceTown}
-                      onChange={(e) => setServiceTown(e.target.value)}
-                      className="w-full px-3 py-2 text-xs bg-surface-solid border border-line-strong rounded-xl text-ink focus:outline-none focus:border-accent"
-                    >
-                      <NewEnglandTownOptions />
-                    </select>
+                      onChange={setServiceTown}
+                      extraLocations={homeTown ? [homeTown] : []}
+                      inputClassName="w-full px-3 py-2 text-base sm:text-xs bg-surface-solid border border-line-strong rounded-xl text-ink placeholder:text-ink-muted focus:outline-none focus:border-accent"
+                    />
                   </div>
                 </div>
               </div>

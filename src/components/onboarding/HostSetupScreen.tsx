@@ -2,8 +2,9 @@ import { useState } from 'react';
 import { OnboardingProgress } from './OnboardingProgress';
 import { SetupHeader } from './SetupHeader';
 import { createProperty } from '../../services/linxFirestore';
-import { NewEnglandTownOptions } from '../NewEnglandTownOptions';
+import { TownInput, isValidTownValue } from '../TownInput';
 import { FIELD_LIMITS } from '../../types/linx';
+import { hostTypeForPropertyType } from '../../lib/onboarding';
 import type { PropertyType } from '../../types/linx';
 
 interface HostSetupScreenProps {
@@ -35,13 +36,13 @@ export function HostSetupScreen({
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!town.trim() || !streetAddress.trim()) return;
+    if (!isValidTownValue(town) || !streetAddress.trim()) return;
     setSaving(true);
     setError(null);
     try {
-      await setHostType(isStr ? 'str_host' : 'residential');
+      await setHostType(hostTypeForPropertyType(propertyType));
       await createProperty(hostId, {
-        name: name.trim() || (isStr ? 'My Rental' : 'My Home'),
+        name: name.trim() || (isStr ? 'My Rental' : propertyType === 'commercial' ? 'My Office' : 'My Home'),
         town: town.trim(),
         streetAddress: streetAddress.trim(),
         gateCode: '',
@@ -93,22 +94,14 @@ export function HostSetupScreen({
               maxLength={FIELD_LIMITS.propertyName}
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder={isStr ? 'Beach House on Harbor' : 'My Home'}
+              placeholder={isStr ? 'Beach House on Harbor' : propertyType === 'commercial' ? 'Main Street Office' : 'My Home'}
               className="w-full px-3.5 py-2.5 text-base sm:text-sm bg-surface-solid/90 border border-line-strong rounded-xl text-ink"
             />
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-ink-secondary mb-1">Town *</label>
-            <select
-              required
-              value={town}
-              onChange={(e) => setTown(e.target.value)}
-              className="w-full px-3.5 py-2.5 text-base sm:text-sm bg-surface-solid/90 border border-line-strong rounded-xl text-ink"
-            >
-              <option value="">Select a town</option>
-              <NewEnglandTownOptions />
-            </select>
+            <label htmlFor="setup-town" className="block text-xs font-semibold text-ink-secondary mb-1">Town *</label>
+            <TownInput id="setup-town" required value={town} onChange={setTown} />
           </div>
 
           <div>

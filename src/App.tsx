@@ -83,9 +83,14 @@ function LinxAppShell() {
   // Coming back from Stripe (card payment, tip or plan) in the same tab lands on "/" with
   // ?payment=, ?tip= or ?billing=. Reopen the signed-in workspace so the job view (and its
   // payment banner) shows, instead of leaving the person on the home page.
+  // Cleaner payout setup comes back with ?stripe_connect=return|refresh: open Earnings,
+  // where the payout card reads that flag.
   const checkoutReturnPendingRef = useRef(
     typeof window !== 'undefined' &&
-      /[?&](payment|tip|billing)=/.test(window.location.search)
+      /[?&](payment|tip|billing|stripe_connect)=/.test(window.location.search)
+  );
+  const payoutReturnRef = useRef(
+    typeof window !== 'undefined' && /[?&]stripe_connect=/.test(window.location.search)
   );
   useEffect(() => {
     if (!checkoutReturnPendingRef.current || !authReady) return;
@@ -96,7 +101,8 @@ function LinxAppShell() {
     if (!userAccount) return;
     checkoutReturnPendingRef.current = false;
     void handleOpenPersona(
-      isCleanerAccountRole(userAccount.role) ? 'cleaner' : userAccount.hostType || 'residential'
+      isCleanerAccountRole(userAccount.role) ? 'cleaner' : userAccount.hostType || 'residential',
+      payoutReturnRef.current ? 'ledger' : 'default'
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [authReady, user, userAccount]);
@@ -133,7 +139,11 @@ function LinxAppShell() {
       // Signed-in accounts strictly open their own role's workspace
       if (isCleanerAccountRole(userAccount.role)) {
         setSelectedPersona('cleaner');
-        setLaunchIntent((prev) => ({ action: 'default', nonce: prev.nonce + 1 }));
+        // Earnings is the only launch target a cleaner uses (back from payout setup).
+        setLaunchIntent((prev) => ({
+          action: action === 'ledger' ? 'ledger' : 'default',
+          nonce: prev.nonce + 1,
+        }));
       } else {
         const customerPersona: WorkspacePersona =
           persona === 'residential' || persona === 'str_host'

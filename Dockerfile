@@ -47,6 +47,9 @@ RUN npm ci --omit=dev
 COPY --from=build /app/server.mjs ./server.mjs
 COPY --from=build /app/dist ./dist
 
+# US town table for town search and distances (read lazily by server/townDirectory.ts)
+COPY --from=build /app/server/data ./server/data
+
 # Copy the Firebase config (read at runtime by firebaseAdmin.ts)
 COPY firebase-applet-config.json ./
 

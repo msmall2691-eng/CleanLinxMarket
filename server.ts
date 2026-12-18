@@ -92,6 +92,15 @@ import {
 } from './server/icalSyncService.ts';
 import { startBackgroundSweeps } from './server/backgroundSweeps.ts';
 import { getPublicStats } from './server/publicStatsService.ts';
+import { getPublicNearby, NEARBY_RADIUS_MILES, type NearbyKind } from './server/publicNearbyService.ts';
+import {
+  lookup as lookupTownCoords,
+  search as searchTowns,
+  TOWN_QUERY_MAX_LENGTH,
+  TOWN_QUERY_MIN_LENGTH,
+  TOWN_SEARCH_MAX_RESULTS,
+} from './server/townDirectory.ts';
+import { setTownCoordsResolver } from './src/lib/bookingEligibility.ts';
 import {
   assertCleanerPayoutReady,
   backfillPayoutReadyFlags,
@@ -181,6 +190,9 @@ export interface CreateLinxAppOptions {
 
 export function createLinxApp(options: CreateLinxAppOptions = {}) {
   const app = express();
+
+  // Booking checks run here, so give them coordinates for any US town (loaded on first use).
+  setTownCoordsResolver(lookupTownCoords);
 
   // Configure Express trust proxy for Cloud Run (single reverse proxy hop)
   app.set('trust proxy', process.env.TRUST_PROXY === 'false' ? false : 1);
@@ -317,6 +329,14 @@ export function createLinxApp(options: CreateLinxAppOptions = {}) {
     maxRequests: 20,
     windowMs,
   });
+  const townSearchIpLimiter = new SlidingWindowRateLimiter({
+    maxRequests: 60,
+    windowMs,
+  });
+  const nearbyIpLimiter = new SlidingWindowRateLimiter({
+    maxRequests: 30,
+    windowMs,
+  });
 
   function enforceRateLimit(
     limiter: SlidingWindowRateLimiter,
@@ -402,6 +422,38 @@ export function createLinxApp(options: CreateLinxAppOptions = {}) {
       res.status(200).json(await getPublicStats(getAdminFirestore()));
     } catch {
       res.status(200).json({ turnoversDone: null, cleaners: null });
+    }
+  });
+
+  // Public town suggestions for the town pickers: {towns: ["Saco, ME", ...]}, at most 8.
+  app.get('/api/public/towns', (req: Request, res: Response) => {
+    if (!enforceRateLimit(townSearchIpLimiter, `ip:${getClientIp(req)}`, res, 'ip')) return;
+    const raw = typeof req.query.q === 'string' ? req.query.q : '';
+    const q = raw.trim().slice(0, TOWN_QUERY_MAX_LENGTH);
+    res.set('Cache-Control', 'public, max-age=3600');
+    if (q.length < TOWN_QUERY_MIN_LENGTH) {
+      res.status(200).json({ towns: [] });
+      return;
+    }
+    res.status(200).json({ towns: searchTowns(q, TOWN_SEARCH_MAX_RESULTS) });
+  });
+
+  // Public "Look near you": real open jobs or bookable cleaners within 25 miles of one town.
+  // Town-level facts only (no names, streets, notes or ids); cleaners show as initials.
+  app.get('/api/public/nearby', async (req: Request, res: Response) => {
+    if (!enforceRateLimit(nearbyIpLimiter, `ip:${getClientIp(req)}`, res, 'ip')) return;
+    const town = (typeof req.query.town === 'string' ? req.query.town : '').trim().slice(0, TOWN_QUERY_MAX_LENGTH);
+    const kind: NearbyKind = req.query.kind === 'cleaners' ? 'cleaners' : 'jobs';
+    res.set('Cache-Control', 'public, max-age=120');
+    if (town.length < TOWN_QUERY_MIN_LENGTH) {
+      res.status(200).json({ town, known: false, radiusMiles: NEARBY_RADIUS_MILES, kind, items: [] });
+      return;
+    }
+    try {
+      const today = new Date().toISOString().slice(0, 10);
+      res.status(200).json(await getPublicNearby(getAdminFirestore(), town, kind, today));
+    } catch {
+      res.status(200).json({ town, known: false, radiusMiles: NEARBY_RADIUS_MILES, kind, items: [], unavailable: true });
     }
   });
 

@@ -55,7 +55,7 @@ import {
 } from '../services/linxFirestore';
 import { GoogleSignInButton } from './GoogleSignInButton';
 import type { PostJobInput } from './PostJobModal';
-import { NewEnglandTownOptions } from './NewEnglandTownOptions';
+import { TownInput, isValidTownValue, TOWN_INPUT_HINT } from './TownInput';
 
 interface GoogleCalendarModalProps {
   uid: string;
@@ -612,6 +612,10 @@ export function GoogleCalendarModal({
         !existingDatesForSelectedProp.has(t.checkoutDate)
     );
     if (picked.length === 0) return;
+    if (!strProperties.some((p) => p.id === importPropertyId) && !isValidTownValue(importTown)) {
+      setErrorMsg(TOWN_INPUT_HINT);
+      return;
+    }
 
     setMutating(true);
     setErrorMsg(null);
@@ -1318,16 +1322,17 @@ export function GoogleCalendarModal({
                         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                           {!importPropertyId && (
                             <div>
-                              <label className="block text-xs font-semibold text-ink-secondary mb-1">
+                              <label htmlFor="gcal-import-town" className="block text-xs font-semibold text-ink-secondary mb-1">
                                 City
                               </label>
-                              <select
+                              <TownInput
+                                id="gcal-import-town"
                                 value={importTown}
-                                onChange={(e) => setImportTown(e.target.value)}
-                                className="w-full px-3 py-1.5 text-xs bg-surface-solid border border-line-strong rounded-xl text-ink"
-                              >
-                                <NewEnglandTownOptions />
-                              </select>
+                                onChange={setImportTown}
+                                extraLocations={strProperties.map((p) => p.town)}
+                                placeholder="Saco, ME"
+                                inputClassName="w-full px-3 py-1.5 text-base sm:text-xs bg-surface-solid border border-line-strong rounded-xl text-ink placeholder:text-ink-muted"
+                              />
                             </div>
                           )}
                           <div>

@@ -6,6 +6,8 @@ interface IdVerificationCardProps {
   idVerified: boolean;
   idReviewPending: boolean;
   idRejectionNote: string;
+  /** Called after an upload succeeds, so screens outside this card can update too. */
+  onSubmitted?: () => void;
 }
 
 const ACCEPTED = 'image/jpeg,image/png,image/webp,application/pdf';
@@ -15,7 +17,12 @@ const MAX_BYTES = 5 * 1024 * 1024;
  * Required step for cleaners: a photo of a government ID that a LINX admin reviews.
  * Until it is approved the cleaner cannot apply to, accept, or be booked for jobs.
  */
-export function IdVerificationCard({ idVerified, idReviewPending, idRejectionNote }: IdVerificationCardProps) {
+export function IdVerificationCard({
+  idVerified,
+  idReviewPending,
+  idRejectionNote,
+  onSubmitted,
+}: IdVerificationCardProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
   const [justSubmitted, setJustSubmitted] = useState(false);
@@ -39,6 +46,7 @@ export function IdVerificationCard({ idVerified, idReviewPending, idRejectionNot
     try {
       await uploadCleanerIdDocument(file);
       setJustSubmitted(true);
+      onSubmitted?.();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Upload failed. Please try again.');
     } finally {

@@ -64,6 +64,12 @@ const STATE_TIMEZONE_MAP: Record<string, string> = {
   WA: 'America/Los_Angeles',
   AK: 'America/Anchorage',
   HI: 'Pacific/Honolulu',
+  // Territories
+  PR: 'America/Puerto_Rico',
+  VI: 'America/St_Thomas',
+  GU: 'Pacific/Guam',
+  MP: 'Pacific/Saipan',
+  AS: 'Pacific/Pago_Pago',
 };
 
 export function isValidIanaTimezone(tz: unknown): tz is string {

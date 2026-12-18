@@ -20,7 +20,7 @@ import {
 } from '../types/linx';
 import type { PostJobInput } from './PostJobModal';
 import { SafeImage } from './SafeImage';
-import { NewEnglandTownOptions } from './NewEnglandTownOptions';
+import { TownInput, isValidTownValue, TOWN_INPUT_HINT } from './TownInput';
 import { formatReadableDate, todayIsoDate } from '../lib/ical';
 
 interface BookAgainQuickCardProps {
@@ -204,6 +204,10 @@ export function BookAgainQuickCard({
     if (!selectedCleaner) return;
     if (!scheduledDate) {
       setErrorMsg('Please pick a date before confirming.');
+      return;
+    }
+    if (!selectedProperty && !isValidTownValue(fallbackTown)) {
+      setErrorMsg(TOWN_INPUT_HINT);
       return;
     }
     const cleanPrice = Math.max(40, Math.min(5000, Math.round(Number(price) || 160)));
@@ -531,14 +535,14 @@ export function BookAgainQuickCard({
                   ))}
                 </select>
               ) : (
-                <select
+                <TownInput
                   id="quick-book-property"
                   value={fallbackTown}
-                  onChange={(e) => setFallbackTown(e.target.value)}
-                  className="w-full px-3 py-2 text-xs font-medium bg-surface-solid border border-line-strong rounded-xl text-ink focus:outline-none focus:border-accent"
-                >
-                  <NewEnglandTownOptions />
-                </select>
+                  onChange={setFallbackTown}
+                  extraLocations={selectedCleaner ? [selectedCleaner.homeTown, ...selectedCleaner.serviceTowns] : []}
+                  placeholder="Saco, ME"
+                  inputClassName="w-full px-3 py-2 text-base sm:text-xs font-medium bg-surface-solid border border-line-strong rounded-xl text-ink placeholder:text-ink-muted focus:outline-none focus:border-accent"
+                />
               )}
             </div>
 

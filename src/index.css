@@ -682,16 +682,6 @@
   transform: translateY(12px);
 }
 
-/* Home page feature tiles fade up together, one after another, once the grid is on screen */
-.reveal-armed .feature-tiles.is-shown .reveal-base {
-  opacity: 1;
-  transform: none;
-}
-.feature-tiles > :nth-child(2) { transition-delay: 70ms; }
-.feature-tiles > :nth-child(3) { transition-delay: 140ms; }
-.feature-tiles > :nth-child(4) { transition-delay: 210ms; }
-.feature-tiles > :nth-child(5) { transition-delay: 280ms; }
-.feature-tiles > :nth-child(6) { transition-delay: 350ms; }
 
 /* Once a revealed card has finished its entrance, hover lift should feel quick again */
 .reveal-settled.soft-card-hover {
@@ -1044,4 +1034,37 @@
   }
   .linx-rise > :nth-child(2) { animation-delay: 70ms; }
   .linx-rise > :nth-child(3) { animation-delay: 140ms; }
+}
+
+/* ---------------------------------------------------------------
+   Home page B: floating app screens, the 3D job map and the doors
+   --------------------------------------------------------------- */
+.linx-grad-text {
+  color: var(--linx-accent);
+}
+@supports ((-webkit-background-clip: text) or (background-clip: text)) {
+  .linx-grad-text {
+    background-image: linear-gradient(90deg, var(--linx-accent), #38bdf8 60%, #5eead4);
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+}
+
+.linx-float { animation: linx-float 7s ease-in-out infinite; }
+.linx-float-late { animation-delay: -3.5s; }
+@keyframes linx-float { 50% { transform: translateY(-12px); } }
+
+/* Phone frame on the For hosts and For cleaners pages */
+.linx-phone {
+  background: linear-gradient(160deg, #ffffff, #e6eef5);
+  box-shadow: 0 40px 80px -30px rgba(15, 23, 32, 0.35), 0 0 0 1px rgba(15, 23, 32, 0.06) inset;
+}
+.linx-phone-screen { background: linear-gradient(180deg, #fbfdff, #f2f7fb); }
+.dark .linx-phone { background: linear-gradient(160deg, #233040, #16202b); }
+.dark .linx-phone-screen { background: linear-gradient(180deg, #111a24, #0d151e); }
+
+
+@media (prefers-reduced-motion: reduce) {
+  .linx-float { animation: none; }
 }

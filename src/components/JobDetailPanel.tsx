@@ -27,6 +27,7 @@ import { createJobStripeCheckout, createJobStripeTipCheckout } from '../services
 import { useAuth } from '../context/AuthContext';
 import { BackupChainTrail } from './BackupCleanersControl';
 import { db, handleFirestoreError, OperationType } from '../lib/firebase';
+import { StreetViewPreview } from './cleaner/StreetViewPreview';
 import {
   addJobPhoto,
   cancelHostJob,
@@ -1646,6 +1647,12 @@ export function JobDetailPanel({
             <p className="text-xs text-ink-muted">Loading entry details...</p>
           ) : accessDetails ? (
             <div className="space-y-1.5 text-sm">
+              {/* House picture: the host's photos come first; Street View is only a backup once claimed */}
+              {isAssignedCleaner && !loadingPhotos && photos.length === 0 && accessDetails.streetAddress && (
+                <StreetViewPreview
+                  address={[accessDetails.streetAddress, job.town, job.stateCode].filter(Boolean).join(', ')}
+                />
+              )}
               <p className="font-medium text-ink">{accessDetails.streetAddress}</p>
               {accessDetails.gateCode && (
                 <div className="flex items-center justify-between gap-2 pt-1">

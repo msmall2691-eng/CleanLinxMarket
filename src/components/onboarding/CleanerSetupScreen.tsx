@@ -1,12 +1,11 @@
 import { useState } from 'react';
 import { OnboardingProgress } from './OnboardingProgress';
 import { SetupHeader } from './SetupHeader';
-import { saveCleanerProfile } from '../../services/linxFirestore';
-import { NewEnglandTownOptions } from '../NewEnglandTownOptions';
-import { DEFAULT_WEEKLY_AVAILABILITY } from '../../data/availability';
+import { saveCleanerSetup } from '../../services/linxFirestore';
+import { TownInput, isValidTownValue } from '../TownInput';
 
 interface CleanerSetupScreenProps {
-  uid: string;
+  uid?: string;
   displayName: string;
   photoUrl: string;
   existsAlready: boolean;
@@ -15,7 +14,6 @@ interface CleanerSetupScreenProps {
 }
 
 export function CleanerSetupScreen({
-  uid,
   displayName,
   photoUrl,
   existsAlready,
@@ -24,6 +22,7 @@ export function CleanerSetupScreen({
 }: CleanerSetupScreenProps) {
   const [homeTown, setHomeTown] = useState('');
   const [serviceTowns, setServiceTowns] = useState<string[]>([]);
+  const [serviceTownDraft, setServiceTownDraft] = useState('');
   const [hourlyRate, setHourlyRate] = useState<number>(0);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -34,7 +33,7 @@ export function CleanerSetupScreen({
     );
   };
 
-  const canSubmit = homeTown.trim() && serviceTowns.length >= 1 && hourlyRate > 0;
+  const canSubmit = isValidTownValue(homeTown) && serviceTowns.length >= 1 && hourlyRate > 0;
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -42,19 +41,14 @@ export function CleanerSetupScreen({
     setSaving(true);
     setError(null);
     try {
-      await saveCleanerProfile(uid, existsAlready, {
+      // Only the fields on this screen are saved, so an existing profile keeps its
+      // bio, references, hours, experience, certifications and booking mode.
+      await saveCleanerSetup({
+        existsAlready,
         displayName,
         photoUrl,
         homeTown: homeTown.trim(),
         serviceTowns,
-        yearsExperience: 0,
-        languages: ['English'],
-        bringsSupplies: false,
-        supplyNotes: '',
-        bio: '',
-        references: [],
-        availability: DEFAULT_WEEKLY_AVAILABILITY,
-        availabilityUpdatedAt: new Date().toISOString().slice(0, 10),
         hourlyGuide: hourlyRate,
         marketplaceActive: true,
       });
@@ -75,40 +69,35 @@ export function CleanerSetupScreen({
         </div>
         <h2 className="font-display text-2xl font-bold tracking-tight text-ink mb-2">Set up your cleaner profile</h2>
         <p className="text-sm text-ink-secondary mb-6">
-          Add where you work and your rate. Hosts can find you once you save.
+          Add where you work and your rate. Next: ID check and payouts, then you can claim jobs.
         </p>
 
         <form onSubmit={handleSave} className="soft-card rounded-3xl p-6 space-y-5">
           <div>
-            <label className="block text-xs font-semibold text-ink-secondary mb-1">Home town *</label>
-            <select
+            <label htmlFor="cleaner-setup-home-town" className="block text-xs font-semibold text-ink-secondary mb-1">Home town *</label>
+            <TownInput
+              id="cleaner-setup-home-town"
               required
               value={homeTown}
-              onChange={(e) => setHomeTown(e.target.value)}
-              className="w-full px-3.5 py-2.5 text-base sm:text-sm bg-surface-solid/90 border border-line-strong rounded-xl text-ink"
-            >
-              <option value="">Select your town</option>
-              <NewEnglandTownOptions />
-            </select>
+              onChange={setHomeTown}
+            />
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-ink-secondary mb-1">
-              Service towns * (select at least 1)
+            <label htmlFor="cleaner-setup-service-town" className="block text-xs font-semibold text-ink-secondary mb-1">
+              Service towns * (add at least 1)
             </label>
-            <div className="max-h-48 overflow-y-auto border border-line-strong rounded-xl p-3 bg-surface-solid/90 space-y-1">
-              <select
-                className="w-full px-2 py-1.5 text-base sm:text-sm bg-transparent border-none text-ink-secondary"
-                value=""
-                onChange={(e) => {
-                  if (e.target.value && !serviceTowns.includes(e.target.value)) {
-                    setServiceTowns((prev) => [...prev, e.target.value]);
-                  }
+            <div className="border border-line-strong rounded-xl p-3 bg-surface-solid/90 space-y-1">
+              <TownInput
+                id="cleaner-setup-service-town"
+                value={serviceTownDraft}
+                onChange={setServiceTownDraft}
+                onPick={(town) => {
+                  setServiceTowns((prev) => (prev.includes(town) ? prev : [...prev, town]));
                 }}
-              >
-                <option value="">Add a town...</option>
-                <NewEnglandTownOptions />
-              </select>
+                placeholder="Add a town, like Biddeford, ME"
+                inputClassName="w-full px-2 py-1.5 text-base sm:text-sm bg-transparent border-none text-ink placeholder:text-ink-muted"
+              />
               {serviceTowns.length > 0 && (
                 <div className="flex flex-wrap gap-1.5 mt-2">
                   {serviceTowns.map((t) => (
@@ -157,7 +146,7 @@ export function CleanerSetupScreen({
             disabled={saving || !canSubmit}
             className="w-full py-3 rounded-full bg-cta hover:bg-cta-hover text-cta-ink font-semibold text-sm shadow-sm active:scale-[0.98] transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed disabled:active:scale-100"
           >
-            {saving ? 'Saving...' : 'Save & go live'}
+            {saving ? 'Saving...' : 'Save & continue'}
           </button>
         </form>
       </div>

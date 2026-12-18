@@ -27,7 +27,7 @@ import {
 } from '../types/linx';
 import { todayIsoDate } from '../lib/ical';
 import { evaluateInstantBookingEligibility } from '../lib/bookingEligibility';
-import { NewEnglandTownOptions } from './NewEnglandTownOptions';
+import { TownInput, isValidTownValue, TOWN_INPUT_HINT } from './TownInput';
 import { RoomPhotoAttachmentEditor } from './RoomPhotoAttachmentEditor';
 
 export interface PostJobInput {
@@ -297,6 +297,10 @@ export function PostJobModal({
     setFormError(null);
     if (!propertyName.trim() || !streetAddress.trim()) {
       setFormError('Please enter a property title and private street address.');
+      return;
+    }
+    if (!isValidTownValue(town)) {
+      setFormError(TOWN_INPUT_HINT);
       return;
     }
     if (bookingPath === 'direct_cleaner' && !selectedCleaner) {
@@ -594,16 +598,17 @@ export function PostJobModal({
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-ink-secondary mb-1">
+              <label htmlFor="post-job-town" className="block text-xs font-semibold text-ink-secondary mb-1">
                 City
               </label>
-              <select
+              <TownInput
+                id="post-job-town"
+                required
                 value={town}
-                onChange={(e) => setTown(e.target.value)}
-                className="w-full px-3.5 py-2.5 text-base sm:text-sm bg-surface-subtle border border-line-strong rounded-xl text-ink"
-              >
-                <NewEnglandTownOptions />
-              </select>
+                onChange={setTown}
+                extraLocations={properties.map((p) => p.town)}
+                inputClassName="w-full px-3.5 py-2.5 text-base sm:text-sm bg-surface-subtle border border-line-strong rounded-xl text-ink placeholder:text-ink-muted"
+              />
             </div>
           </div>
 
