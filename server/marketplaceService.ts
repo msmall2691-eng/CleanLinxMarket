@@ -2609,6 +2609,9 @@ export async function cleanerDeclineBookingOnBackend(
           getProperty: (id) => adapter.getProperty(id),
           getPropertyBackupCleaners: getBackups,
           getCleanerProfile: (id) => adapter.getCleanerProfile(id),
+          listCleanerSlotsForDate: (id, date) => adapter.listCleanerSlotsForDate(id, date),
+          listConfirmedCleanerJobsForDate: (id, date) =>
+            adapter.listConfirmedCleanerJobsForDate(id, date),
         },
       });
       if (plan.kind === 'reoffer') {

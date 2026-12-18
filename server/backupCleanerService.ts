@@ -1,12 +1,14 @@
 import { FieldValue, Timestamp, type Firestore } from 'firebase-admin/firestore';
 import type {
   CleanerProfile,
+  CleanerSlotReservation,
   Job,
   JobBackupPass,
   MarketplaceNotification,
   Property,
 } from '../src/types/linx.ts';
 import { computeAcceptanceExpirationDate } from '../src/lib/slotReservation.ts';
+import { evaluateInstantBookingEligibility } from '../src/lib/bookingEligibility.ts';
 import { resolvePropertyTimezone, zonedWallClockToUtcDate } from '../src/lib/timezone.ts';
 
 /**
@@ -36,6 +38,9 @@ export interface BackupChainLookup {
   getProperty(propertyId: string): Promise<Property | null>;
   getPropertyBackupCleaners(propertyId: string): Promise<PropertyBackupCleaners | null>;
   getCleanerProfile(cleanerId: string): Promise<CleanerProfile | null>;
+  /** When given, backups who couldn't accept (blocked date, hours, area, clash) are skipped. */
+  listCleanerSlotsForDate?(cleanerId: string, scheduledDate: string): Promise<CleanerSlotReservation[]>;
+  listConfirmedCleanerJobsForDate?(cleanerId: string, scheduledDate: string): Promise<Job[]>;
 }
 
 export interface BackupNotificationWrite {
@@ -202,8 +207,33 @@ export async function planBackupReoffer(params: {
 
   for (const idx of candidates) {
     const cleanerId = chain.ids[idx];
-    const profile = await lookup.getCleanerProfile(cleanerId).catch(() => null);
+    // A failed read throws, so a lookup outage is retried later instead of
+    // being mistaken for "nobody could take it".
+    const profile = await lookup.getCleanerProfile(cleanerId);
     if (!profile || profile.marketplaceActive !== true) continue;
+    if (lookup.listCleanerSlotsForDate && lookup.listConfirmedCleanerJobsForDate) {
+      const [existingSlotReservations, existingConfirmedJobs] = await Promise.all([
+        lookup.listCleanerSlotsForDate(cleanerId, job.scheduledDate),
+        lookup.listConfirmedCleanerJobsForDate(cleanerId, job.scheduledDate),
+      ]);
+      // The same check the backup will face when they tap Accept.
+      const eligibility = evaluateInstantBookingEligibility({
+        cleaner: profile,
+        town: job.town,
+        scheduledDate: job.scheduledDate,
+        timeWindow: job.timeWindow,
+        cleanType: job.cleanType,
+        beds: job.beds,
+        baths: job.baths,
+        sqft: job.sqft,
+        ianaTimezone: tz,
+        skipBookingModeCheck: true,
+        existingSlotReservations,
+        existingConfirmedJobs,
+        now,
+      });
+      if (!eligibility.eligible) continue;
+    }
     const nextName = clampText(profile.displayName || chain.names[idx] || 'Cleaner', 80);
     const expDate = computeAcceptanceExpirationDate(job.scheduledDate, 24, now, tz);
     const step = priorPasses.length + 1;
@@ -408,5 +438,27 @@ export class AdminBackupChainLookup implements BackupChainLookup {
     const snap = await this.db.collection('cleanerProfiles').doc(cleanerId).get();
     if (!snap.exists) return null;
     return { uid: snap.id, ...(snap.data() as Omit<CleanerProfile, 'uid'>) } as CleanerProfile;
+  }
+
+  async listCleanerSlotsForDate(cleanerId: string, scheduledDate: string): Promise<CleanerSlotReservation[]> {
+    const snap = await this.db
+      .collection('cleanerSlots')
+      .where('cleanerId', '==', cleanerId)
+      .where('scheduledDate', '==', scheduledDate)
+      .limit(120)
+      .get();
+    return snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<CleanerSlotReservation, 'id'>) }) as CleanerSlotReservation);
+  }
+
+  async listConfirmedCleanerJobsForDate(cleanerId: string, scheduledDate: string): Promise<Job[]> {
+    const snap = await this.db
+      .collection('jobs')
+      .where('assignedCleanerId', '==', cleanerId)
+      .where('scheduledDate', '==', scheduledDate)
+      .limit(80)
+      .get();
+    return snap.docs
+      .map((d) => ({ id: d.id, ...(d.data() as Omit<Job, 'id'>) }) as Job)
+      .filter((j) => j.status === 'hired' || j.status === 'on_the_way' || j.status === 'arrived');
   }
 }

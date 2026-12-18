@@ -28,6 +28,7 @@ import {
 import { InstantBookingError } from '../server/instantBookingService.ts';
 import type {
   CleanerProfile,
+  CleanerSlotReservation,
   Job,
   JobBackupPass,
   Property,
@@ -65,7 +66,16 @@ function makeProperty(overrides: Partial<Property> = {}): Property {
 }
 
 function makeCleaner(uid: string, displayName: string, active = true): CleanerProfile {
-  return { uid, displayName, marketplaceActive: active } as unknown as CleanerProfile;
+  const allDay = '7:00 AM - 7:00 PM';
+  return {
+    uid,
+    displayName,
+    marketplaceActive: active,
+    idVerified: true,
+    homeTown: 'Portland, ME',
+    serviceTowns: [],
+    availability: { sun: allDay, mon: allDay, tue: allDay, wed: allDay, thu: allDay, fri: allDay, sat: allDay },
+  } as unknown as CleanerProfile;
 }
 
 function makeJob(overrides: Partial<Job> = {}): Job {
@@ -134,6 +144,14 @@ class FakeWorld implements BackupChainLookup {
   }
   async getCleanerProfile(id: string) {
     return this.cleaners.get(id) || null;
+  }
+  /** Confirmed jobs per cleaner, keyed by cleaner id, to test busy backups. */
+  busyJobs = new Map<string, Job[]>();
+  async listCleanerSlotsForDate(_id: string, _date: string): Promise<CleanerSlotReservation[]> {
+    return [];
+  }
+  async listConfirmedCleanerJobsForDate(id: string, date: string): Promise<Job[]> {
+    return (this.busyJobs.get(id) || []).filter((j) => j.scheduledDate === date);
   }
 
   /** Mirrors commitBackupReofferWithAdmin's guard and writes. */
@@ -267,6 +285,44 @@ describe('planBackupReoffer', () => {
     });
     assert.equal(plan.kind, 'reoffer');
     if (plan.kind === 'reoffer') assert.equal(plan.commit.nextCleanerId, SAM);
+  });
+
+  test('skips a backup who already has a clean at that time', async () => {
+    const world = new FakeWorld();
+    world.busyJobs.set(JESS, [
+      makeJob({
+        id: 'other_job',
+        status: 'hired',
+        assignedCleanerId: JESS,
+        timeWindow: '12:00 PM - 2:00 PM',
+      } as Partial<Job>),
+    ]);
+    const plan = await planBackupReoffer({
+      job: makeJob(),
+      passingCleanerId: SARAH,
+      reason: 'expired',
+      now: NOW,
+      lookup: world,
+    });
+    assert.equal(plan.kind, 'reoffer');
+    if (plan.kind === 'reoffer') assert.equal(plan.commit.nextCleanerId, SAM);
+  });
+
+  test('a profile lookup error is thrown, not treated as a missing backup', async () => {
+    const world = new FakeWorld();
+    world.getCleanerProfile = async () => {
+      throw new Error('firestore unavailable');
+    };
+    await assert.rejects(
+      planBackupReoffer({
+        job: makeJob(),
+        passingCleanerId: SARAH,
+        reason: 'expired',
+        now: NOW,
+        lookup: world,
+      }),
+      /firestore unavailable/
+    );
   });
 
   test('no saved backups keeps today\'s behaviour', async () => {
@@ -407,6 +463,9 @@ function marketplaceAdapterFor(
     },
     getProperty: (id: string) => world.getProperty(id),
     getCleanerProfile: (id: string) => world.getCleanerProfile(id),
+    listCleanerSlotsForDate: (id: string, date: string) => world.listCleanerSlotsForDate(id, date),
+    listConfirmedCleanerJobsForDate: (id: string, date: string) =>
+      world.listConfirmedCleanerJobsForDate(id, date),
     getPropertyBackupCleaners: (id: string) => world.getPropertyBackupCleaners(id),
     commitBackupReoffer: (c: BackupReofferCommit) => world.commitBackupReoffer(c),
     async commitPropertyBackupCleaners(doc: Omit<PropertyBackupCleaners, 'updatedAt'>) {
