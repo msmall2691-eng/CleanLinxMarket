@@ -435,7 +435,7 @@ export function LandingOverview({
                       />
                     ) : null}
                     {status ? (
-                      <span className="hero-status-chip absolute left-3 top-3 sm:left-4 sm:top-4 inline-flex items-center gap-2 rounded-full bg-white/92 dark:bg-[#0B1220]/85 backdrop-blur px-3 py-1.5 text-[11px] sm:text-xs font-semibold text-[#121212] dark:text-white shadow-[0_8px_24px_-12px_rgba(15,23,42,0.45)]">
+                      <span className="hero-status-chip absolute left-3 top-3 sm:left-4 sm:top-4 inline-flex items-center gap-2 rounded-full bg-white/92 dark:bg-[#0B1220]/85 backdrop-blur px-3 py-1.5 text-xs font-semibold text-[#121212] dark:text-white shadow-[0_8px_24px_-12px_rgba(15,23,42,0.45)]">
                         <span className={`w-2 h-2 rounded-full ${status.dot}`} />
                         {status.label}
                       </span>

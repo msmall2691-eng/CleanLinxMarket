@@ -179,7 +179,7 @@ export function QuickAskBar({ context, onPick, onClose }: QuickAskBarProps) {
               onChange={(event) => setQuery(event.target.value)}
               onKeyDown={onKeyDown}
               placeholder={placeholder}
-              className="flex-1 min-w-0 bg-transparent text-[15px] text-ink placeholder:text-ink-muted outline-none"
+              className="flex-1 min-w-0 bg-transparent text-base text-ink placeholder:text-ink-muted outline-none"
             />
             <kbd className="linx-kbd hidden sm:inline-flex" aria-hidden="true">
               Esc
@@ -195,7 +195,7 @@ export function QuickAskBar({ context, onPick, onClose }: QuickAskBarProps) {
           )}
           <p
             id={`${baseId}-heading`}
-            className="px-3 pb-1.5 text-[11px] font-semibold uppercase tracking-wide text-ink-muted"
+            className="px-3 pb-1.5 text-xs font-semibold uppercase tracking-wide text-ink-muted"
           >
             {heading}
           </p>
@@ -262,7 +262,7 @@ export function QuickAskBar({ context, onPick, onClose }: QuickAskBarProps) {
           </p>
         </div>
 
-        <div className="hidden sm:flex items-center gap-4 px-5 py-2.5 border-t border-line-soft text-[11px] text-ink-muted">
+        <div className="hidden sm:flex items-center gap-4 px-5 py-2.5 border-t border-line-soft text-xs text-ink-muted">
           <span className="inline-flex items-center gap-1.5">
             <kbd className="linx-kbd">↑</kbd>
             <kbd className="linx-kbd">↓</kbd>

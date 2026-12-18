@@ -170,7 +170,7 @@ export function BackupCleanersControl({ property, cleaners }: BackupCleanersCont
           ) : (
             <ol className="space-y-2" aria-label={`Backup order for ${property.name}`}>
               <li className="flex items-center gap-3">
-                <span className="w-9 shrink-0 font-mono text-[11px] font-semibold tabular-nums text-accent">
+                <span className="w-9 shrink-0 font-mono text-xs font-semibold tabular-nums text-accent">
                   {ORDINALS[0]}
                 </span>
                 <span className="inline-flex min-w-0 items-center gap-1.5 rounded-xl border border-accent-line bg-accent-soft px-3 py-1.5 text-xs font-semibold text-ink">
@@ -185,7 +185,7 @@ export function BackupCleanersControl({ property, cleaners }: BackupCleanersCont
                   <li key={slot} className="flex items-center gap-3">
                     <label
                       htmlFor={selectId}
-                      className="w-9 shrink-0 font-mono text-[11px] font-semibold tabular-nums text-ink-muted"
+                      className="w-9 shrink-0 font-mono text-xs font-semibold tabular-nums text-ink-muted"
                     >
                       <span aria-hidden="true">{ORDINALS[slot + 1]}</span>
                       <span className="sr-only">{`${ORDINALS[slot + 1]} pick`}</span>
