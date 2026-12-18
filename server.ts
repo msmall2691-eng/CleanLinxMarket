@@ -41,9 +41,11 @@ import {
   deleteJobPhotoOnBackend,
   getCleanerPublicAvailability,
   getOwnCleanerPrivateVerification,
+  getPropertyBackupCleanersOnBackend,
   initializeCleanerProfileOnBackend,
   migrateUserAccountRole,
   releaseJobPaymentOnBackend,
+  savePropertyBackupCleanersOnBackend,
   sendCustomerOfferOnBackend,
   sendJobTipOnBackend,
   submitCleanerReviewOnBackend,
@@ -1207,6 +1209,42 @@ export function createLinxApp(options: CreateLinxAppOptions = {}) {
       res.status(200).json(result);
     } catch (err: unknown) {
       handleBookingError(err, res, 'Unable to sync iCal feed right now.');
+    }
+  });
+
+  // -------------------------------------------------------------------------
+  // Backup cleaners per property (server-only collection; host must own the property)
+  // -------------------------------------------------------------------------
+  app.get('/api/properties/:propertyId/backup-cleaners', async (req: Request, res: Response) => {
+    if (!enforceRateLimit(validateIpLimiter, `ip:${getClientIp(req)}`, res, 'ip')) return;
+    try {
+      const idToken = extractBearerToken(req);
+      if (!enforceRateLimit(validateUserLimiter, `tok:${hashTokenKey(idToken)}`, res, 'user')) return;
+      const backups = await getPropertyBackupCleanersOnBackend(
+        paramValue(req, 'propertyId'),
+        idToken,
+        getMarketplaceAdapter()
+      );
+      res.status(200).json({ backups });
+    } catch (err: unknown) {
+      handleBookingError(err, res, 'Unable to load backup cleaners.');
+    }
+  });
+
+  app.patch('/api/properties/:propertyId/backup-cleaners', async (req: Request, res: Response) => {
+    if (!enforceRateLimit(mutateIpLimiter, `ip:${getClientIp(req)}`, res, 'ip')) return;
+    try {
+      const idToken = extractBearerToken(req);
+      if (!enforceRateLimit(mutateUserLimiter, `tok:${hashTokenKey(idToken)}`, res, 'user')) return;
+      const backups = await savePropertyBackupCleanersOnBackend(
+        paramValue(req, 'propertyId'),
+        (req.body || {}) as { cleanerIds?: unknown },
+        idToken,
+        getMarketplaceAdapter()
+      );
+      res.status(200).json({ backups });
+    } catch (err: unknown) {
+      handleBookingError(err, res, 'Unable to save backup cleaners.');
     }
   });
 
