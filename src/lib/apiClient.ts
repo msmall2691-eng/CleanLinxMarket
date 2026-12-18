@@ -229,3 +229,34 @@ export async function verifyBackendSession(options?: {
     forceTokenRefresh: options?.forceTokenRefresh,
   });
 }
+
+// ---------------------------------------------------------------------------
+// Backup cleaners per property (stored server-side, never on the property doc)
+// ---------------------------------------------------------------------------
+export interface PropertyBackupCleanersResponse {
+  propertyId: string;
+  hostId: string;
+  cleanerIds: string[];
+  cleanerNames: string[];
+  updatedAt?: string;
+}
+
+export async function fetchPropertyBackupCleaners(
+  propertyId: string
+): Promise<PropertyBackupCleanersResponse> {
+  const result = await apiFetchJson<{ backups: PropertyBackupCleanersResponse }>(
+    `/api/properties/${encodeURIComponent(propertyId)}/backup-cleaners`
+  );
+  return result.backups;
+}
+
+export async function savePropertyBackupCleaners(
+  propertyId: string,
+  cleanerIds: string[]
+): Promise<PropertyBackupCleanersResponse> {
+  const result = await apiFetchJson<{ backups: PropertyBackupCleanersResponse }>(
+    `/api/properties/${encodeURIComponent(propertyId)}/backup-cleaners`,
+    { method: 'PATCH', body: { cleanerIds } }
+  );
+  return result.backups;
+}

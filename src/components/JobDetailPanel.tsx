@@ -25,6 +25,7 @@ import {
   X,
 } from 'lucide-react';
 import { createJobStripeCheckout } from '../services/linxSaaS';
+import { BackupChainTrail } from './BackupCleanersControl';
 import { db, handleFirestoreError, OperationType } from '../lib/firebase';
 import {
   addJobPhoto,
@@ -84,6 +85,9 @@ import {
 } from '../lib/smsSimulation';
 import { formatMessageTime } from '../lib/jobMessaging';
 import { JobPhotoGallery } from './JobPhotoGallery';
+import { CleanReportCard } from './host/CleanReportCard';
+import { RunningLowChips } from './RunningLowChips';
+import { buildRunningLowText } from '../lib/supplyNotes';
 import { PropertyPhotoGalleryViewer } from './PropertyPhotoGalleryViewer';
 import { PostJobTipPanel, TIP_PRESET_AMOUNTS } from './PostJobTipPanel';
 import { JobAccessSecurityModal } from './JobAccessSecurityModal';
@@ -202,6 +206,15 @@ export function JobDetailPanel({
   const [chatText, setChatText] = useState('');
   const [sendingMsg, setSendingMsg] = useState(false);
 
+  // Optional "running low" supplies the cleaner can flag at check-out
+  const [lowSupplies, setLowSupplies] = useState<string[]>([]);
+  const [lowSupplyOther, setLowSupplyOther] = useState('');
+
+  useEffect(() => {
+    setLowSupplies([]);
+    setLowSupplyOther('');
+  }, [job.id]);
+
   // Cleaner bid form state
   const [bidMode, setBidMode] = useState<'take_posted' | 'custom_bid'>('take_posted');
   const [bidAmount, setBidAmount] = useState<string>(String(job.postedPrice));
@@ -291,13 +304,18 @@ export function JobDetailPanel({
     const path = `jobs/${job.id}/messages`;
     const q = query(
       collection(db, 'jobs', job.id, 'messages'),
-      orderBy('createdAt', 'asc'),
+      // Newest 60, then shown oldest first, so long chats keep the latest notes.
+      orderBy('createdAt', 'desc'),
       limit(60)
     );
     const unsub = onSnapshot(
       q,
       (snap) => {
-        setMessages(snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<JobMessage, 'id'>) })));
+        setMessages(
+          snap.docs
+            .map((d) => ({ id: d.id, ...(d.data() as Omit<JobMessage, 'id'>) }))
+            .reverse()
+        );
       },
       (err) => {
         handleFirestoreError(err, OperationType.LIST, path);
@@ -502,7 +520,26 @@ export function JobDetailPanel({
     setActionError(null);
     setActionNotice(null);
     try {
+      const runningLowText =
+        next === 'completed' ? buildRunningLowText(lowSupplies, lowSupplyOther) : '';
       await updateJobExecutionStatus(job.id, next);
+      let supplyNote: 'none' | 'sent' | 'failed' = 'none';
+      if (runningLowText) {
+        try {
+          await sendJobMessage(
+            job.id,
+            currentUid,
+            cleanerProfile?.displayName || currentUserName,
+            'cleaner',
+            runningLowText
+          );
+          supplyNote = 'sent';
+          setLowSupplies([]);
+          setLowSupplyOther('');
+        } catch {
+          supplyNote = 'failed';
+        }
+      }
       if (next === 'on_the_way' || next === 'arrived') {
         onStatusSmsTriggered?.(job, next);
       }
@@ -517,7 +554,12 @@ export function JobDetailPanel({
         arrived: smsWillSend
           ? `Checked in at property — simulated arrival SMS sent to homeowner (${smsPrefs.phoneNumber}).`
           : 'Checked in at property.',
-        completed: 'Checked out as Finished — homeowner notified to release payout.',
+        completed:
+          supplyNote === 'sent'
+            ? 'Checked out as Finished — homeowner notified to release payout, with your running-low note.'
+            : supplyNote === 'failed'
+              ? "Checked out as Finished — homeowner notified to release payout. Your running-low note didn't send, so please mention it in chat."
+              : 'Checked out as Finished — homeowner notified to release payout.',
       };
       setActionNotice(labelMap[next]);
       onJobUpdated();
@@ -921,6 +963,13 @@ export function JobDetailPanel({
           </div>
         )}
 
+        {/* HOST: CLEAN REPORT CARD for a finished clean */}
+        {activeView === 'host' &&
+          isHost &&
+          (job.status === 'completed' || job.status === 'paid') && (
+            <CleanReportCard job={job} photos={photos} messages={messages} />
+          )}
+
         {/* Live Progress Strip (shown ONLY once confirmed/hired) */}
         {isConfirmedLifecycle && (
           <div className="space-y-2.5">
@@ -984,6 +1033,21 @@ export function JobDetailPanel({
                 >
                   Check In (Arrived)
                 </button>
+              )}
+              {job.status === 'arrived' && (
+                <div className="basis-full rounded-2xl bg-surface/70 border border-line p-3">
+                  <RunningLowChips
+                    selected={lowSupplies}
+                    other={lowSupplyOther}
+                    disabled={submittingAction}
+                    onToggle={(item) =>
+                      setLowSupplies((prev) =>
+                        prev.includes(item) ? prev.filter((i) => i !== item) : [...prev, item]
+                      )
+                    }
+                    onOtherChange={setLowSupplyOther}
+                  />
+                </div>
               )}
               {job.status === 'arrived' && (
                 <button
@@ -1364,6 +1428,9 @@ export function JobDetailPanel({
               </div>
             )}
 
+            {/* Backup cleaner chain: who passed and who has the request now */}
+            <BackupChainTrail job={job} />
+
             {/* Direct Booking Request awaiting cleaner acceptance */}
             {job.status === 'pending_acceptance' && (
               <div className="bg-accent-soft/70 border border-accent-line rounded-2xl p-4 space-y-2.5">
@@ -1384,6 +1451,7 @@ export function JobDetailPanel({
                 </div>
                 <p className="text-xs text-ink-secondary leading-relaxed">
                   {availableCleaners.find((c) => c.uid === job.invitedCleanerId)?.displayName ||
+                    job.backupCurrentCleanerName ||
                     'Your selected cleaner'}{' '}
                   must review and accept this request before the appointment is confirmed. Private
                   street address and door codes remain locked until acceptance.

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Download } from 'lucide-react';
 import {
   CLEAN_TYPE_LABELS,
@@ -26,6 +26,9 @@ interface LedgerViewProps {
   jobs: Job[];
   properties: Property[];
   onBrowseOpenJobs?: () => void;
+  /** Cleaner earnings: open already filtered to this month (YYYY-MM), e.g. from the quick ask bar. */
+  initialMonthKey?: string | null;
+  onConsumeInitialMonth?: () => void;
 }
 
 function downloadCsv(filename: string, headers: string[], rows: (string | number)[][]) {
@@ -56,12 +59,20 @@ export function LedgerView({
   jobs,
   properties,
   onBrowseOpenJobs,
+  initialMonthKey = null,
+  onConsumeInitialMonth,
 }: LedgerViewProps) {
   const isResidentialHost = activeView === 'host' && hostType === 'residential';
   const isStrHost = activeView === 'host' && hostType === 'str_host';
   const [residentialPlan, setResidentialPlan] = useState<'per_clean' | 'home_pass'>('per_clean');
   const [selectedTown, setSelectedTown] = useState<string | null>(null);
-  const [selectedMonthKey, setSelectedMonthKey] = useState<string | null>(null);
+  const [selectedMonthKey, setSelectedMonthKey] = useState<string | null>(initialMonthKey);
+
+  useEffect(() => {
+    if (!initialMonthKey) return;
+    setSelectedMonthKey(initialMonthKey);
+    onConsumeInitialMonth?.();
+  }, [initialMonthKey, onConsumeInitialMonth]);
 
   const settledJobs = useMemo(
     () =>

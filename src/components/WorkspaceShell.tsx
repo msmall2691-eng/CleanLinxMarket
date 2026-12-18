@@ -126,10 +126,12 @@ import {
 import { SmsInboxModal, SmsSimulationToast } from './SmsNotificationCenter';
 import { AccountRoleModal } from './AccountRoleModal';
 import { BookAgainQuickCard } from './BookAgainQuickCard';
+import { ReadyBoard } from './host/ReadyBoard';
 import {
   CleanerCockpitBento,
   HostCockpitBento,
 } from './CockpitBentoStrip';
+import { DayRouteCard } from './cleaner/DayRouteCard';
 import {
   BackgroundCheckModal,
   clearBackgroundCheckRecord,
@@ -168,6 +170,8 @@ import { CleanerSetupScreen } from './onboarding/CleanerSetupScreen';
 import { GettingStartedChecklist } from './onboarding/GettingStartedChecklist';
 import { LinxMark } from './brand/LinxMark';
 import { LinxBuddy } from './brand/LinxBuddy';
+import { QuickAskBar, isMacLike } from './QuickAskBar';
+import type { QuickAskAction, QuickAskContext } from '../lib/quickAsk';
 
 export type WorkspacePersona = 'str_host' | 'residential' | 'cleaner';
 export type WorkspaceLaunchAction =
@@ -355,6 +359,28 @@ export function WorkspaceShell({
   const [showSmsInbox, setShowSmsInbox] = useState<boolean>(false);
   const [isPlatformAdmin, setIsPlatformAdmin] = useState<boolean>(false);
   const [showAdminModal, setShowAdminModal] = useState<boolean>(false);
+
+  // Quick ask bar (header button or Ctrl/Cmd+K)
+  const [showQuickAsk, setShowQuickAsk] = useState<boolean>(false);
+  const [ledgerMonthPreset, setLedgerMonthPreset] = useState<string | null>(null);
+  const consumeLedgerMonthPreset = useCallback(() => setLedgerMonthPreset(null), []);
+  const quickAskShortcutLabel = useMemo(() => (isMacLike() ? '⌘K' : 'Ctrl K'), []);
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (!(event.metaKey || event.ctrlKey) || event.altKey || event.shiftKey) return;
+      if (event.key.toLowerCase() !== 'k') return;
+      if (event.isComposing) return;
+      // Leave another open pop-up alone; the shortcut only opens the bar from the workspace itself.
+      const otherDialogOpen = Array.from(
+        document.querySelectorAll<HTMLElement>('[role="dialog"][aria-modal="true"]')
+      ).some((el) => !el.hasAttribute('data-linx-quick-ask'));
+      if (otherDialogOpen) return;
+      event.preventDefault();
+      setShowQuickAsk((open) => !open);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
   const firedSmsKeysRef = useRef<Set<string>>(new Set());
   const prevHostStatusesRef = useRef<Record<string, Job['status']>>({});
   const seededFsSmsRef = useRef<boolean>(false);
@@ -1817,6 +1843,42 @@ export function WorkspaceShell({
     properties.some((p) => p.propertyType === 'airbnb_str') || hostType === 'str_host';
   const isStrHost = activeView === 'host' && hasStrProperties;
 
+  const quickAskContext = useMemo<QuickAskContext>(() => {
+    if (activeView === 'cleaner') {
+      return {
+        role: 'cleaner',
+        today: todayIsoDate(0),
+        jobs: myActiveCleanerJobs.map((j) => ({
+          id: j.id,
+          date: j.scheduledDate,
+          propertyName: j.propertyName,
+          propertyId: j.propertyId,
+          counterpartId: j.hostId,
+          counterpartName: j.hostName,
+        })),
+      };
+    }
+    return {
+      role: 'host',
+      today: todayIsoDate(0),
+      properties: properties.map((p) => ({ id: p.id, name: p.name, town: p.town })),
+      cleaners: allCleaners
+        .filter((c) => c.uid !== uid)
+        .map((c) => ({ id: c.uid, name: c.displayName || '' })),
+      jobs: hostJobs
+        .filter((j) => !['cancelled', 'expired'].includes(j.status))
+        .map((j) => ({
+          id: j.id,
+          date: j.scheduledDate,
+          propertyName: j.propertyName,
+          propertyId: j.propertyId,
+          counterpartId: j.assignedCleanerId || undefined,
+          counterpartName: j.assignedCleanerName || undefined,
+        })),
+    };
+    // showQuickAsk keeps "today" fresh each time the bar opens.
+  }, [activeView, myActiveCleanerJobs, properties, allCleaners, hostJobs, uid, showQuickAsk]);
+
   const selectPersonaAndClose = (next: WorkspacePersona) => {
     setHostDateFilter(null);
     setCleanerWeekdayFilter(null);
@@ -1942,6 +2004,121 @@ export function WorkspaceShell({
   const showChecklistCard =
     onboardingStep === 'checklist' && Boolean(user && userAccount) && !checklistHidden;
 
+  // Quick ask only moves around the app or opens an existing form prefilled. Anything that
+  // posts, books, pays or sends still waits for the person to press its own button.
+  const runQuickAsk = (action: QuickAskAction) => {
+    setShowQuickAsk(false);
+    switch (action.type) {
+      case 'host_tab':
+        setSelectedJobId(null);
+        if (action.tab === 'jobs') setHostDateFilter(null);
+        setHostTab(action.tab);
+        break;
+      case 'host_day':
+        setSelectedJobId(null);
+        setHostTab('jobs');
+        setHostDateFilter(action.date);
+        setHostStatusFilter('all');
+        break;
+      case 'post_job': {
+        const prop = properties.find((p) => p.id === action.propertyId);
+        const cleanType: CleanType | undefined =
+          action.cleanType ||
+          (prop ? (prop.propertyType === 'airbnb_str' ? 'turnover' : 'standard') : undefined);
+        setPostPreset({
+          ...(prop
+            ? {
+                propertyId: prop.id,
+                propertyName: prop.name,
+                town: prop.town,
+                beds: prop.beds,
+                baths: prop.baths,
+                sqft: prop.sqft,
+                postedPrice: prop.defaultPrice,
+                notes: prop.accessNotes,
+                invitedCleanerId: prop.defaultCleanerId || '',
+                access: {
+                  hostId: prop.hostId,
+                  streetAddress: prop.streetAddress,
+                  gateCode: prop.gateCode,
+                  accessNotes: prop.accessNotes,
+                },
+              }
+            : {}),
+          ...(cleanType ? { cleanType } : {}),
+          ...(action.date ? { scheduledDate: action.date } : {}),
+          ...(action.cleanerId ? { invitedCleanerId: action.cleanerId } : {}),
+        });
+        setShowPostModal(true);
+        break;
+      }
+      case 'open_property': {
+        setSelectedJobId(null);
+        setHostTab('properties');
+        window.setTimeout(() => {
+          const card = document.getElementById(`linx-property-${action.propertyId}`);
+          if (!card) return;
+          card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          card.focus({ preventScroll: true });
+          card.setAttribute('data-linx-arrived', '');
+          window.setTimeout(() => card.removeAttribute('data-linx-arrived'), 1800);
+        }, 120);
+        break;
+      }
+      case 'view_cleaner': {
+        const cleaner = allCleaners.find((c) => c.uid === action.cleanerId);
+        if (cleaner) {
+          setSelectedViewerCleaner(cleaner);
+        } else {
+          setHostTab('cleaners');
+        }
+        break;
+      }
+      case 'messages':
+        openMessagingDrawer(action.jobId ?? null);
+        break;
+      case 'calendar_sync':
+        setHostTab('properties');
+        openIcalSyncModal(null);
+        break;
+      case 'google_calendar':
+        openGoogleCalendarModal(null, null);
+        break;
+      case 'sms_inbox':
+        handleOpenSmsInbox();
+        break;
+      case 'open_jobs':
+        setSelectedJobId(null);
+        setCleanerTab('board');
+        setCleanerWeekdayFilter(action.weekday ?? null);
+        if (action.near) {
+          setRadiusMiles(25);
+          setBoardDisplayMode('list');
+        }
+        break;
+      case 'my_jobs':
+        setCleanerTab('my_jobs');
+        setSelectedJobId(action.jobId ?? null);
+        break;
+      case 'earnings':
+        setSelectedJobId(null);
+        if (action.monthKey) setLedgerMonthPreset(action.monthKey);
+        setCleanerTab('ledger');
+        break;
+      case 'profile':
+        setSelectedJobId(null);
+        setCleanerTab('profile');
+        break;
+      case 'insurance':
+        setSelectedViewerCleaner(null);
+        setShowInsuranceModal(true);
+        break;
+      case 'background_check':
+        setShowBgCheckModal(true);
+        break;
+    }
+  };
+
   return (
     <div className="min-h-screen bg-canvas text-ink flex flex-col">
       {/* Modern No-Sidebar Floating Glass Top Bar */}
@@ -2062,6 +2239,22 @@ export function WorkspaceShell({
 
           {/* Right Zone: Clean Utilities + Primary CTA + Account */}
           <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => setShowQuickAsk(true)}
+              aria-haspopup="dialog"
+              aria-keyshortcuts="Control+K Meta+K"
+              aria-label="Quick ask: type where you want to go"
+              title={`Quick ask (${quickAskShortcutLabel})`}
+              className="inline-flex items-center justify-center gap-2 h-9 px-2.5 xl:pl-3 xl:pr-2 text-xs font-medium text-ink-muted bg-surface/85 backdrop-blur-md border border-line rounded-full hover:border-accent-line hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <Search className="w-3.5 h-3.5 text-accent" aria-hidden="true" />
+              <span className="hidden xl:inline">Ask LINX</span>
+              <kbd className="linx-kbd hidden xl:inline-flex" aria-hidden="true">
+                {quickAskShortcutLabel}
+              </kbd>
+            </button>
+
             <button
               type="button"
               onClick={() => openMessagingDrawer(null)}
@@ -2207,6 +2400,15 @@ export function WorkspaceShell({
               onOpenInsurance={() => {
                 setSelectedViewerCleaner(null);
                 setShowInsuranceModal(true);
+              }}
+            />
+
+            <DayRouteCard
+              jobs={assignedJobs}
+              homeTown={cleanerProfile?.homeTown}
+              onSelectJob={(job) => {
+                setCleanerTab('my_jobs');
+                setSelectedJobId(job.id);
               }}
             />
 
@@ -2808,6 +3010,8 @@ export function WorkspaceShell({
                 setCleanerTab('board');
                 setSelectedJobId(null);
               }}
+              initialMonthKey={ledgerMonthPreset}
+              onConsumeInitialMonth={consumeLedgerMonthPreset}
             />
           )}
 
@@ -2852,6 +3056,23 @@ export function WorkspaceShell({
                   )}
                 </div>
               )}
+
+              <ReadyBoard
+                properties={
+                  propertiesForCurrentMode.length > 0 ? propertiesForCurrentMode : properties
+                }
+                jobs={hostJobs}
+                onOpenJob={(jobId) => {
+                  setHostTab('jobs');
+                  setHostDateFilter(null);
+                  setHostStatusFilter('all');
+                  setSelectedJobId(jobId);
+                }}
+                onOpenProperties={() => {
+                  setHostTab('properties');
+                  setSelectedJobId(null);
+                }}
+              />
 
               <HostCockpitBento
                 hostType={hasStrProperties ? 'str_host' : 'residential'}
@@ -3797,6 +4018,14 @@ export function WorkspaceShell({
           isOwnerCleaner={false}
           profile={selectedViewerCleaner}
           onClose={() => setSelectedViewerCleaner(null)}
+        />
+      )}
+
+      {showQuickAsk && (
+        <QuickAskBar
+          context={quickAskContext}
+          onPick={runQuickAsk}
+          onClose={() => setShowQuickAsk(false)}
         />
       )}
 

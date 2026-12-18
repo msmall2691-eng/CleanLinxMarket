@@ -50,6 +50,7 @@ import type { GoogleCalendarSyncRule } from '../lib/googleCalendar';
 import type { PostJobInput } from './PostJobModal';
 import { NewEnglandTownOptions } from './NewEnglandTownOptions';
 import { InstantQuoteCalculatorWidget } from './InstantQuoteCalculatorWidget';
+import { BackupCleanersControl } from './BackupCleanersControl';
 
 export interface AutoScheduleCustomizePreset {
   property: Property;
@@ -909,7 +910,9 @@ export function PropertiesCalendarView({
             return (
               <div
                 key={prop.id}
-                className="glass-panel rounded-3xl overflow-hidden"
+                id={`linx-property-${prop.id}`}
+                tabIndex={-1}
+                className="glass-panel rounded-3xl overflow-hidden scroll-mt-24 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-canvas"
               >
                 <div className="p-6 flex flex-col lg:flex-row lg:items-start justify-between gap-5">
                   <div className="space-y-2 min-w-0">
@@ -995,6 +998,12 @@ export function PropertiesCalendarView({
                         </span>
                       )}
                     </div>
+
+                    {prop.defaultCleanerId && (
+                      <div className="pt-1">
+                        <BackupCleanersControl property={prop} cleaners={cleaners} />
+                      </div>
+                    )}
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2 shrink-0">
