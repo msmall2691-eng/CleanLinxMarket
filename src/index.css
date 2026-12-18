@@ -681,6 +681,17 @@
   transform: translateY(12px);
 }
 
+/* Home page feature tiles fade up together, one after another, once the grid is on screen */
+.reveal-armed .feature-tiles.is-shown .reveal-base {
+  opacity: 1;
+  transform: none;
+}
+.feature-tiles > :nth-child(2) { transition-delay: 70ms; }
+.feature-tiles > :nth-child(3) { transition-delay: 140ms; }
+.feature-tiles > :nth-child(4) { transition-delay: 210ms; }
+.feature-tiles > :nth-child(5) { transition-delay: 280ms; }
+.feature-tiles > :nth-child(6) { transition-delay: 350ms; }
+
 /* Once a revealed card has finished its entrance, hover lift should feel quick again */
 .reveal-settled.soft-card-hover {
   transition: opacity 0.7s ease, transform 0.25s cubic-bezier(0.16, 1, 0.3, 1),

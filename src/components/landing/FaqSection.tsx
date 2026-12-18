@@ -94,15 +94,36 @@ function faqJsonLd(): string {
   return JSON.stringify(data).replace(/</g, '\\u003c');
 }
 
+// A short list first: the first two questions from each group, the rest behind "More questions".
+const TOP_QUESTIONS = FAQ_GROUPS.flatMap((group) => group.items.slice(0, 2));
+const MORE_QUESTIONS = FAQ_GROUPS.flatMap((group) => group.items.slice(2));
+
+function FaqRow({ item }: { item: FaqItem }) {
+  return (
+    <li>
+      <details className="faq-item group">
+        <summary className="flex cursor-pointer list-none items-start justify-between gap-3 rounded-2xl px-3 py-3 text-sm font-semibold text-ink hover:bg-surface-subtle focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">
+          <span>{item.q}</span>
+          <ChevronDown
+            className="mt-0.5 h-4 w-4 shrink-0 text-ink-muted transition-transform group-open:rotate-180 motion-reduce:transition-none"
+            aria-hidden="true"
+          />
+        </summary>
+        <p className="px-3 pb-4 text-sm leading-relaxed text-ink-secondary">{item.a}</p>
+      </details>
+    </li>
+  );
+}
+
 export function FaqSection() {
   return (
     <section
       id="faq"
       aria-labelledby="faq-heading"
-      className="max-w-[1120px] mx-auto px-6 pt-10 sm:pt-14 pb-6 scroll-mt-20"
+      className="max-w-[1120px] mx-auto px-6 pt-8 sm:pt-10 pb-6 scroll-mt-20"
     >
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: faqJsonLd() }} />
-      <div className="max-w-2xl">
+      <div className="text-center max-w-2xl mx-auto">
         <p className="inline-flex items-center rounded-full bg-accent-soft px-3 py-1 text-xs font-semibold uppercase tracking-[0.14em] text-accent">
           Questions
         </p>
@@ -114,30 +135,29 @@ export function FaqSection() {
         </h2>
       </div>
 
-      <div className="mt-8 grid grid-cols-1 lg:grid-cols-3 gap-5">
-        {FAQ_GROUPS.map((group) => (
-          <div key={group.title} className="soft-card rounded-[24px] p-2 sm:p-3">
-            <h3 className="px-3 pt-3 pb-2 font-display text-lg font-semibold text-ink">
-              {group.title}
-            </h3>
-            <ul className="divide-y divide-line">
-              {group.items.map((item) => (
-                <li key={item.q}>
-                  <details className="faq-item group">
-                    <summary className="flex cursor-pointer list-none items-start justify-between gap-3 rounded-xl px-3 py-3 text-sm font-semibold text-ink hover:bg-surface-subtle focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">
-                      <span>{item.q}</span>
-                      <ChevronDown
-                        className="mt-0.5 h-4 w-4 shrink-0 text-ink-muted transition-transform group-open:rotate-180 motion-reduce:transition-none"
-                        aria-hidden="true"
-                      />
-                    </summary>
-                    <p className="px-3 pb-4 text-sm leading-relaxed text-ink-secondary">{item.a}</p>
-                  </details>
-                </li>
+      <div className="mt-7 max-w-3xl mx-auto soft-card rounded-3xl p-2 sm:p-3">
+        <ul className="divide-y divide-line">
+          {TOP_QUESTIONS.map((item) => (
+            <FaqRow key={item.q} item={item} />
+          ))}
+        </ul>
+        {MORE_QUESTIONS.length > 0 && (
+          <details className="group/more">
+            <summary className="mt-1 flex cursor-pointer list-none items-center justify-center gap-1.5 rounded-2xl px-3 py-3 text-sm font-semibold text-accent hover:bg-surface-subtle focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">
+              <span className="group-open/more:hidden">More questions</span>
+              <span className="hidden group-open/more:inline">Fewer questions</span>
+              <ChevronDown
+                className="h-4 w-4 transition-transform group-open/more:rotate-180 motion-reduce:transition-none"
+                aria-hidden="true"
+              />
+            </summary>
+            <ul className="divide-y divide-line border-t border-line">
+              {MORE_QUESTIONS.map((item) => (
+                <FaqRow key={item.q} item={item} />
               ))}
             </ul>
-          </div>
-        ))}
+          </details>
+        )}
       </div>
     </section>
   );
