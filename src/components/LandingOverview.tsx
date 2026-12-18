@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   ArrowRight,
   Check,
@@ -7,6 +7,8 @@ import {
 } from 'lucide-react';
 import { HeroMatchDemo } from './landing/HeroMatchDemo';
 import { FeatureTiles } from './landing/FeatureTiles';
+import { LiveNumbersRow } from './landing/LiveNumbersRow';
+import { QuickQuote } from './landing/QuickQuote';
 import {
   CardPayoutIcon,
   DoorKeyIcon,
@@ -99,6 +101,20 @@ export function LandingOverview({
     onScroll();
     window.addEventListener('scroll', onScroll, { passive: true });
     return () => window.removeEventListener('scroll', onScroll);
+  }, []);
+
+  // Phones: once the hero button scrolls away, keep one Get started button in reach.
+  const heroCtaRef = useRef<HTMLDivElement>(null);
+  const [showPhoneBar, setShowPhoneBar] = useState(false);
+  useEffect(() => {
+    const node = heroCtaRef.current;
+    if (!node || typeof IntersectionObserver === 'undefined') return;
+    const io = new IntersectionObserver(
+      ([entry]) => setShowPhoneBar(!entry.isIntersecting && entry.boundingClientRect.top < 0),
+      { threshold: 0 }
+    );
+    io.observe(node);
+    return () => io.disconnect();
   }, []);
 
   const startForAudience = () => {
@@ -329,7 +345,7 @@ export function LandingOverview({
                 : `Browse open cleaning jobs near you, claim the ones that fit your week, and keep ${cleanerKeepPct}% of each job plus all tips.`}
             </p>
 
-            <div className="pt-1 flex flex-wrap items-center gap-3">
+            <div ref={heroCtaRef} className="pt-1 flex flex-wrap items-center gap-3">
               <button
                 type="button"
                 onClick={startForAudience}
@@ -375,6 +391,8 @@ export function LandingOverview({
           </div>
         </div>
       </section>
+
+      <LiveNumbersRow />
 
       {/* One bento grid of glass tiles: small previews of what the app does */}
       <section aria-label="What LINX does" className="max-w-[1120px] mx-auto px-6 pt-2">
@@ -540,13 +558,15 @@ export function LandingOverview({
           </div>
           )}
         </div>
+
+        <QuickQuote role={audience} onStart={startForAudience} />
       </section>
 
       <FaqSection />
       </main>
 
       {/* Footer: who it is for, the company, and how to reach us */}
-      <footer className="border-t border-line pt-12 pb-8 mt-4 text-sm">
+      <footer className="border-t border-line pt-12 pb-28 sm:pb-8 mt-4 text-sm">
         <div className="max-w-[1160px] mx-auto px-6">
           <div className="grid gap-10 grid-cols-2 md:grid-cols-[1.4fr_1fr_1fr_1fr]">
             <div className="col-span-2 md:col-span-1 space-y-3">
@@ -685,6 +705,24 @@ export function LandingOverview({
           </div>
         </div>
       </footer>
+
+      {/* Phones only: one Get started button that stays at the bottom after the hero */}
+      <div
+        className={`sm:hidden fixed inset-x-0 bottom-0 z-30 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] bg-glass backdrop-blur-2xl border-t border-line-soft transition-transform duration-300 motion-reduce:transition-none ${
+          showPhoneBar && !mobileMenuOpen ? 'translate-y-0' : 'translate-y-full'
+        }`}
+        aria-hidden={!showPhoneBar || mobileMenuOpen}
+        inert={!showPhoneBar || mobileMenuOpen ? true : undefined}
+      >
+        <button
+          type="button"
+          onClick={startForAudience}
+          className="w-full inline-flex items-center justify-center gap-2 min-h-12 rounded-full bg-cta text-cta-ink text-sm font-semibold linx-cta-glow active:scale-[0.98] transition-transform cursor-pointer"
+        >
+          {isSignedIn ? (audience === 'cleaner' ? 'Browse jobs' : 'Find a cleaner') : 'Get started'}
+          <ArrowRight className="w-4 h-4" aria-hidden="true" />
+        </button>
+      </div>
 
       {legalModalTab && (
         <LegalDocumentsModal

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Check, Search } from 'lucide-react';
+import { Check, Search, ShieldCheck, Star } from 'lucide-react';
 import { FIELD_LIMITS } from '../../types/linx';
 import { CleanerKitIcon, HomeHostIcon } from './LinxIcons';
 import { LinxMark } from '../brand/LinxMark';
@@ -8,7 +8,8 @@ import { LinxMark } from '../brand/LinxMark';
  * The home page hero demo. A host browses cleaners near a rental and books one;
  * a cleaner browses open jobs nearby and claims one. A strip at the top shows
  * LINX joining the two sides. Sample data only: names, towns and prices are
- * made up, and the $170 turnover matches the sample used in BookingDemo.
+ * made up and labelled Sample, initials stand in for photos so no made-up
+ * person is shown as real, and the $170 turnover matches the sample used in BookingDemo.
  *
  * The first row slowly steps through its states (ask, waiting, confirmed).
  * Under reduced motion it holds on "confirmed". It pauses when off screen.
@@ -22,9 +23,9 @@ const JOB_PRICE = 170;
 const CLEANER_KEEPS = Math.round((JOB_PRICE * (100 - FIELD_LIMITS.flatCleanerFeePct)) / 100);
 
 const CLEANERS = [
-  { initials: 'SM', name: 'Sarah M.', where: 'Biddeford · 6 mi', detail: 'Turnovers, deep cleans', price: `$${JOB_PRICE}` },
-  { initials: 'JR', name: 'Jess R.', where: 'Saco · 8 mi', detail: 'Home cleans, turnovers', price: '$180' },
-  { initials: 'AL', name: 'Ana L.', where: 'Wells · 11 mi', detail: 'Turnovers, laundry', price: '$165' },
+  { initials: 'SM', name: 'Sarah M.', where: 'Biddeford · 6 mi', rating: '4.9', free: 'Available tomorrow', price: `$${JOB_PRICE}` },
+  { initials: 'JR', name: 'Jess R.', where: 'Saco · 8 mi', rating: '5.0', free: 'Available tomorrow', price: '$180' },
+  { initials: 'AL', name: 'Ana L.', where: 'Wells · 11 mi', rating: '4.8', free: 'Available Sunday', price: '$165' },
 ] as const;
 
 const HOST_STEPS = ['Find a cleaner', 'Book in a tap', 'Track the clean'] as const;
@@ -113,8 +114,8 @@ export function HeroMatchDemo({ role }: { role: HeroDemoRole }) {
           <span className="text-sm font-medium text-ink truncate">
             {isHost ? 'Cleaners near Kennebunk, ME' : 'Open jobs near Biddeford, ME'}
           </span>
-          <span className="ml-auto text-xs text-ink-muted whitespace-nowrap">
-            {isHost ? 'Turnover · Sat' : 'This week'}
+          <span className="ml-auto rounded-full border border-line px-2 py-0.5 text-xs font-medium text-ink-muted whitespace-nowrap">
+            Sample
           </span>
         </div>
 
@@ -123,7 +124,7 @@ export function HeroMatchDemo({ role }: { role: HeroDemoRole }) {
             const first = i === 0;
             const lead = 'initials' in row ? row.name : row.title;
             const sub = row.where;
-            const third = 'initials' in row ? row.detail : row.when;
+            const third = 'initials' in row ? null : row.when;
             const amount = 'initials' in row ? row.price : row.keep;
             return (
               <li
@@ -135,8 +136,9 @@ export function HeroMatchDemo({ role }: { role: HeroDemoRole }) {
                 }`}
               >
                 {'initials' in row ? (
-                  <span className="w-10 h-10 rounded-full bg-accent-soft text-accent text-sm font-semibold flex items-center justify-center shrink-0">
+                  <span className="relative w-10 h-10 rounded-full bg-gradient-to-br from-accent-soft to-surface-subtle text-accent text-sm font-semibold flex items-center justify-center shrink-0">
                     {row.initials}
+                    <ShieldCheck className="absolute -bottom-0.5 -right-0.5 w-4 h-4 rounded-full bg-surface-solid text-accent p-px" />
                   </span>
                 ) : (
                   <span className="w-10 h-10 rounded-xl bg-accent-soft text-accent flex items-center justify-center shrink-0">
@@ -147,14 +149,20 @@ export function HeroMatchDemo({ role }: { role: HeroDemoRole }) {
                   <p className="flex items-center gap-1.5 text-sm font-semibold text-ink">
                     <span className="truncate">{lead}</span>
                     {'initials' in row && (
-                      <span className="inline-flex items-center gap-0.5 rounded-full bg-accent-soft px-1.5 py-0.5 text-xs font-semibold text-accent whitespace-nowrap">
-                        <Check className="w-3 h-3" />
-                        ID checked
+                      <span className="inline-flex items-center rounded-full bg-accent-soft px-1.5 py-0.5 text-xs font-semibold text-accent whitespace-nowrap">
+                        {row.free}
                       </span>
                     )}
                   </p>
-                  <p className="text-xs text-ink-muted mt-0.5 truncate">
-                    {sub} · {third}
+                  <p className="flex items-center gap-1 text-xs text-ink-muted mt-0.5 min-w-0">
+                    {'initials' in row && (
+                      <>
+                        <Star className="w-3 h-3 text-accent fill-current shrink-0" />
+                        <span className="font-semibold text-ink-secondary">{row.rating}</span>
+                        <span>·</span>
+                      </>
+                    )}
+                    <span className="truncate">{third ? `${sub} · ${third}` : sub}</span>
                   </p>
                 </div>
                 <div className="text-right shrink-0">
@@ -224,7 +232,7 @@ export function HeroMatchDemo({ role }: { role: HeroDemoRole }) {
 
       <p className="sr-only">
         {isHost
-          ? `A sample of the LINX app: a host searches for cleaners near Kennebunk, Maine, sees three ID-checked cleaners with their prices, and books Sarah for a Saturday turnover at $${JOB_PRICE}.`
+          ? `A sample of the LINX app: a host searches for cleaners near Kennebunk, Maine, sees three sample ID-checked cleaners with ratings, prices and when each is available, and books Sarah for a Saturday turnover at $${JOB_PRICE}.`
           : `A sample of the LINX app: a cleaner browses open jobs near Biddeford, Maine, claims a Saturday turnover in Kennebunk, and keeps $${CLEANER_KEEPS} of the $${JOB_PRICE} job.`}
       </p>
     </div>

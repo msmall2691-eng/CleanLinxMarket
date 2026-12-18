@@ -88,6 +88,7 @@ import {
   runScheduledIcalSyncSweep,
   syncPropertyIcalOnBackend,
 } from './server/icalSyncService.ts';
+import { getPublicStats } from './server/publicStatsService.ts';
 import {
   assertAuthorizedAdmin,
   getAdminDashboardOverview,
@@ -383,6 +384,17 @@ export function createLinxApp(options: CreateLinxAppOptions = {}) {
         mediaStorage: getStorageReadiness().configured,
       },
     });
+  });
+
+  // Public home page numbers: real counts only, each hidden until it is big enough.
+  app.get('/api/public/stats', async (req: Request, res: Response) => {
+    if (!enforceRateLimit(validateIpLimiter, `ip:${getClientIp(req)}`, res, 'ip')) return;
+    res.set('Cache-Control', 'public, max-age=300');
+    try {
+      res.status(200).json(await getPublicStats(getAdminFirestore()));
+    } catch {
+      res.status(200).json({ turnoversDone: null, cleaners: null });
+    }
   });
 
   // Authenticated non-sensitive integration readiness + admin role discovery

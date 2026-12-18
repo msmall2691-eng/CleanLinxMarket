@@ -1,13 +1,13 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { useStaggerReveal } from '../../hooks/useScrollReveal';
 import { Check, Search } from 'lucide-react';
-import { FIELD_LIMITS, NEW_ENGLAND_LOCATIONS } from '../../types/linx';
+import { FIELD_LIMITS } from '../../types/linx';
 import {
   CalendarSyncIcon,
   DirectChatIcon,
   TownPinIcon,
 } from './LinxIcons';
-import { ServiceMap } from './ServiceMap';
+import { SouthernMaineGlowMap, SOUTHERN_MAINE_TOWNS } from './SouthernMaineGlowMap';
 
 /**
  * The home page bento grid: small, static previews of what the app does,
@@ -235,17 +235,17 @@ export function FeatureTiles({ role }: { role: Role }) {
       <div className="reveal-base col-span-2 soft-card soft-card-hover rounded-3xl p-4 sm:p-5 flex items-center gap-4">
         <div className="min-w-0 flex-1 space-y-1">
           <h3 className="font-display text-base sm:text-lg font-semibold text-ink leading-snug">
-            {NEW_ENGLAND_LOCATIONS.length} towns across New England
+            Local across southern Maine
           </h3>
           <p className="text-sm text-ink-secondary leading-snug">
-            {isHost ? 'Find cleaners by town and distance.' : 'Find jobs by town and distance.'}
+            {SOUTHERN_MAINE_TOWNS.length} towns from Kittery to Bath, and more across New England.
           </p>
           <p className="inline-flex items-center gap-1.5 pt-1 text-xs font-semibold text-accent">
             <TownPinIcon className="w-4 h-4" aria-hidden="true" />
-            Bar Harbor to Westport
+            {isHost ? 'Find cleaners by town' : 'Find jobs by town'}
           </p>
         </div>
-        <ServiceMap className="w-[36%] max-w-[120px] shrink-0" />
+        <SouthernMaineGlowMap className="w-[34%] max-w-[110px] shrink-0" />
       </div>
     </div>
   );
