@@ -1,4 +1,4 @@
-import { useId, useMemo, useState } from 'react';
+import { useEffect, useId, useMemo, useState } from 'react';
 import { Car, Check, Clock, MapPin, Route } from 'lucide-react';
 import { JOB_STATUS_LABELS, type Job, type JobStatus } from '../../types/linx';
 import { todayIsoDate } from '../../lib/ical';
@@ -111,6 +111,26 @@ export function DayRouteCard({ jobs, homeTown, onSelectJob }: DayRouteCardProps)
   const gradientId = useId().replace(/:/g, '');
   const routeJobs = useMemo(() => jobs.filter((j) => ROUTE_STATUSES.has(j.status)), [jobs]);
 
+  // Track the local day so a board left open overnight moves on to the new "Today".
+  const [todayIso, setTodayIso] = useState(() => todayIsoDate(0));
+  useEffect(() => {
+    const check = () => {
+      const next = todayIsoDate(0);
+      setTodayIso((prev) => (prev === next ? prev : next));
+    };
+    const timer = window.setInterval(check, 60_000);
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') check();
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    window.addEventListener('focus', check);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', onVisible);
+      window.removeEventListener('focus', check);
+    };
+  }, []);
+
   // Today plus any of the next six days that have cleans.
   const dayOptions = useMemo(() => {
     const options: { iso: string; label: string; count: number }[] = [];
@@ -122,9 +142,14 @@ export function DayRouteCard({ jobs, homeTown, onSelectJob }: DayRouteCardProps)
       }
     }
     return options;
-  }, [routeJobs]);
+    // todayIso is a dependency so the chips rebuild when the day changes.
+  }, [routeJobs, todayIso]);
 
   const [chosenIso, setChosenIso] = useState<string>(() => todayIsoDate(0));
+  // On a new day, go back to showing today.
+  useEffect(() => {
+    setChosenIso(todayIso);
+  }, [todayIso]);
   const selectedIso = dayOptions.some((d) => d.iso === chosenIso) ? chosenIso : dayOptions[0].iso;
 
   const stops = useMemo(
