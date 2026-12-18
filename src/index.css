@@ -750,6 +750,11 @@
 .hero-carousel-item:nth-child(3) { animation-delay: 10s; }
 .hero-carousel-item:nth-child(4) { animation-delay: 15s; }
 
+/* Live status chip inside each hero slide; it fades with its own photo. */
+.hero-status-chip {
+  z-index: 1;
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;

@@ -277,7 +277,7 @@ export function DayRouteCard({ jobs, homeTown, onSelectJob }: DayRouteCardProps)
                 <span>{d.label}</span>
                 {d.count > 0 && (
                   <span
-                    className={`font-mono tabular-nums text-[11px] ${active ? 'text-accent' : 'text-ink-muted'}`}
+                    className={`font-mono tabular-nums text-xs ${active ? 'text-accent' : 'text-ink-muted'}`}
                   >
                     {d.count}
                   </span>
@@ -411,22 +411,22 @@ export function DayRouteCard({ jobs, homeTown, onSelectJob }: DayRouteCardProps)
 
             <dl className="grid grid-cols-3 gap-2">
               <div className="rounded-2xl bg-surface-subtle border border-line-soft px-3 py-2.5">
-                <dt className="text-[11px] font-medium text-ink-muted">Cleans</dt>
+                <dt className="text-xs font-medium text-ink-muted">Cleans</dt>
                 <dd className="linx-kpi text-lg font-semibold text-ink leading-tight">{stops.length}</dd>
               </div>
               <div className="rounded-2xl bg-surface-subtle border border-line-soft px-3 py-2.5">
-                <dt className="text-[11px] font-medium text-ink-muted">Driving</dt>
+                <dt className="text-xs font-medium text-ink-muted">Driving</dt>
                 <dd className="linx-kpi text-lg font-semibold text-ink leading-tight">
                   {totals.driveMinutes > 0 ? `~${formatDurationMinutes(totals.driveMinutes)}` : '—'}
                 </dd>
                 {totals.unknownLegs > 0 && (
-                  <dd className="text-[11px] text-ink-muted leading-snug">
+                  <dd className="text-xs text-ink-muted leading-snug">
                     plus {totals.unknownLegs} we can't estimate
                   </dd>
                 )}
               </div>
               <div className="rounded-2xl px-3 py-2.5 border border-[var(--linx-warm-line,#F7B57A)] bg-[var(--linx-warm-soft,#FFE9D6)]">
-                <dt className="text-[11px] font-medium text-[var(--linx-warm-ink,#9A4A12)]">Take-home</dt>
+                <dt className="text-xs font-medium text-[var(--linx-warm-ink,#9A4A12)]">Take-home</dt>
                 <dd className="linx-kpi text-lg font-semibold text-[var(--linx-warm-ink,#9A4A12)] leading-tight">
                   {formatUsd(totals.pay)}
                 </dd>
@@ -511,7 +511,7 @@ export function DayRouteCard({ jobs, homeTown, onSelectJob }: DayRouteCardProps)
                         {s.job.propertyName ? ` · ${s.job.propertyName}` : ''}
                       </span>
                     </span>
-                    <span className="block text-[11px] text-ink-muted">
+                    <span className="block text-xs text-ink-muted">
                       {s.done ? 'Done' : JOB_STATUS_LABELS[s.job.status]} · about{' '}
                       {formatDurationMinutes(s.cleanMinutes)} to clean
                     </span>
