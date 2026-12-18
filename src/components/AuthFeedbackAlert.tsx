@@ -56,8 +56,8 @@ export function AuthFeedbackAlert({
     : 'bg-danger-soft text-danger';
 
   const detailSurfaceClasses = isWarning
-    ? 'bg-white/70 border-warning-line'
-    : 'bg-white/70 border-danger-line';
+    ? 'bg-surface-solid/70 border-warning-line'
+    : 'bg-surface-solid/70 border-danger-line';
 
   const mutedTextClasses = isWarning
     ? 'text-warning'
