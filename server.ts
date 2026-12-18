@@ -69,6 +69,7 @@ import {
   createCustomerBillingPortalSession,
   createJobPaymentCheckoutSession,
   createJobTipCheckoutSession,
+  confirmCheckoutSessionForHost,
   createSubscriptionCheckoutSession,
   getStripeReadiness,
   processVerifiedStripeWebhook,
@@ -1137,6 +1138,26 @@ export function createLinxApp(options: CreateLinxAppOptions = {}) {
       res.status(200).json(session);
     } catch (err: unknown) {
       handleBookingError(err, res, 'Unable to create Stripe tip checkout session.');
+    }
+  });
+
+  // The host lands back here from Stripe. Record the payment now instead of
+  // waiting on the webhook (which may be late, retrying, or not set up).
+  app.post('/api/payments/checkout/confirm', async (req: Request, res: Response) => {
+    if (!enforceRateLimit(mutateIpLimiter, `ip:${getClientIp(req)}`, res, 'ip')) return;
+    try {
+      const idToken = extractBearerToken(req);
+      if (!enforceRateLimit(mutateUserLimiter, `tok:${hashTokenKey(idToken)}`, res, 'user')) return;
+      const identity = await getBookingAdapter().verifyIdToken(idToken);
+      const body = (req.body || {}) as { sessionId?: string };
+      const result = await confirmCheckoutSessionForHost({
+        db: getAdminFirestore(),
+        uid: identity.uid,
+        sessionId: String(body.sessionId || ''),
+      });
+      res.status(200).json(result);
+    } catch (err: unknown) {
+      handleBookingError(err, res, 'Unable to confirm this payment right now.');
     }
   });
 
