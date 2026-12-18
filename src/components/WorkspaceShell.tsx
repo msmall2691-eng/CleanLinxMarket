@@ -4031,6 +4031,7 @@ export function WorkspaceShell({
             <SmsInboxModal
               isSignedIn={true}
               showSimulation={SMS_SIMULATION_ENABLED}
+              audience={activeView === 'cleaner' ? 'cleaner' : 'host'}
               prefs={smsPrefs}
               history={smsHistory}
               sampleJob={sampleSmsJob}

@@ -67,6 +67,7 @@ import {
   verifyAdminFirebaseIdToken,
   FirebaseAuthVerificationError,
 } from './firebaseAdmin.ts';
+import { queueCleanerWorkAlert } from './cleanerAlerts.ts';
 import {
   commitBackupReofferWithAdmin,
   describeExhaustedChain,
@@ -1061,7 +1062,16 @@ export class AdminMarketplaceAdapter implements MarketplaceAdapter {
   }
 
   async commitBackupReoffer(commit: BackupReofferCommit): Promise<'reoffered' | 'already_processed'> {
-    return commitBackupReofferWithAdmin(this.db, commit);
+    const outcome = await commitBackupReofferWithAdmin(this.db, commit);
+    if (outcome === 'reoffered') {
+      queueCleanerWorkAlert(() => this.db, {
+        cleanerId: commit.nextCleanerId,
+        jobId: commit.jobId,
+        kind: 'backup_request',
+        acceptanceExpiresAt: commit.acceptanceExpiresAt,
+      });
+    }
+    return outcome;
   }
 
   async commitCleanerDeclineBooking(params: {
@@ -2351,7 +2361,7 @@ export async function sendCustomerOfferOnBackend(
   idToken: string,
   adapter: MarketplaceAdapter,
   now: Date = new Date()
-): Promise<{ acceptanceExpiresAt: string }> {
+): Promise<{ acceptanceExpiresAt: string; cleanerId: string; offerAmount: number }> {
   const { identity } = await authenticateCaller(idToken, adapter, {
     requireRole: 'customer',
   });
@@ -2412,7 +2422,7 @@ export async function sendCustomerOfferOnBackend(
     },
   });
 
-  return { acceptanceExpiresAt };
+  return { acceptanceExpiresAt, cleanerId: bid.cleanerId, offerAmount: bid.bidAmount };
 }
 
 export async function cleanerAcceptBookingOnBackend(

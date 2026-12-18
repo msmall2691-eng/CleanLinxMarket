@@ -26,6 +26,7 @@ import {
   verifyAdminFirebaseIdToken,
   FirebaseAuthVerificationError,
 } from './firebaseAdmin.ts';
+import { queueCleanerWorkAlert } from './cleanerAlerts.ts';
 import type {
   ExpirationNotificationWrite,
   ExpirationSweepAdapter,
@@ -567,7 +568,16 @@ export class AdminExpirationAdapter implements ExpirationSweepAdapter {
   }
 
   async commitBackupReoffer(commit: BackupReofferCommit): Promise<'reoffered' | 'already_processed'> {
-    return commitBackupReofferWithAdmin(this.db, commit);
+    const outcome = await commitBackupReofferWithAdmin(this.db, commit);
+    if (outcome === 'reoffered') {
+      queueCleanerWorkAlert(() => this.db, {
+        cleanerId: commit.nextCleanerId,
+        jobId: commit.jobId,
+        kind: 'backup_request',
+        acceptanceExpiresAt: commit.acceptanceExpiresAt,
+      });
+    }
+    return outcome;
   }
 
   async listPendingAcceptanceJobs(scopeUid?: string): Promise<Job[]> {
