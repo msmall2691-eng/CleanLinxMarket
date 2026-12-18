@@ -13,6 +13,7 @@ import { LegacyRoleMigrationModal } from './components/LegacyRoleMigrationModal'
 import { isCleanerAccountRole } from './types/linx';
 import { trackFunnel } from './lib/analytics';
 import { isChunkLoadError, reloadOnceForNewVersion } from './lib/chunkReload';
+import { LinxMark } from './components/brand/LinxMark';
 
 // The workspace (and Google Maps) is a separate download, so the landing page opens faster.
 const loadWorkspace = () =>
@@ -170,12 +171,10 @@ function LinxAppShell() {
     return (
       <div className="min-h-screen bg-canvas flex items-center justify-center p-6">
         <div className="text-center space-y-3">
-          <div className="w-12 h-12 rounded-2xl bg-cta text-cta-ink linx-wordmark font-semibold text-2xl flex items-center justify-center mx-auto shadow-md">
-            L
-          </div>
+          <LinxMark className="w-12 h-12 mx-auto rounded-2xl shadow-md" />
           <div className="space-y-1">
             <p className="linx-wordmark text-xl font-semibold text-ink">
-              Linx
+              LINX
             </p>
             <p className="text-xs text-ink-muted">
               Loading your workspace...

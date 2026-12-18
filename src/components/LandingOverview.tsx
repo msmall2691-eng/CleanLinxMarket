@@ -33,6 +33,7 @@ import type { AuthErrorFeedback } from '../lib/authErrors';
 import { useScrollReveal, useStaggerReveal } from '../hooks/useScrollReveal';
 import { CountUp } from './landing/CountUp';
 import { FaqSection } from './landing/FaqSection';
+import { LinxMark } from './brand/LinxMark';
 
 const HERO_PHOTOS = [PHOTOS.roomKitchen, PHOTOS.roomLiving, PHOTOS.roomBathroom, PHOTOS.roomMudroom];
 
@@ -113,10 +114,10 @@ export function LandingOverview({
   const cleanerKeepPct = 100 - FIELD_LIMITS.flatCleanerFeePct;
 
   const decisionCard = useScrollReveal({ threshold: 0.1 });
-  const valuePillars = useStaggerReveal(4, 150);
+  const valuePillars = useStaggerReveal(4, 0);
   const howItWorks = useScrollReveal({ threshold: 0.1 });
   const community = useScrollReveal({ threshold: 0.12 });
-  const pricing = useStaggerReveal(3, 180);
+  const pricing = useStaggerReveal(3, 0);
 
   // After the pricing cards have faded in, drop their stagger delay so hover feels instant.
   const [pricingSettled, setPricingSettled] = useState(false);
@@ -167,7 +168,7 @@ export function LandingOverview({
   };
 
   return (
-    <div className="min-h-screen text-ink bg-canvas">
+    <div className="min-h-screen text-ink bg-canvas overflow-x-clip">
       <a href="#main" className="skip-link">
         Skip to main content
       </a>
@@ -188,15 +189,13 @@ export function LandingOverview({
             href="#top"
             className="inline-flex items-center gap-2.5 whitespace-nowrap shrink-0"
           >
-            <span
-              className={`rounded-xl bg-cta text-cta-ink linx-wordmark font-semibold text-base flex items-center justify-center shadow-xs transition-[width,height] duration-200 motion-reduce:transition-none ${
+            <LinxMark
+              className={`shadow-xs rounded-xl transition-[width,height] duration-200 motion-reduce:transition-none ${
                 scrolled ? 'w-8 h-8' : 'w-9 h-9'
               }`}
-            >
-              L
-            </span>
+            />
             <span className="linx-wordmark text-xl font-semibold text-ink">
-              Linx
+              LINX
             </span>
           </a>
 
@@ -333,14 +332,14 @@ export function LandingOverview({
         <div className="max-w-[1160px] mx-auto px-6 pt-10 pb-10 sm:pt-14 sm:pb-12 lg:pt-16 lg:pb-14 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
           <div className="lg:col-span-6 space-y-5">
             <p className="inline-flex items-center gap-2 rounded-full bg-accent-soft border border-accent-line/60 px-3.5 py-1.5 text-xs font-semibold uppercase tracking-[0.14em] text-accent">
-              <span aria-hidden="true" className="w-1.5 h-1.5 rounded-full bg-accent" />
+              <span aria-hidden="true" className="w-1.5 h-1.5 rounded-full bg-[var(--linx-warm)]" />
               The Cleaning Marketplace
             </p>
 
-            <h1 className="linx-hero-title text-[clamp(2.75rem,5.4vw,4.25rem)] leading-[0.98] font-semibold text-ink">
+            <h1 className="linx-hero-title text-[clamp(2.9rem,6vw,4.75rem)] leading-[0.96] font-extrabold text-ink">
               <span className="hero-word inline-block" style={{ animationDelay: '0.1s' }}>Cleaning,</span>
               <br />
-              <span className="hero-word inline-block text-accent" style={{ animationDelay: '0.35s' }}>connected.</span>
+              <span className="hero-word inline-block linx-hero-accent" style={{ animationDelay: '0.2s' }}>connected.</span>
             </h1>
 
             <p className="font-display text-lg sm:text-2xl font-semibold text-ink leading-snug">
@@ -356,7 +355,7 @@ export function LandingOverview({
                 <button
                   type="button"
                   onClick={() => onOpenPersona(defaultSignedInPersona)}
-                  className="inline-flex items-center gap-2.5 px-6 py-3.5 text-sm font-semibold text-cta-ink bg-cta hover:bg-cta-hover rounded-full shadow-[0_12px_30px_-10px_rgba(11,18,32,0.4)] active:scale-[0.98] transition-all whitespace-nowrap cursor-pointer"
+                  className="inline-flex items-center gap-2.5 px-6 py-3.5 text-sm font-semibold text-cta-ink bg-cta hover:bg-cta-hover rounded-full linx-cta-glow active:scale-[0.98] transition-all whitespace-nowrap cursor-pointer"
                 >
                   <span>Open Your Workspace</span>
                   <ArrowRight className="w-4 h-4" aria-hidden="true" />
@@ -366,7 +365,7 @@ export function LandingOverview({
                   <button
                     type="button"
                     onClick={() => onOpenAuthModal('signup', 'residential')}
-                    className="inline-flex items-center gap-2.5 px-6 py-3.5 text-sm font-semibold text-cta-ink bg-cta hover:bg-cta-hover rounded-full shadow-[0_12px_30px_-10px_rgba(11,18,32,0.4)] active:scale-[0.98] transition-all whitespace-nowrap cursor-pointer"
+                    className="inline-flex items-center gap-2.5 px-6 py-3.5 text-sm font-semibold text-cta-ink bg-cta hover:bg-cta-hover rounded-full linx-cta-glow active:scale-[0.98] transition-all whitespace-nowrap cursor-pointer"
                   >
                     <span>I need a cleaner</span>
                     <ArrowRight className="w-4 h-4" aria-hidden="true" />
@@ -441,7 +440,7 @@ export function LandingOverview({
                 </div>
               </div>
               <figcaption className="sr-only">
-                A short demo of the Linx app: a host picks Sarah, a cleaner eligible for
+                A short demo of the LINX app: a host picks Sarah, a cleaner eligible for
                 instant booking, for a Saturday turnover at a sample cottage, and the booking
                 is confirmed at $170.
               </figcaption>
@@ -470,7 +469,7 @@ export function LandingOverview({
       </section>
 
       {/* Trust strip: what the app actually does to keep both sides safe */}
-      <section aria-label="Why people trust Linx" className="max-w-[1120px] mx-auto px-6 pb-6 sm:pb-8">
+      <section aria-label="Why people trust LINX" className="max-w-[1120px] mx-auto px-6 pb-6 sm:pb-8">
         <ul className="soft-card rounded-3xl grid grid-cols-2 lg:grid-cols-4 divide-line-soft lg:divide-x">
           {TRUST_POINTS.map((point) => (
             <li key={point.title} className="flex items-start gap-3 px-4 py-4 sm:px-5">
@@ -499,7 +498,7 @@ export function LandingOverview({
               id="choose-path-heading"
               className="font-display text-2xl sm:text-[28px] font-semibold text-ink"
             >
-              What brings you to Linx?
+              What brings you to LINX?
             </h2>
             <p className="text-sm text-ink-muted">
               Pick one and the page below will fit you.
@@ -590,9 +589,9 @@ export function LandingOverview({
           >
             <p className="text-sm text-ink-secondary">
               {audience === 'cleaner'
-                ? 'Showing how Linx works for cleaners.'
+                ? 'Showing how LINX works for cleaners.'
                 : audience === 'host'
-                  ? 'Showing how Linx works for homeowners and hosts.'
+                  ? 'Showing how LINX works for homeowners and hosts.'
                   : ''}{' '}
               <button
                 type="button"
@@ -627,7 +626,7 @@ export function LandingOverview({
       </section>
 
       {/* Feature cards */}
-      <section aria-label="Why Linx" className="max-w-[1120px] mx-auto px-6 pt-6 sm:pt-8">
+      <section aria-label="Why LINX" className="max-w-[1120px] mx-auto px-6 pt-6 sm:pt-8">
         <div ref={valuePillars.ref} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           {[
             { icon: IdShieldIcon, title: 'Clear Verification', desc: 'Separate ID, background, and insurance checks—plus locked door codes.' },
@@ -641,7 +640,7 @@ export function LandingOverview({
               style={{ transitionDelay: `${valuePillars.delays[i]}ms` }}
             >
             <div className="soft-card soft-card-hover h-full rounded-3xl p-5 sm:p-6 flex flex-row sm:flex-col items-start gap-4 sm:gap-3">
-              <span className="w-11 h-11 rounded-2xl bg-accent-soft text-accent flex items-center justify-center shrink-0">
+              <span className={`w-11 h-11 rounded-2xl flex items-center justify-center shrink-0 ${i === 1 ? 'bg-[var(--linx-warm-soft)] text-[var(--linx-warm-ink)]' : 'bg-accent-soft text-accent'}`}>
                 <pillar.icon className="w-5 h-5" aria-hidden="true" />
               </span>
               <div className="space-y-1.5 sm:space-y-2">
@@ -660,7 +659,7 @@ export function LandingOverview({
 
       {/* In practice: a turnover day on the calendar, and the towns on Linx */}
       <section
-        aria-label="How Linx fits your week"
+        aria-label="How LINX fits your week"
         className="max-w-[1120px] mx-auto px-6 pt-4 sm:pt-6"
       >
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
@@ -674,7 +673,7 @@ export function LandingOverview({
                 Every checkout lines up with a clean.
               </h2>
               <p className="text-sm sm:text-[15px] text-ink-secondary leading-relaxed max-w-[52ch]">
-                Sync your booking calendar and Linx finds the gap between guests, so each clean
+                Sync your booking calendar and LINX finds the gap between guests, so each clean
                 fits before the next check-in.
               </p>
             </div>
@@ -690,7 +689,7 @@ export function LandingOverview({
             <div className="space-y-2">
               <p className="inline-flex items-center gap-1.5 rounded-full bg-accent-soft px-3 py-1 text-xs font-semibold text-accent">
                 <TownPinIcon className="w-3.5 h-3.5" />
-                Where Linx works
+                Where LINX works
               </p>
               <h2 className="font-display text-2xl sm:text-[28px] leading-tight font-semibold text-ink">
                 {NEW_ENGLAND_LOCATIONS.length} towns across New England.
@@ -712,7 +711,7 @@ export function LandingOverview({
       >
         <div className="text-center max-w-xl mx-auto space-y-3">
           <p className="inline-flex items-center rounded-full bg-accent-soft px-3 py-1 text-xs font-semibold uppercase tracking-[0.14em] text-accent">
-            How Linx Works
+            How LINX Works
           </p>
           <h2 className="font-display text-3xl sm:text-4xl font-semibold text-ink">
             {audience === 'host'
@@ -862,7 +861,7 @@ export function LandingOverview({
             </h2>
 
             <p className="text-[15px] sm:text-base text-ink-secondary leading-relaxed max-w-[46ch]">
-              Whether you’re booking regular home care, automating short-term rental turnovers with Airbnb &amp; iCal sync, or running your own independent cleaning business, Linx keeps schedules, access codes, and payouts in one place.
+              Whether you’re booking regular home care, automating short-term rental turnovers with Airbnb &amp; iCal sync, or running your own independent cleaning business, LINX keeps schedules, access codes, and payouts in one place.
             </p>
 
             <div className="pt-1 flex flex-wrap items-center gap-3">
@@ -906,10 +905,10 @@ export function LandingOverview({
             Transparent Economics
           </p>
           <h2 className="font-display text-3xl sm:text-4xl font-semibold text-ink">
-            Independent work. Transparent platform fees. Direct connections.
+            Simple, clear pricing.
           </h2>
           <p className="text-[15px] text-ink-secondary">
-            Clear separation between optional software subscriptions and per-booking fees—no hidden agency markups.
+            A flat fee per booking or an optional monthly plan, and no hidden agency markups.
           </p>
         </div>
 
@@ -980,7 +979,7 @@ export function LandingOverview({
             />
             <div className="relative space-y-5">
               <div className="space-y-2">
-                <p className="inline-flex rounded-full bg-white/10 border border-white/15 px-3 py-1 text-xs font-semibold text-[#7DD3FC]">Short-Term Rental Add-On</p>
+                <p className="inline-flex rounded-full bg-white/10 border border-white/15 px-3 py-1 text-xs font-semibold text-[var(--linx-warm-line)]">Short-Term Rental Add-On</p>
                 <p className="text-sm text-slate-300">
                   Host software subscription · $0 booking fees
                 </p>
@@ -993,11 +992,11 @@ export function LandingOverview({
               </p>
               <ul className="space-y-2.5 text-sm text-slate-200 border-t border-white/10 pt-5">
                 <li className="flex items-start gap-2.5">
-                  <Check className="w-4 h-4 text-[#7DD3FC] shrink-0 mt-0.5" aria-hidden="true" />
+                  <Check className="w-4 h-4 text-[var(--linx-warm-line)] shrink-0 mt-0.5" aria-hidden="true" />
                   <span>Replaces per-booking host fees—$0 booking surcharge on synced turnovers</span>
                 </li>
                 <li className="flex items-start gap-2.5">
-                  <Check className="w-4 h-4 text-[#7DD3FC] shrink-0 mt-0.5" aria-hidden="true" />
+                  <Check className="w-4 h-4 text-[var(--linx-warm-line)] shrink-0 mt-0.5" aria-hidden="true" />
                   <span>Airbnb/VRBO iCal &amp; Google Calendar auto-sync, locked door codes &amp; SMS alerts included</span>
                 </li>
               </ul>
@@ -1067,87 +1066,141 @@ export function LandingOverview({
       <FaqSection />
       </main>
 
-      {/* Quiet Footer */}
-      <footer className="border-t border-line py-8 mt-4">
-        <div className="max-w-[1160px] mx-auto px-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 text-xs text-ink-muted">
-          <p className="linx-wordmark text-sm font-semibold text-ink">
-            Linx{' '}
-            <span className="font-sans font-normal tracking-normal text-ink-muted">
-              · New England Cleaning Marketplace
-            </span>
-          </p>
-          <div className="flex flex-wrap items-center gap-6 font-medium">
-            <button
-              type="button"
-              onClick={() =>
-                isSignedIn
-                  ? onOpenPersona('residential')
-                  : onOpenAuthModal('signup', 'residential')
-              }
-              className="hover:text-ink transition-colors cursor-pointer whitespace-nowrap"
-            >
-              {isSignedIn ? 'Need Cleaning' : 'Find a Cleaner'}
-            </button>
-            <button
-              type="button"
-              onClick={() =>
-                isSignedIn
-                  ? onOpenPersona('str_host')
-                  : onOpenAuthModal('signup', 'str_host')
-              }
-              className="hover:text-ink transition-colors cursor-pointer whitespace-nowrap"
-            >
-              Short-Term Rentals
-            </button>
-            <button
-              type="button"
-              onClick={() =>
-                isSignedIn
-                  ? onOpenPersona('cleaner')
-                  : onOpenAuthModal('signup', 'cleaner')
-              }
-              className="hover:text-ink transition-colors cursor-pointer whitespace-nowrap"
-            >
-              Cleaners
-            </button>
-            <a href="#faq" className="hover:text-ink transition-colors whitespace-nowrap">
-              FAQ
-            </a>
-            <button
-              type="button"
-              onClick={() => setLegalModalTab('terms')}
-              className="hover:text-ink transition-colors cursor-pointer whitespace-nowrap"
-            >
-              Terms
-            </button>
-            <button
-              type="button"
-              onClick={() => setLegalModalTab('privacy')}
-              className="hover:text-ink transition-colors cursor-pointer whitespace-nowrap"
-            >
-              Privacy
-            </button>
-            <button
-              type="button"
-              onClick={() => setLegalModalTab('contractor')}
-              className="hover:text-ink transition-colors cursor-pointer whitespace-nowrap"
-            >
-              Contractor Policy
-            </button>
-            <button
-              type="button"
-              onClick={() => setLegalModalTab('cancellation')}
-              className="hover:text-ink transition-colors cursor-pointer whitespace-nowrap"
-            >
-              Cancellations
-            </button>
+      {/* Footer: who it is for, the company, and how to reach us */}
+      <footer className="border-t border-line pt-12 pb-8 mt-4 text-sm">
+        <div className="max-w-[1160px] mx-auto px-6">
+          <div className="grid gap-10 grid-cols-2 md:grid-cols-[1.4fr_1fr_1fr_1fr]">
+            <div className="col-span-2 md:col-span-1 space-y-3">
+              <a href="#top" className="inline-flex items-center gap-2.5">
+                <LinxMark className="w-8 h-8 rounded-xl" />
+                <span className="linx-wordmark text-lg font-semibold text-ink">LINX</span>
+              </a>
+              <p className="text-ink-muted max-w-xs leading-relaxed">
+                The cleaning marketplace for New England homes and short-term rentals.
+              </p>
+              <p className="text-ink-muted">
+                Questions?{' '}
+                <a
+                  href="mailto:msmall2691@gmail.com"
+                  className="text-ink font-medium hover:text-accent transition-colors"
+                >
+                  Email us
+                </a>
+              </p>
+            </div>
+
+            <nav aria-label="For hosts and homeowners" className="space-y-3">
+              <p className="text-xs font-semibold uppercase tracking-wider text-ink">For hosts</p>
+              <ul className="space-y-2 text-ink-muted">
+                <li>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      isSignedIn ? onOpenPersona('residential') : onOpenAuthModal('signup', 'residential')
+                    }
+                    className="hover:text-ink transition-colors cursor-pointer text-left"
+                  >
+                    {isSignedIn ? 'Need cleaning' : 'Find a cleaner'}
+                  </button>
+                </li>
+                <li>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      isSignedIn ? onOpenPersona('str_host') : onOpenAuthModal('signup', 'str_host')
+                    }
+                    className="hover:text-ink transition-colors cursor-pointer text-left"
+                  >
+                    Short-term rentals
+                  </button>
+                </li>
+                <li>
+                  <a href="#how-it-works" className="hover:text-ink transition-colors">
+                    How it works
+                  </a>
+                </li>
+                <li>
+                  <a href="#pricing" className="hover:text-ink transition-colors">
+                    Pricing
+                  </a>
+                </li>
+              </ul>
+            </nav>
+
+            <nav aria-label="For cleaners" className="space-y-3">
+              <p className="text-xs font-semibold uppercase tracking-wider text-ink">For cleaners</p>
+              <ul className="space-y-2 text-ink-muted">
+                <li>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      isSignedIn ? onOpenPersona('cleaner') : onOpenAuthModal('signup', 'cleaner')
+                    }
+                    className="hover:text-ink transition-colors cursor-pointer text-left"
+                  >
+                    {isSignedIn ? 'Cleaner workspace' : 'Join as a cleaner'}
+                  </button>
+                </li>
+                <li>
+                  <button
+                    type="button"
+                    onClick={() => setLegalModalTab('contractor')}
+                    className="hover:text-ink transition-colors cursor-pointer text-left"
+                  >
+                    Contractor policy
+                  </button>
+                </li>
+                <li>
+                  <a href="#faq" className="hover:text-ink transition-colors">
+                    FAQ
+                  </a>
+                </li>
+              </ul>
+            </nav>
+
+            <nav aria-label="Company" className="space-y-3">
+              <p className="text-xs font-semibold uppercase tracking-wider text-ink">Company</p>
+              <ul className="space-y-2 text-ink-muted">
+                <li>
+                  <button
+                    type="button"
+                    onClick={() => setLegalModalTab('terms')}
+                    className="hover:text-ink transition-colors cursor-pointer text-left"
+                  >
+                    Terms
+                  </button>
+                </li>
+                <li>
+                  <button
+                    type="button"
+                    onClick={() => setLegalModalTab('privacy')}
+                    className="hover:text-ink transition-colors cursor-pointer text-left"
+                  >
+                    Privacy
+                  </button>
+                </li>
+                <li>
+                  <button
+                    type="button"
+                    onClick={() => setLegalModalTab('cancellation')}
+                    className="hover:text-ink transition-colors cursor-pointer text-left"
+                  >
+                    Cancellations
+                  </button>
+                </li>
+              </ul>
+            </nav>
+          </div>
+
+          <div className="mt-10 pt-6 border-t border-line flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs text-ink-muted">
+            <p>© {new Date().getFullYear()} LINX. Made in Maine.</p>
             {!isSignedIn && (
               <button
                 type="button"
                 onClick={() => onOpenAuthModal('signup')}
-                className="text-ink font-semibold hover:text-accent transition-colors cursor-pointer whitespace-nowrap"
+                className="text-ink font-semibold hover:text-accent transition-colors cursor-pointer"
               >
-                Create Account
+                Create an account
               </button>
             )}
           </div>

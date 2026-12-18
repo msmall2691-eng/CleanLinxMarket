@@ -588,7 +588,7 @@ export function JobDetailPanel({
     try {
       await sendJobTip(job.id, amount, note, job);
       setActionNotice(
-        `Sent $${amount.toFixed(2)} direct tip to ${job.assignedCleanerName || 'your cleaner'} ($0 Linx fee).`
+        `Sent $${amount.toFixed(2)} direct tip to ${job.assignedCleanerName || 'your cleaner'} ($0 LINX fee).`
       );
       onJobUpdated();
     } catch (err) {

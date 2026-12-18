@@ -88,7 +88,7 @@ function MonthlyStatusTooltip({
         )}
 
         <div className="flex items-center justify-between gap-4 pt-1 border-t border-line-soft">
-          <span className="text-ink-muted">Gross · 10% Linx fee</span>
+          <span className="text-ink-muted">Gross · 10% LINX fee</span>
           <span className="font-mono tabular-nums text-ink">
             {formatUsd(point.grossTotal)} · -{formatUsd(point.feeTotal)}
           </span>
@@ -456,7 +456,7 @@ export function CleanerEarningsCharts({
               </h2>
               <p className="text-xs text-ink-muted mt-0.5">
                 {metric === 'net'
-                  ? 'Net take-home after 10% Linx fee + 100% tips · Click a bar to filter'
+                  ? 'Net take-home after 10% LINX fee + 100% tips · Click a bar to filter'
                   : 'Gross agreed totals before fees · Click a bar to filter'}
               </p>
             </div>

@@ -104,7 +104,7 @@ export function CleanerCertificationsModal({
 
           <p className="text-xs text-ink-secondary leading-relaxed">
             Cleaners can list specialized training areas to help customers understand their background. These selections are{' '}
-            <strong className="font-semibold text-ink">self-reported</strong> and are not independently verified by Linx until third-party credential verification is connected.
+            <strong className="font-semibold text-ink">self-reported</strong> and are not independently verified by LINX until third-party credential verification is connected.
           </p>
 
           <div className="space-y-4">

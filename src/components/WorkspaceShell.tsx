@@ -166,6 +166,7 @@ import { getOnboardingStep } from '../lib/onboarding';
 import { HostSetupScreen } from './onboarding/HostSetupScreen';
 import { CleanerSetupScreen } from './onboarding/CleanerSetupScreen';
 import { GettingStartedChecklist } from './onboarding/GettingStartedChecklist';
+import { LinxMark } from './brand/LinxMark';
 
 export type WorkspacePersona = 'str_host' | 'residential' | 'cleaner';
 export type WorkspaceLaunchAction =
@@ -443,7 +444,7 @@ export function WorkspaceShell({
       /* storage unavailable: hide for this visit only */
     }
   }, [uid]);
-  const displayName = userAccount?.displayName || user?.displayName || 'Linx Member';
+  const displayName = userAccount?.displayName || user?.displayName || 'LINX Member';
   const cleanerProfile = firestoreCleanerProfile;
 
   useEffect(() => {
@@ -1627,7 +1628,7 @@ export function WorkspaceShell({
           );
         } else if (options?.force) {
           setGcalAutoSyncBanner(
-            'Google Calendar checked — all upcoming turnovers are already scheduled in Linx.'
+            'Google Calendar checked — all upcoming turnovers are already scheduled in LINX.'
           );
         }
       } catch (err) {
@@ -1894,8 +1895,8 @@ export function WorkspaceShell({
               id: 'verify',
               label: 'Upload your ID',
               hint: cleanerProfile?.idReviewPending
-                ? 'Sent. Linx is reviewing your ID now.'
-                : 'Hosts can book you once Linx approves your government ID.',
+                ? 'Sent. LINX is reviewing your ID now.'
+                : 'Hosts can book you once LINX approves your government ID.',
               done: Boolean(cleanerProfile?.idVerified),
               action: openIdVerification,
             },
@@ -1962,15 +1963,13 @@ export function WorkspaceShell({
               onClick={onReturnHome}
               className="inline-flex items-center gap-2 hover:opacity-85 transition-opacity whitespace-nowrap shrink-0 cursor-pointer"
             >
-              <span
-                className={`rounded-xl bg-cta text-cta-ink linx-wordmark font-semibold text-base flex items-center justify-center shadow-xs transition-[width,height] duration-200 motion-reduce:transition-none ${
+              <LinxMark
+                className={`shadow-xs rounded-xl transition-[width,height] duration-200 motion-reduce:transition-none ${
                   headerScrolled ? 'w-8 h-8' : 'w-9 h-9'
                 }`}
-              >
-                L
-              </span>
+              />
               <span className="linx-wordmark text-xl font-semibold text-ink">
-                Linx
+                LINX
               </span>
             </button>
 
@@ -2130,7 +2129,7 @@ export function WorkspaceShell({
                   <button
                     type="button"
                     onClick={() => setShowAdminModal(true)}
-                    title="Linx Operations Console"
+                    title="LINX Operations Console"
                     className="inline-flex items-center gap-1.5 h-9 px-3 text-xs font-semibold text-accent bg-accent-soft border border-accent-line rounded-full hover:bg-cta hover:text-cta-ink transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                   >
                     <ShieldCheck className="w-3.5 h-3.5" aria-hidden="true" />
@@ -3499,7 +3498,7 @@ export function WorkspaceShell({
                                     </>
                                   ) : (
                                     <>
-                                      <span className="font-sans">New on Linx</span>
+                                      <span className="font-sans">New on LINX</span>
                                       <span aria-hidden="true">·</span>
                                     </>
                                   )}

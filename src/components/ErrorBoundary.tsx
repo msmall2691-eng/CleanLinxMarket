@@ -49,7 +49,7 @@ export class ErrorBoundary extends React.Component<
               {this.state.isQuotaError
                 ? 'Daily database quota reached'
                 : this.state.isUpdateError
-                  ? 'Linx was just updated'
+                  ? 'LINX was just updated'
                   : 'Something went wrong on this screen'}
             </h1>
             <p className="text-sm text-ink-secondary leading-relaxed">
@@ -76,9 +76,9 @@ export class ErrorBoundary extends React.Component<
             <button
               type="button"
               onClick={() => window.location.reload()}
-              className="px-5 py-2.5 text-sm font-semibold text-cta-ink bg-cta rounded-xl hover:bg-[#1E293B] active:scale-[0.98] transition-all cursor-pointer"
+              className="px-5 py-2.5 text-sm font-semibold text-cta-ink bg-cta rounded-xl hover:bg-cta-hover active:scale-[0.98] transition-all cursor-pointer"
             >
-              Reload Linx
+              Reload LINX
             </button>
           </div>
         </div>

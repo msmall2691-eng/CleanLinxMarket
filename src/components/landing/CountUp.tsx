@@ -39,7 +39,8 @@ export function CountUp({ end, duration = 1100, prefix = '', suffix = '' }: Coun
         observer.disconnect();
         const startTime = performance.now();
         const tick = (now: number) => {
-          const progress = Math.min((now - startTime) / duration, 1);
+          // The frame time can be a little earlier than startTime, so never go below 0.
+          const progress = Math.min(Math.max((now - startTime) / duration, 0), 1);
           const eased = 1 - Math.pow(1 - progress, 3);
           setValue(Math.round(eased * end));
           if (progress < 1) frame = requestAnimationFrame(tick);
