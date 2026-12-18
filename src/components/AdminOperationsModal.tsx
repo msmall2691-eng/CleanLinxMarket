@@ -178,7 +178,7 @@ export function AdminOperationsModal({ onClose }: AdminOperationsModalProps) {
       role="dialog"
       aria-modal="true"
       aria-label="Linx Platform Operations Console"
-      className="fixed inset-0 z-50 bg-[#050912]/60 backdrop-blur-md flex items-center justify-center p-4"
+      className="fixed inset-0 z-50 linx-scrim flex items-center justify-center p-4"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}

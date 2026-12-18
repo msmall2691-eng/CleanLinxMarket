@@ -45,7 +45,7 @@ export function LegacyRoleMigrationModal({
       role="dialog"
       aria-modal="true"
       aria-labelledby="legacy-role-migration-title"
-      className="fixed inset-0 z-[70] bg-[#050912]/70 backdrop-blur-md flex items-center justify-center p-4 overflow-y-auto"
+      className="fixed inset-0 z-[70] linx-scrim flex items-center justify-center p-4 overflow-y-auto"
     >
       <div className="glass-modal rounded-3xl w-full max-w-lg overflow-hidden my-auto">
         <div className="px-6 pt-6 pb-4 border-b border-line-soft space-y-1.5">

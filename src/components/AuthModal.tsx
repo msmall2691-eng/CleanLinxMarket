@@ -165,7 +165,7 @@ export function AuthModal({
       role="dialog"
       aria-modal="true"
       aria-label={mode === 'signup' ? 'Create your Linx account' : 'Sign in to Linx'}
-      className="fixed inset-0 z-50 bg-[#050912]/55 backdrop-blur-md flex items-center justify-center p-4"
+      className="fixed inset-0 z-50 linx-scrim flex items-center justify-center p-4"
       onClick={(e) => {
         if (e.target === e.currentTarget && !signingIn) onClose();
       }}

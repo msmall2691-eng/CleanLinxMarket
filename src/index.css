@@ -525,6 +525,17 @@
   box-shadow: 0 28px 72px -18px rgba(4, 9, 20, 0.38), inset 0 1px 0 var(--linx-glass-highlight);
 }
 
+/* One backdrop behind every pop-up. A fixed dark tint, so it reads the same in light and dark themes. */
+.linx-scrim {
+  background-color: rgba(5, 9, 18, 0.55);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+
+.dark .linx-scrim {
+  background-color: rgba(2, 4, 10, 0.7);
+}
+
 .linx-hero-title {
   font-family: var(--font-display);
   letter-spacing: var(--linx-hero-tracking);

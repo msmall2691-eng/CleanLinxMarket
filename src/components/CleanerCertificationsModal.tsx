@@ -61,15 +61,15 @@ export function CleanerCertificationsModal({
       role="dialog"
       aria-modal="true"
       aria-label="Cleaner Specialized Training & Certifications"
-      className="fixed inset-0 z-50 bg-black/75 backdrop-blur-md flex items-center justify-center p-4 sm:p-6 overflow-y-auto"
+      className="fixed inset-0 z-50 linx-scrim flex items-center justify-center p-4 sm:p-6 overflow-y-auto"
       onClick={onClose}
     >
       <div
-        className="relative w-full max-w-2xl bg-surface-solid rounded-3xl overflow-hidden border border-line shadow-2xl flex flex-col my-auto max-h-[90vh]"
+        className="relative w-full max-w-2xl glass-modal rounded-3xl overflow-hidden flex flex-col my-auto max-h-[90vh]"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Modal Header */}
-        <div className="px-6 py-5 border-b border-line flex items-center justify-between bg-surface-subtle">
+        <div className="px-6 py-5 border-b border-line-soft flex items-center justify-between">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-2xl bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 flex items-center justify-center">
               <Award className="w-5 h-5" aria-hidden="true" />
@@ -87,10 +87,10 @@ export function CleanerCertificationsModal({
           <button
             type="button"
             onClick={onClose}
-            className="p-2 text-ink-muted hover:text-ink rounded-full hover:bg-surface-muted transition-colors cursor-pointer"
+            className="p-2 text-ink-muted hover:text-ink rounded-xl hover:bg-surface-muted transition-colors cursor-pointer"
             aria-label="Close certifications modal"
           >
-            <X className="w-5 h-5" aria-hidden="true" />
+            <X className="w-4 h-4" aria-hidden="true" />
           </button>
         </div>
 

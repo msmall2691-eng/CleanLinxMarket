@@ -59,7 +59,7 @@ export function AccountRoleModal({
       role="dialog"
       aria-modal="true"
       aria-label="Account settings"
-      className="fixed inset-0 z-50 bg-[#050912]/60 backdrop-blur-md flex items-center justify-center p-4"
+      className="fixed inset-0 z-50 linx-scrim flex items-center justify-center p-4"
       onClick={(e) => {
         if (e.target === e.currentTarget && !saving) onClose();
       }}
@@ -76,7 +76,7 @@ export function AccountRoleModal({
             type="button"
             onClick={onClose}
             aria-label="Close account settings"
-            className="p-2 text-ink-muted hover:text-ink rounded-xl hover:bg-surface-muted cursor-pointer"
+            className="p-2 text-ink-muted hover:text-ink rounded-xl hover:bg-surface-muted transition-colors cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>

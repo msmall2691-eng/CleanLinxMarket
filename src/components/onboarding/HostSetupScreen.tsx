@@ -56,12 +56,12 @@ export function HostSetupScreen({ hostId, hostName, onDone, setHostType }: HostS
       <div className="mb-8">
         <OnboardingProgress persona="host" current={2} />
       </div>
-      <h2 className="text-2xl font-semibold text-ink mb-2">Set up your first property</h2>
+      <h2 className="font-display text-2xl font-bold tracking-tight text-ink mb-2">Set up your first property</h2>
       <p className="text-sm text-ink-secondary mb-8">
         Tell us about the place you need cleaned. You can add details like street address later.
       </p>
 
-      <form onSubmit={handleSave} className="space-y-5">
+      <form onSubmit={handleSave} className="soft-card rounded-3xl p-6 space-y-5">
         <div>
           <label className="block text-xs font-semibold text-ink-secondary mb-1">Property type</label>
           <select
@@ -137,7 +137,7 @@ export function HostSetupScreen({ hostId, hostName, onDone, setHostType }: HostS
         </div>
 
         {error && (
-          <p className="text-sm text-red-600 bg-red-50 rounded-xl px-4 py-2">{error}</p>
+          <p className="text-sm text-red-600 dark:text-red-400 bg-red-500/10 border border-red-500/20 rounded-xl px-4 py-2">{error}</p>
         )}
 
         <button
