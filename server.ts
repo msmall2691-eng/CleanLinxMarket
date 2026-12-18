@@ -1481,7 +1481,13 @@ async function startServer() {
     if (fs.existsSync(path.join(distDir, 'index.html'))) {
       app.use(createStaticAssetMiddleware(distDir));
       app.use(express.static(distDir));
+      // A file from an older deploy is gone: answer 404, not the HTML page,
+      // so the browser reports a load error and the app can reload itself.
+      app.use('/assets', (_req: Request, res: Response) => {
+        res.status(404).end();
+      });
       app.get('*', (_req: Request, res: Response) => {
+        res.setHeader('Cache-Control', 'no-cache');
         res.sendFile(path.join(distDir, 'index.html'));
       });
     }

@@ -37,7 +37,7 @@ export function getStripeClient(): Stripe {
     throw new InstantBookingError(
       503,
       'STRIPE_NOT_CONFIGURED',
-      'Live Stripe payments are not configured yet on this server. Set STRIPE_SECRET_KEY in Cloud Run environment variables to enable card checkout and payouts.'
+      "Card payments aren't turned on yet. Please try again later."
     );
   }
   if (!cachedStripe || cachedStripeKey !== key) {

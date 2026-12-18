@@ -1,10 +1,12 @@
 import React from 'react';
 import firebaseConfig from '../../firebase-applet-config.json';
+import { isChunkLoadError } from '../lib/chunkReload';
 
 interface ErrorBoundaryState {
   hasError: boolean;
   message: string;
   isQuotaError: boolean;
+  isUpdateError: boolean;
 }
 
 export class ErrorBoundary extends React.Component<
@@ -13,7 +15,7 @@ export class ErrorBoundary extends React.Component<
 > {
   constructor(props: { children: React.ReactNode }) {
     super(props);
-    this.state = { hasError: false, message: '', isQuotaError: false };
+    this.state = { hasError: false, message: '', isQuotaError: false, isUpdateError: false };
   }
 
   static getDerivedStateFromError(error: Error): ErrorBoundaryState {
@@ -23,7 +25,13 @@ export class ErrorBoundary extends React.Component<
       hasError: true,
       message: raw,
       isQuotaError,
+      isUpdateError: isChunkLoadError(error),
     };
+  }
+
+  componentDidCatch(error: Error) {
+    // Log the kind of failure only; never user ids or emails.
+    console.error('Linx screen error', { name: error?.name, update: isChunkLoadError(error) });
   }
 
   render() {
@@ -37,16 +45,19 @@ export class ErrorBoundary extends React.Component<
       <div className="min-h-screen bg-canvas text-ink flex items-center justify-center p-6">
         <div className="max-w-lg w-full bg-surface border border-line rounded-3xl p-8 space-y-5 shadow-lg">
           <div className="space-y-2">
-            <p className="text-xs font-mono font-semibold text-[#DC2626] dark:text-red-400">Connection Notice</p>
             <h1 className="font-display text-2xl font-bold tracking-tight text-ink">
               {this.state.isQuotaError
                 ? 'Daily database quota reached'
-                : 'Something interrupted your session'}
+                : this.state.isUpdateError
+                  ? 'Linx was just updated'
+                  : 'Something went wrong on this screen'}
             </h1>
             <p className="text-sm text-ink-secondary leading-relaxed">
               {this.state.isQuotaError
                 ? 'This project hit the free daily Firestore quota. Quotas reset at midnight Pacific time, or you can upgrade the database plan directly in Firebase.'
-                : 'Your last request could not be completed. You can reload the workspace safely without losing saved records.'}
+                : this.state.isUpdateError
+                  ? 'Reload to get the newest version. Everything you saved is still there.'
+                  : 'Reload to try again. Everything you saved is still there.'}
             </p>
           </div>
 
@@ -64,10 +75,10 @@ export class ErrorBoundary extends React.Component<
           <div className="pt-3 border-t border-line-soft flex items-center justify-between gap-4">
             <button
               type="button"
-              onClick={() => this.setState({ hasError: false, message: '', isQuotaError: false })}
+              onClick={() => window.location.reload()}
               className="px-5 py-2.5 text-sm font-semibold text-cta-ink bg-cta rounded-xl hover:bg-[#1E293B] active:scale-[0.98] transition-all cursor-pointer"
             >
-              Return to Linx
+              Reload Linx
             </button>
           </div>
         </div>

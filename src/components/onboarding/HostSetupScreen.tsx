@@ -16,6 +16,7 @@ export function HostSetupScreen({ hostId, hostName, onDone, setHostType }: HostS
   const [propertyType, setPropertyType] = useState<PropertyType>('airbnb_str');
   const [name, setName] = useState('');
   const [town, setTown] = useState('');
+  const [streetAddress, setStreetAddress] = useState('');
   const [beds, setBeds] = useState(2);
   const [baths, setBaths] = useState(1);
   const [sqft, setSqft] = useState(1200);
@@ -26,7 +27,7 @@ export function HostSetupScreen({ hostId, hostName, onDone, setHostType }: HostS
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!town.trim()) return;
+    if (!town.trim() || !streetAddress.trim()) return;
     setSaving(true);
     setError(null);
     try {
@@ -34,7 +35,7 @@ export function HostSetupScreen({ hostId, hostName, onDone, setHostType }: HostS
       await createProperty(hostId, {
         name: name.trim() || (isStr ? 'My Rental' : 'My Home'),
         town: town.trim(),
-        streetAddress: '',
+        streetAddress: streetAddress.trim(),
         gateCode: '',
         accessNotes: '',
         beds,
@@ -58,7 +59,7 @@ export function HostSetupScreen({ hostId, hostName, onDone, setHostType }: HostS
       </div>
       <h2 className="font-display text-2xl font-bold tracking-tight text-ink mb-2">Set up your first property</h2>
       <p className="text-sm text-ink-secondary mb-8">
-        Tell us about the place you need cleaned. You can add details like street address later.
+        Tell us about the place you need cleaned. Only the cleaner you hire sees the street address. You can add a gate code and access notes later.
       </p>
 
       <form onSubmit={handleSave} className="soft-card rounded-3xl p-6 space-y-5">
@@ -98,6 +99,21 @@ export function HostSetupScreen({ hostId, hostName, onDone, setHostType }: HostS
             <option value="">Select a town</option>
             <NewEnglandTownOptions />
           </select>
+        </div>
+
+        <div>
+          <label htmlFor="setup-street" className="block text-xs font-semibold text-ink-secondary mb-1">Street address *</label>
+          <input
+            id="setup-street"
+            type="text"
+            required
+            autoComplete="street-address"
+            maxLength={FIELD_LIMITS.streetAddress}
+            value={streetAddress}
+            onChange={(e) => setStreetAddress(e.target.value)}
+            placeholder="12 Harbor Rd"
+            className="w-full px-3.5 py-2.5 text-sm bg-surface-solid/90 border border-line-strong rounded-xl text-ink"
+          />
         </div>
 
         <div className="grid grid-cols-3 gap-4">

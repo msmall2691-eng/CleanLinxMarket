@@ -140,6 +140,19 @@ function stepRank(status: Job['status']): number {
   }
 }
 
+
+// Shows a status time like "Dec 18, 7:48 AM" in the viewer's own time zone.
+function formatStatusTime(value: unknown): string {
+  const date = new Date(String(value ?? ''));
+  if (Number.isNaN(date.getTime())) return String(value ?? '');
+  return date.toLocaleString(undefined, {
+    month: 'short',
+    day: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+  });
+}
+
 export function JobDetailPanel({
   job,
   currentUid,
@@ -341,6 +354,7 @@ export function JobDetailPanel({
   const handleBidSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setSubmittingAction(true);
+    setActionError(null);
     setActionNotice(null);
     try {
       const amount =
@@ -378,6 +392,8 @@ export function JobDetailPanel({
           : 'Custom bid sent. The homeowner can compare your profile and accept.'
       );
       onJobUpdated();
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : "We couldn't send your application. Please try again.");
     } finally {
       setSubmittingAction(false);
     }
@@ -483,6 +499,7 @@ export function JobDetailPanel({
 
   const handleStatusStep = async (next: 'on_the_way' | 'arrived' | 'completed') => {
     setSubmittingAction(true);
+    setActionError(null);
     setActionNotice(null);
     try {
       await updateJobExecutionStatus(job.id, next);
@@ -504,6 +521,8 @@ export function JobDetailPanel({
       };
       setActionNotice(labelMap[next]);
       onJobUpdated();
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : "We couldn't update the job status. Please try again.");
     } finally {
       setSubmittingAction(false);
     }
@@ -521,6 +540,7 @@ export function JobDetailPanel({
 
   const handleReleasePayment = async () => {
     setSubmittingAction(true);
+    setActionError(null);
     setActionNotice(null);
     try {
       const tipPayload =
@@ -534,6 +554,8 @@ export function JobDetailPanel({
           : 'Payment released and logged to both payment history and year-end tax records.'
       );
       onJobUpdated();
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : "We couldn't release the payment. Please try again.");
     } finally {
       setSubmittingAction(false);
     }
@@ -561,6 +583,7 @@ export function JobDetailPanel({
 
   const handleSendStandaloneTip = async (amount: number, note: string) => {
     setSubmittingAction(true);
+    setActionError(null);
     setActionNotice(null);
     try {
       await sendJobTip(job.id, amount, note, job);
@@ -568,6 +591,8 @@ export function JobDetailPanel({
         `Sent $${amount.toFixed(2)} direct tip to ${job.assignedCleanerName || 'your cleaner'} ($0 Linx fee).`
       );
       onJobUpdated();
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : "We couldn't send the tip. Please try again.");
     } finally {
       setSubmittingAction(false);
     }
@@ -623,6 +648,7 @@ export function JobDetailPanel({
     e.preventDefault();
     if (!chatText.trim()) return;
     setSendingMsg(true);
+    setActionError(null);
     try {
       const role: 'host' | 'cleaner' =
         activeView === 'cleaner' && isAssignedCleaner ? 'cleaner' : isHost ? 'host' : 'cleaner';
@@ -634,6 +660,8 @@ export function JobDetailPanel({
         chatText
       );
       setChatText('');
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : "We couldn't send your message. Please try again.");
     } finally {
       setSendingMsg(false);
     }
@@ -691,6 +719,7 @@ export function JobDetailPanel({
 
   const handleReviewSubmit = async (submission: ReviewFormSubmission) => {
     setSubmittingAction(true);
+    setActionError(null);
     setActionNotice(null);
     try {
       await submitCleanerReview({
@@ -709,6 +738,8 @@ export function JobDetailPanel({
         `Verified ${submission.rating}-star review published for ${job.assignedCleanerName}.`
       );
       onJobUpdated();
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : "We couldn't post your review. Please try again.");
     } finally {
       setSubmittingAction(false);
     }
@@ -920,9 +951,9 @@ export function JobDetailPanel({
             </div>
             {(job.onTheWayAt || job.arrivedAt || job.completedAt || job.paidAt) && (
               <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs font-mono tabular-nums text-ink-muted">
-                {job.onTheWayAt && <span>En route: {job.onTheWayAt}</span>}
-                {job.arrivedAt && <span>Arrived: {job.arrivedAt}</span>}
-                {job.completedAt && <span>Finished: {job.completedAt}</span>}
+                {job.onTheWayAt && <span>En route: {formatStatusTime(job.onTheWayAt)}</span>}
+                {job.arrivedAt && <span>Arrived: {formatStatusTime(job.arrivedAt)}</span>}
+                {job.completedAt && <span>Finished: {formatStatusTime(job.completedAt)}</span>}
                 {job.paidAt && <span>Paid: {job.paidAt}</span>}
               </div>
             )}
@@ -1147,6 +1178,13 @@ export function JobDetailPanel({
                   placeholder="Optional note on timing, experience, or supplies..."
                   className="w-full px-3 py-2 text-sm bg-surface-solid border border-line-strong rounded-xl text-ink resize-none"
                 />
+
+                {actionError && (
+                  <p role="alert" className="text-xs text-[#B91C1C] dark:text-red-300 flex items-start gap-1.5">
+                    <AlertCircle className="w-3.5 h-3.5 shrink-0 mt-0.5" aria-hidden="true" />
+                    <span>{actionError}</span>
+                  </p>
+                )}
 
                 <button
                   type="submit"
