@@ -915,3 +915,44 @@
 .skip-link:focus {
   top: 12px;
 }
+
+/* Quick ask bar: one calm field with a soft cobalt glow while typing */
+.linx-ask-field {
+  transition: border-color 150ms ease, box-shadow 200ms ease;
+}
+.linx-ask-field:focus-within {
+  border-color: var(--linx-accent);
+  box-shadow:
+    0 0 0 4px color-mix(in srgb, var(--linx-accent) 16%, transparent),
+    0 10px 28px -14px color-mix(in srgb, var(--linx-accent) 55%, transparent);
+}
+@media (prefers-reduced-motion: reduce) {
+  .linx-ask-field {
+    transition: none;
+  }
+}
+
+/* Small key hints (Ctrl K, Esc, arrows) */
+.linx-kbd {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.35rem;
+  height: 1.3rem;
+  padding: 0 0.35rem;
+  border-radius: 0.4rem;
+  border: 1px solid var(--linx-line);
+  border-bottom-width: 2px;
+  background: var(--linx-surface-subtle);
+  color: var(--linx-ink-secondary);
+  font-family: var(--font-sans);
+  font-size: 0.68rem;
+  font-weight: 600;
+  line-height: 1;
+}
+
+/* A card the quick ask bar just jumped to: a short, quiet cobalt outline */
+[data-linx-arrived] {
+  box-shadow: 0 0 0 2px var(--linx-accent), 0 14px 32px -16px color-mix(in srgb, var(--linx-accent) 45%, transparent);
+  transition: box-shadow 300ms ease;
+}

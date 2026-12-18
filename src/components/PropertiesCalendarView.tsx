@@ -910,7 +910,9 @@ export function PropertiesCalendarView({
             return (
               <div
                 key={prop.id}
-                className="glass-panel rounded-3xl overflow-hidden"
+                id={`linx-property-${prop.id}`}
+                tabIndex={-1}
+                className="glass-panel rounded-3xl overflow-hidden scroll-mt-24 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-canvas"
               >
                 <div className="p-6 flex flex-col lg:flex-row lg:items-start justify-between gap-5">
                   <div className="space-y-2 min-w-0">
