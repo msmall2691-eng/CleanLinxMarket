@@ -24,7 +24,7 @@ export function CleanerSetupScreen({
   const [homeTown, setHomeTown] = useState('');
   const [serviceTowns, setServiceTowns] = useState<string[]>([]);
   const [serviceTownDraft, setServiceTownDraft] = useState('');
-  const [hourlyRate, setHourlyRate] = useState<number>(0);
+  const [hourlyRate, setHourlyRate] = useState<number>(35);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -175,10 +175,19 @@ export function CleanerSetupScreen({
               min={15}
               max={300}
               value={hourlyRate || ''}
-              onChange={(e) => setHourlyRate(Number(e.target.value))}
-              placeholder="45"
-              className="w-full px-3.5 py-2.5 text-base sm:text-sm bg-surface-solid/90 border border-line-strong rounded-xl text-ink"
+              onChange={(e) => {
+                const v = Number(e.target.value);
+                setHourlyRate(v);
+              }}
+              placeholder="35"
+              className={`w-full px-3.5 py-2.5 text-base sm:text-sm bg-surface-solid/90 border rounded-xl text-ink ${
+                hourlyRate > 0 && hourlyRate < 15 ? 'border-danger' : 'border-line-strong'
+              }`}
             />
+            {hourlyRate > 0 && hourlyRate < 15 && (
+              <p className="text-xs text-danger mt-1">Minimum rate is $15/hr.</p>
+            )}
+            <p className="text-xs text-ink-muted mt-1">Most New England cleaners charge $30–$50/hr. You can change this anytime.</p>
           </div>
 
           {error && (

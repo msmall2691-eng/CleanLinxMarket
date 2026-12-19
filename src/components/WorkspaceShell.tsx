@@ -2349,6 +2349,7 @@ export function WorkspaceShell({
                   }}
                   label="My jobs"
                   count={myActiveCleanerJobs.length}
+                  dimmed={myActiveCleanerJobs.length === 0}
                 />
                 <TopNavPill
                   active={cleanerTab === 'profile'}
@@ -2365,6 +2366,7 @@ export function WorkspaceShell({
                     setSelectedJobId(null);
                   }}
                   label="Earnings"
+                  dimmed={myActiveCleanerJobs.length === 0}
                 />
               </>
             ) : (
@@ -2403,6 +2405,7 @@ export function WorkspaceShell({
                     setSelectedJobId(null);
                   }}
                   label="Payments"
+                  dimmed={hostActiveCount === 0}
                 />
               </>
             )}
@@ -4412,11 +4415,13 @@ function TopNavPill({
   onClick,
   label,
   count,
+  dimmed,
 }: {
   active: boolean;
   onClick: () => void;
   label: string;
   count?: number;
+  dimmed?: boolean;
 }) {
   return (
     <button
@@ -4426,7 +4431,9 @@ function TopNavPill({
       className={`inline-flex items-center gap-1.5 px-4 py-1.5 text-xs rounded-full transition-all whitespace-nowrap shrink-0 cursor-pointer ${
         active
           ? 'bg-surface-solid text-ink font-semibold shadow-sm'
-          : 'text-ink-secondary hover:text-ink font-medium'
+          : dimmed
+            ? 'text-ink-muted/50 hover:text-ink-muted font-medium'
+            : 'text-ink-secondary hover:text-ink font-medium'
       }`}
     >
       <span>{label}</span>
