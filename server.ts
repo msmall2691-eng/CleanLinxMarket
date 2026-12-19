@@ -957,7 +957,8 @@ export function createLinxApp(options: CreateLinxAppOptions = {}) {
       );
 
       // Fire non-blocking live SMS & email lifecycle notification to customer
-      void (async () => {
+      // Skip when running with an injected test adapter (no real Firestore available)
+      if (!options.marketplaceAdapter) void (async () => {
         try {
           const db = getAdminFirestore();
           const jobSnap = await db.collection('jobs').doc(jobId).get();
