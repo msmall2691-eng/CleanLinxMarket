@@ -220,6 +220,31 @@ function LinxAppShell() {
           onSignOutAndRetry={signOutAndResetAuth}
         />
       )}
+
+      {/* Full-screen loading overlay during Google auth — behind modal but covers blank flash */}
+      {signingIn && (
+        <div className="fixed inset-0 z-40 bg-canvas flex items-center justify-center">
+          <div className="text-center space-y-4">
+            <div className="w-14 h-14 rounded-2xl bg-cta text-cta-ink linx-wordmark font-semibold text-3xl flex items-center justify-center mx-auto shadow-md">
+              L
+            </div>
+            <div className="space-y-2">
+              <p className="linx-wordmark text-xl font-semibold text-ink">
+                Linx
+              </p>
+              <div className="flex items-center justify-center gap-2">
+                <svg className="animate-spin w-4 h-4 text-accent" viewBox="0 0 24 24" fill="none">
+                  <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="3" />
+                  <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
+                </svg>
+                <p className="text-sm text-ink-muted">
+                  Connecting to Google...
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </>
   );
 }

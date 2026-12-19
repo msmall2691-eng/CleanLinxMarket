@@ -9,7 +9,7 @@ interface ScrollRevealOptions {
 export function useScrollReveal<T extends HTMLElement = HTMLDivElement>(
   options: ScrollRevealOptions = {},
 ) {
-  const { threshold = 0.15, rootMargin = '0px 0px -40px 0px', once = true } = options;
+  const { threshold = 0.1, rootMargin = '0px 0px -20px 0px', once = true } = options;
   const ref = useRef<T>(null);
   const [isVisible, setIsVisible] = useState(false);
 
@@ -23,9 +23,13 @@ export function useScrollReveal<T extends HTMLElement = HTMLDivElement>(
       return;
     }
 
+    // Safety net: force visible after 2.5s in case observer never fires (mobile edge cases)
+    const safetyTimer = setTimeout(() => setIsVisible(true), 2500);
+
     const observer = new IntersectionObserver(
       ([entry]) => {
         if (entry.isIntersecting) {
+          clearTimeout(safetyTimer);
           setIsVisible(true);
           if (once) observer.unobserve(el);
         } else if (!once) {
@@ -36,7 +40,10 @@ export function useScrollReveal<T extends HTMLElement = HTMLDivElement>(
     );
 
     observer.observe(el);
-    return () => observer.disconnect();
+    return () => {
+      clearTimeout(safetyTimer);
+      observer.disconnect();
+    };
   }, [threshold, rootMargin, once]);
 
   return { ref, isVisible };
