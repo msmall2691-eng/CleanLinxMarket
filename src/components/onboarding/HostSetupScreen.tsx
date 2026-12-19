@@ -22,6 +22,7 @@ export function HostSetupScreen({
   setHostType,
   onSignOut,
 }: HostSetupScreenProps) {
+  const [showWelcome, setShowWelcome] = useState(true);
   const [propertyType, setPropertyType] = useState<PropertyType>('airbnb_str');
   const [name, setName] = useState('');
   const [town, setTown] = useState('');
@@ -60,6 +61,49 @@ export function HostSetupScreen({
       setSaving(false);
     }
   };
+
+  if (showWelcome) {
+    return (
+      <div className="min-h-screen bg-canvas text-ink">
+        <SetupHeader onSignOut={onSignOut} />
+        <div className="max-w-lg mx-auto px-4 py-8 sm:py-12 text-center">
+          <div className="mb-6">
+            <OnboardingProgress persona="host" current={1} />
+          </div>
+          <h1 className="font-display text-3xl sm:text-4xl font-bold tracking-tight text-ink mb-3">
+            Welcome, {hostName.split(' ')[0]}!
+          </h1>
+          <p className="text-base text-ink-secondary mb-8 max-w-sm mx-auto">
+            Let's get your first property set up so cleaners can find you. It takes about 2 minutes.
+          </p>
+          <div className="soft-card rounded-3xl p-6 text-left space-y-4 mb-8">
+            <h3 className="text-sm font-semibold text-ink-secondary uppercase tracking-wider">What's next</h3>
+            <ol className="space-y-3 text-sm text-ink">
+              <li className="flex items-start gap-3">
+                <span className="shrink-0 w-6 h-6 rounded-full bg-cta/10 text-cta text-xs font-bold flex items-center justify-center">1</span>
+                <span>Add your first property (name, town, size)</span>
+              </li>
+              <li className="flex items-start gap-3">
+                <span className="shrink-0 w-6 h-6 rounded-full bg-surface-muted text-ink-muted text-xs font-bold flex items-center justify-center">2</span>
+                <span>Post a cleaning job</span>
+              </li>
+              <li className="flex items-start gap-3">
+                <span className="shrink-0 w-6 h-6 rounded-full bg-surface-muted text-ink-muted text-xs font-bold flex items-center justify-center">3</span>
+                <span>Review cleaner bids and hire</span>
+              </li>
+            </ol>
+          </div>
+          <button
+            type="button"
+            onClick={() => setShowWelcome(false)}
+            className="w-full max-w-xs py-3 rounded-full bg-cta hover:bg-cta-hover text-cta-ink font-semibold text-sm shadow-sm active:scale-[0.98] transition-all cursor-pointer"
+          >
+            Let's go
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-canvas text-ink">
