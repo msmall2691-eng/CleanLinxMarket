@@ -690,6 +690,20 @@
   transition-delay: 0s;
 }
 
+/* CSS safety net: force reveal sections visible after 3s even if JS observer fails */
+@keyframes reveal-safety-net {
+  0%, 99% { opacity: 0; }
+  100% { opacity: 1; transform: none; filter: none; }
+}
+
+.reveal-base:not(.reveal-visible),
+.reveal-scale:not(.reveal-visible),
+.reveal-left:not(.reveal-visible),
+.reveal-right:not(.reveal-visible),
+.reveal-blur:not(.reveal-visible) {
+  animation: reveal-safety-net 3s forwards;
+}
+
 /* Hero text stagger entrance */
 @keyframes hero-word-rise {
   from {
