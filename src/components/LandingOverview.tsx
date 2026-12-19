@@ -784,6 +784,11 @@ export function LandingOverview({
                     Cancellations
                   </button>
                 </li>
+                <li>
+                  <a href="/legal/sms.html" className="hover:text-ink transition-colors">
+                    Text alerts
+                  </a>
+                </li>
               </ul>
             </nav>
           </div>
