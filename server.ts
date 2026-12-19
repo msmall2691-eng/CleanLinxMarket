@@ -396,9 +396,23 @@ export function createLinxApp(options: CreateLinxAppOptions = {}) {
   }
 
   // Non-sensitive health endpoint (never returns secrets or container metadata)
-  app.get('/api/health', (_req: Request, res: Response) => {
+  app.get('/api/health', async (_req: Request, res: Response) => {
     const emu = isEmulatorEnvironment();
-    res.json({
+
+    // Verify Firestore connectivity with a lightweight read
+    let dbReachable = false;
+    let dbLatencyMs: number | undefined;
+    try {
+      const start = Date.now();
+      const db = getAdminFirestore();
+      await db.collection('_health_check').limit(1).get();
+      dbLatencyMs = Date.now() - start;
+      dbReachable = true;
+    } catch {
+      dbReachable = false;
+    }
+
+    res.status(200).json({
       ok: true,
       service: 'linx-api',
       brand: 'LINX',
@@ -407,6 +421,10 @@ export function createLinxApp(options: CreateLinxAppOptions = {}) {
       projectId: getConfiguredProjectId() || undefined,
       databaseId: getConfiguredFirestoreDatabaseId(),
       mode: emu.firestoreEmulator ? 'emulator' : 'admin_sdk',
+      db: {
+        reachable: dbReachable,
+        latencyMs: dbLatencyMs,
+      },
       integrations: {
         stripe: getStripeReadiness().configured,
         sms: getNotificationReadiness().smsConfigured,
