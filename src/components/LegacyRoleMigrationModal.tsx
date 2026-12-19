@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useDialogA11y } from '../hooks/useDialogA11y';
 import { ArrowRight, Briefcase, Check, Home, LogOut, ShieldCheck } from 'lucide-react';
 import type { AccountRole, UserAccount } from '../types/linx';
 
@@ -15,6 +16,7 @@ export function LegacyRoleMigrationModal({
   onConfirmRole,
   onSignOut,
 }: LegacyRoleMigrationModalProps) {
+  const dialogRef = useDialogA11y<HTMLDivElement>();
   const suggestedRole: AccountRole =
     account.activeView === 'cleaner' ? 'cleaner' : 'customer';
   const [selectedRole, setSelectedRole] = useState<AccountRole>(suggestedRole);
@@ -39,10 +41,11 @@ export function LegacyRoleMigrationModal({
 
   return (
     <div
+      ref={dialogRef}
       role="dialog"
       aria-modal="true"
       aria-labelledby="legacy-role-migration-title"
-      className="fixed inset-0 z-[70] bg-[#050912]/70 backdrop-blur-md flex items-center justify-center p-4 overflow-y-auto"
+      className="fixed inset-0 z-[70] linx-scrim flex items-center justify-center p-4 overflow-y-auto"
     >
       <div className="glass-modal rounded-3xl w-full max-w-lg overflow-hidden my-auto">
         <div className="px-6 pt-6 pb-4 border-b border-line-soft space-y-1.5">
@@ -54,10 +57,10 @@ export function LegacyRoleMigrationModal({
             id="legacy-role-migration-title"
             className="font-display text-xl font-semibold tracking-tight text-ink"
           >
-            Choose your primary Linx account type
+            Choose your primary LINX account type
           </h2>
           <p className="text-xs text-ink-secondary leading-relaxed">
-            Linx now separates <strong className="font-semibold text-ink">Customer</strong> and{' '}
+            LINX now separates <strong className="font-semibold text-ink">Customer</strong> and{' '}
             <strong className="font-semibold text-ink">Cleaner</strong> accounts to keep
             permissions, job applications, and private property access strictly separated.
           </p>
@@ -71,7 +74,7 @@ export function LegacyRoleMigrationModal({
           </div>
 
           {errorMsg && (
-            <div className="bg-[#FEF2F2] dark:bg-red-950/45 border border-[#FECACA] dark:border-red-800/60 rounded-xl px-4 py-3 text-xs font-medium text-[#B91C1C] dark:text-red-300">
+            <div className="bg-danger-soft border border-danger-line rounded-xl px-4 py-3 text-xs font-medium text-danger">
               {errorMsg}
             </div>
           )}

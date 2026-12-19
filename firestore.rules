@@ -586,16 +586,8 @@ service cloud.firestore {
       allow create: if false;
       allow update: if isVerified()
         && isValidId(notificationId)
-        && isValidNotification(incoming(), notificationId)
         && existing().recipientUid == request.auth.uid
-        && incoming().notificationId == existing().notificationId
-        && incoming().recipientUid == existing().recipientUid
-        && incoming().actorUid == existing().actorUid
-        && incoming().type == existing().type
-        && incoming().jobId == existing().jobId
-        && incoming().title == existing().title
-        && incoming().body == existing().body
-        && incoming().createdAt == existing().createdAt
+        && incoming().read is bool
         && incoming().updatedAt == request.time
         && incoming().diff(existing()).affectedKeys().hasOnly(['read', 'updatedAt']);
       allow delete: if false;

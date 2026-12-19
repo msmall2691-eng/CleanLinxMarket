@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useDialogA11y } from '../hooks/useDialogA11y';
 import { Briefcase, Home, Lock, LogOut, X } from 'lucide-react';
 import {
   FIELD_LIMITS,
@@ -24,6 +25,7 @@ export function AccountRoleModal({
   onSignOut,
   onClose,
 }: AccountRoleModalProps) {
+  const dialogRef = useDialogA11y<HTMLDivElement>(onClose);
   const isCleaner = isCleanerAccountRole(account.role);
   const [displayName, setDisplayName] = useState(account.displayName);
   const [hostType, setHostType] = useState<HostType>(account.hostType);
@@ -53,10 +55,11 @@ export function AccountRoleModal({
 
   return (
     <div
+      ref={dialogRef}
       role="dialog"
       aria-modal="true"
       aria-label="Account settings"
-      className="fixed inset-0 z-50 bg-[#050912]/60 backdrop-blur-md flex items-center justify-center p-4"
+      className="fixed inset-0 z-50 linx-scrim flex items-center justify-center p-4"
       onClick={(e) => {
         if (e.target === e.currentTarget && !saving) onClose();
       }}
@@ -73,7 +76,7 @@ export function AccountRoleModal({
             type="button"
             onClick={onClose}
             aria-label="Close account settings"
-            className="p-2 text-ink-muted hover:text-ink rounded-xl hover:bg-surface-muted cursor-pointer"
+            className="p-2 text-ink-muted hover:text-ink rounded-xl hover:bg-surface-muted transition-colors cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
@@ -119,14 +122,13 @@ export function AccountRoleModal({
                 </p>
                 <p className="text-xs text-ink-muted mt-0.5 leading-snug">
                   {isCleaner
-                    ? 'Independent cleaning professional & solo business workspace.'
-                    : 'Homeowner, property manager, short-term rental host, or commercial property account.'}
+                    ? 'For independent cleaners.'
+                    : 'For homeowners, rental hosts and property managers.'}
                 </p>
               </div>
             </div>
             <p className="text-xs text-ink-muted leading-snug">
-              Account types cannot be switched in settings so Customer and Cleaner permissions stay
-              strictly separated.
+              Account types can't be switched in settings.
             </p>
           </div>
 
@@ -169,7 +171,7 @@ export function AccountRoleModal({
               onClick={() => {
                 void onSignOut().then(() => onClose());
               }}
-              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-[#DC2626] dark:text-red-400 hover:bg-[#FEF2F2] dark:hover:bg-red-950/50 rounded-xl transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-danger hover:bg-danger-soft rounded-xl transition-colors cursor-pointer"
             >
               <LogOut className="w-3.5 h-3.5" aria-hidden="true" />
               <span>Sign Out</span>

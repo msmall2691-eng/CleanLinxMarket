@@ -195,7 +195,7 @@ export function InstantQuoteCalculatorWidget({
     >
       {/* Widget Header & Toggle */}
       <div className="px-5 py-4 sm:px-6 flex flex-wrap items-center justify-between gap-3 border-b border-line bg-surface-subtle/50">
-        <div className="flex items-center gap-3 min-w-0">
+        <div className="flex items-start sm:items-center gap-3 min-w-0">
           <div className="w-9 h-9 rounded-xl bg-accent-soft text-accent flex items-center justify-center shrink-0">
             <Calculator className="w-5 h-5" aria-hidden="true" />
           </div>
@@ -223,7 +223,7 @@ export function InstantQuoteCalculatorWidget({
                 aria-label="Quick-fill from property"
                 value={selectedPropertyId}
                 onChange={(e) => handlePropertySelect(e.target.value)}
-                className="px-2.5 py-1.5 text-xs font-medium text-ink bg-surface-solid border border-line rounded-lg focus:outline-none focus:border-accent cursor-pointer max-w-[200px] truncate"
+                className="px-2.5 py-1.5 text-xs font-medium text-ink bg-surface-solid border border-line rounded-xl focus:outline-none focus:border-accent cursor-pointer max-w-[200px] truncate"
               >
                 <option value="custom">Custom Dimensions</option>
                 {properties.map((p) => (
@@ -239,7 +239,8 @@ export function InstantQuoteCalculatorWidget({
             type="button"
             onClick={handleResetDefaults}
             title="Reset to default dimensions"
-            className="p-1.5 text-ink-muted hover:text-ink rounded-lg hover:bg-surface-muted transition-colors cursor-pointer"
+            aria-label="Reset to default dimensions"
+            className="p-1.5 text-ink-muted hover:text-ink rounded-xl hover:bg-surface-muted transition-colors cursor-pointer"
           >
             <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
           </button>
@@ -247,7 +248,7 @@ export function InstantQuoteCalculatorWidget({
           <button
             type="button"
             onClick={toggleExpanded}
-            className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold text-ink bg-surface-solid hover:bg-surface-muted border border-line rounded-lg transition-colors cursor-pointer"
+            className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold text-ink bg-surface-solid hover:bg-surface-muted border border-line rounded-xl transition-colors cursor-pointer"
           >
             <span>{isExpanded ? 'Collapse' : 'Expand'}</span>
             {isExpanded ? (
@@ -290,7 +291,7 @@ export function InstantQuoteCalculatorWidget({
             <button
               type="button"
               onClick={handleApplyPostJob}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-cta-ink bg-cta hover:bg-cta-hover rounded-lg transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-cta-ink bg-cta hover:bg-cta-hover rounded-xl transition-colors cursor-pointer"
             >
               <span>Post at ${quoteResult.recommendedUsd}</span>
               <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
@@ -317,7 +318,7 @@ export function InstantQuoteCalculatorWidget({
                     (living space)
                   </span>
                 </label>
-                <div className="flex items-center gap-1.5 bg-surface-solid border border-line rounded-lg px-2.5 py-1">
+                <div className="flex items-center gap-1.5 bg-surface-solid border border-line rounded-xl px-2.5 py-1">
                   <input
                     id="quote-sqft-input"
                     type="number"
@@ -341,7 +342,7 @@ export function InstantQuoteCalculatorWidget({
                   step={50}
                   value={sqft}
                   onChange={(e) => setSqft(Number(e.target.value))}
-                  className="w-full h-2 bg-line rounded-lg appearance-none cursor-pointer accent-accent"
+                  className="w-full h-2 bg-line rounded-xl appearance-none cursor-pointer accent-accent"
                 />
                 <div className="flex justify-between text-xs text-ink-muted font-mono pt-1">
                   <span>350 sq ft</span>
@@ -360,7 +361,7 @@ export function InstantQuoteCalculatorWidget({
                       key={preset.value}
                       type="button"
                       onClick={() => setSqft(preset.value)}
-                      className={`px-2.5 py-1 text-xs font-medium rounded-lg border transition-all cursor-pointer ${
+                      className={`px-2.5 py-1 text-xs font-medium rounded-xl border transition-all cursor-pointer ${
                         active
                           ? 'bg-accent text-white border-accent shadow-xs'
                           : 'bg-surface-solid text-ink-secondary border-line hover:border-line-strong hover:text-ink'
@@ -396,7 +397,7 @@ export function InstantQuoteCalculatorWidget({
                         key={n}
                         type="button"
                         onClick={() => setBeds(n)}
-                        className={`py-2 text-xs font-semibold rounded-lg border transition-all cursor-pointer text-center ${
+                        className={`py-2 text-xs font-semibold rounded-xl border transition-all cursor-pointer text-center ${
                           active
                             ? 'bg-accent text-white border-accent'
                             : 'bg-surface-solid text-ink border-line hover:border-line-strong'
@@ -430,7 +431,7 @@ export function InstantQuoteCalculatorWidget({
                         key={n}
                         type="button"
                         onClick={() => setBaths(n)}
-                        className={`py-2 text-xs font-semibold rounded-lg border transition-all cursor-pointer text-center ${
+                        className={`py-2 text-xs font-semibold rounded-xl border transition-all cursor-pointer text-center ${
                           active
                             ? 'bg-accent text-white border-accent'
                             : 'bg-surface-solid text-ink border-line hover:border-line-strong'
@@ -537,9 +538,9 @@ export function InstantQuoteCalculatorWidget({
                         key={f}
                         type="button"
                         onClick={() => setFrequency(f)}
-                        className={`px-2 py-1 text-xs font-medium rounded-lg border transition-colors cursor-pointer ${
+                        className={`px-2 py-1 text-xs font-medium rounded-xl border transition-colors cursor-pointer ${
                           frequency === f
-                            ? 'bg-emerald-600 text-white border-emerald-600'
+                            ? 'bg-accent text-white border-accent'
                             : 'bg-surface-solid text-ink-secondary border-line hover:border-line-strong'
                         }`}
                       >
@@ -559,7 +560,7 @@ export function InstantQuoteCalculatorWidget({
                 <span className="font-display text-xs font-bold text-ink-secondary">
                   Estimated quote
                 </span>
-                <span className="inline-flex items-center gap-1 text-xs font-medium text-emerald-600 dark:text-emerald-400">
+                <span className="inline-flex items-center gap-1 text-xs font-medium text-success">
                   <ShieldCheck className="w-3.5 h-3.5" aria-hidden="true" />
                   Fair Market Pricing
                 </span>
@@ -582,7 +583,7 @@ export function InstantQuoteCalculatorWidget({
                     ${quoteResult.rangeLowUsd} – ${quoteResult.rangeHighUsd}
                   </span>
                   {quoteResult.discountPct > 0 && (
-                    <span className="text-emerald-600 font-bold">
+                    <span className="text-success font-bold">
                       ({quoteResult.discountPct}% off recurring)
                     </span>
                   )}
@@ -604,10 +605,10 @@ export function InstantQuoteCalculatorWidget({
 
                 <div className="p-3 bg-surface-solid border border-line rounded-xl">
                   <div className="flex items-center gap-1.5 text-xs text-ink-muted mb-1">
-                    <DollarSign className="w-3.5 h-3.5 text-emerald-600" aria-hidden="true" />
+                    <DollarSign className="w-3.5 h-3.5 text-success" aria-hidden="true" />
                     <span>Cleaner Payout</span>
                   </div>
-                  <p className="font-display font-semibold text-lg text-emerald-700 dark:text-emerald-400 tabular-nums leading-none">
+                  <p className="font-display font-semibold text-lg text-success tabular-nums leading-none">
                     ${quoteResult.cleanerNetUsd.toFixed(2).replace(/\.00$/, '')}
                   </p>
                   <p className="text-xs text-ink-muted mt-1">
@@ -663,7 +664,7 @@ export function InstantQuoteCalculatorWidget({
                         -${quoteResult.linxCleanerFeeUsd.toFixed(2)}
                       </span>
                     </div>
-                    <div className="flex justify-between text-emerald-700 dark:text-emerald-400 pt-1 border-t border-line">
+                    <div className="flex justify-between text-success pt-1 border-t border-line">
                       <span className="font-semibold">Cleaner Net Payout ({cleanerKeepPct}%):</span>
                       <span className="font-mono tabular-nums font-semibold">
                         ${quoteResult.cleanerNetUsd.toFixed(2)}

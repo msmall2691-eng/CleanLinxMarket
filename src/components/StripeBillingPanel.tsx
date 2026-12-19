@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   AlertCircle,
   CheckCircle2,
@@ -23,6 +23,13 @@ import {
   type StripeConnectStatusResponse,
 } from '../services/linxSaaS';
 import { ApiRequestError } from '../lib/apiClient';
+import { useAuth } from '../context/AuthContext';
+import {
+  isStripeOnboardingUrl,
+  readPayoutReturnFlag,
+  stripPayoutReturnFlag,
+  type PayoutReturnFlag,
+} from '../lib/payoutReturn';
 
 interface StripeBillingPanelProps {
   activeView: ActiveView;
@@ -44,9 +51,27 @@ export function StripeBillingPanel({
   const [busyAction, setBusyAction] = useState<string | null>(null);
   const [externalUrl, setExternalUrl] = useState<{ label: string; url: string } | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const { refreshAccount } = useAuth();
 
+  // Back from Stripe payout setup in this tab: ?stripe_connect=return (finished or left
+  // early) or ?stripe_connect=refresh (the setup link expired). Read once, then tidy the address.
+  const [payoutReturn, setPayoutReturn] = useState<PayoutReturnFlag | null>(() =>
+    typeof window === 'undefined' ? null : readPayoutReturnFlag(window.location.search)
+  );
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    if (!readPayoutReturnFlag(window.location.search)) return;
+    window.history.replaceState(
+      null,
+      '',
+      `${window.location.pathname}${stripPayoutReturnFlag(window.location.search)}${window.location.hash}`
+    );
+  }, []);
+
+  const lastStatusLoadRef = useRef(0);
   const loadConnectStatus = useCallback(async () => {
     if (!isSignedIn || activeView !== 'cleaner') return;
+    lastStatusLoadRef.current = Date.now();
     setLoadingStatus(true);
     setErrorMsg(null);
     try {
@@ -67,29 +92,68 @@ export function StripeBillingPanel({
     void loadConnectStatus();
   }, [loadConnectStatus]);
 
+  // The status check saves the latest payout state on the account; reload the account
+  // when it differs so the getting-started steps and booking checks see it.
+  const accountChargesEnabled = Boolean(userAccount?.stripeConnectChargesEnabled);
+  const accountPayoutsEnabled = Boolean(userAccount?.stripeConnectPayoutsEnabled);
+  const accountRefreshedForRef = useRef<StripeConnectStatusResponse | null>(null);
+  useEffect(() => {
+    if (!connectStatus || accountRefreshedForRef.current === connectStatus) return;
+    if (
+      connectStatus.chargesEnabled !== accountChargesEnabled ||
+      connectStatus.payoutsEnabled !== accountPayoutsEnabled
+    ) {
+      // Once per status check, so a stale read can't loop.
+      accountRefreshedForRef.current = connectStatus;
+      void refreshAccount().catch(() => {});
+    }
+  }, [connectStatus, accountChargesEnabled, accountPayoutsEnabled, refreshAccount]);
+
+  // Setup finished in another tab or window: check again when this one comes back into view.
+  const awaitingStripe = Boolean(
+    connectStatus?.connected && !(connectStatus.chargesEnabled && connectStatus.payoutsEnabled)
+  );
+  useEffect(() => {
+    if (!awaitingStripe || typeof window === 'undefined') return;
+    const recheck = () => {
+      if (document.visibilityState !== 'visible') return;
+      if (Date.now() - lastStatusLoadRef.current < 15_000) return;
+      void loadConnectStatus();
+    };
+    window.addEventListener('focus', recheck);
+    document.addEventListener('visibilitychange', recheck);
+    return () => {
+      window.removeEventListener('focus', recheck);
+      document.removeEventListener('visibilitychange', recheck);
+    };
+  }, [awaitingStripe, loadConnectStatus]);
+
   if (!isSignedIn) {
     return null;
   }
 
+  // One tap: get a fresh setup link and go to Stripe in this tab. Stripe sends the cleaner
+  // back to /?stripe_connect=return when they finish.
   const handleStartOnboarding = async () => {
     setBusyAction('onboarding');
     setErrorMsg(null);
     setExternalUrl(null);
     try {
       const res = await startCleanerStripeOnboarding();
-      setExternalUrl({
-        label: 'Continue to Stripe Express Payout Setup',
-        url: res.onboardingUrl,
-      });
+      if (!isStripeOnboardingUrl(res.onboardingUrl)) {
+        throw new Error('Could not open Stripe payout setup. Please try again.');
+      }
+      window.location.assign(res.onboardingUrl);
+      // Keep the button busy while the browser leaves for Stripe.
+      return;
     } catch (err) {
       setErrorMsg(
         err instanceof Error
           ? err.message
           : 'Unable to start Stripe Connect onboarding.'
       );
-    } finally {
-      setBusyAction(null);
     }
+    setBusyAction(null);
   };
 
   const handleStartSubscription = async (plan: 'str_pro' | 'home_pass') => {
@@ -153,19 +217,19 @@ export function StripeBillingPanel({
                   Direct Bank Payouts (Stripe Connect)
                 </h2>
                 {ready ? (
-                  <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#059669] dark:text-emerald-400">
+                  <span className="inline-flex items-center gap-1 text-xs font-semibold text-success">
                     <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
                     Payouts Active
                   </span>
                 ) : (
-                  <span className="text-xs font-semibold text-[#EA580C] dark:text-[#FB923C]">
+                  <span className="text-xs font-semibold text-warning">
                     {configured ? 'Setup Required' : 'Stripe Keys Pending on Server'}
                   </span>
                 )}
               </div>
               <p className="text-xs text-ink-secondary max-w-2xl leading-relaxed">
                 Receive 90% of every completed clean plus 100% of customer tips directly to your
-                bank account via Stripe Connect Express. Linx never stores your bank credentials.
+                bank account via Stripe Connect Express. LINX never stores your bank credentials.
               </p>
             </div>
           </div>
@@ -193,7 +257,7 @@ export function StripeBillingPanel({
               <ShieldCheck className="w-3.5 h-3.5" aria-hidden="true" />
               <span>
                 {busyAction === 'onboarding'
-                  ? 'Preparing Link...'
+                  ? 'Opening Stripe...'
                   : ready
                     ? 'Update Payout Details'
                     : 'Set Up Bank Payouts'}
@@ -203,31 +267,53 @@ export function StripeBillingPanel({
         </div>
 
         {connectStatus && connectStatus.connected && !ready && (
-          <p className="text-xs text-[#C26B12] dark:text-orange-300 bg-[#FFF7ED] dark:bg-orange-950/40 border border-[#FED7AA] dark:border-orange-800/50 rounded-xl px-3.5 py-2.5">
+          <p className="text-xs text-warning bg-warning-soft border border-warning-line rounded-xl px-3.5 py-2.5">
             Your Stripe Express account is created, but Stripe still needs identity or bank details
             before automatic transfers activate. Click &ldquo;Set Up Bank Payouts&rdquo; to finish.
           </p>
         )}
 
-        {externalUrl && (
-          <div className="bg-accent-soft border border-accent-line rounded-2xl p-3.5 flex flex-wrap items-center justify-between gap-3">
-            <p className="text-xs text-ink font-medium">
-              Your secure Stripe onboarding link is ready. Open it in a new tab to complete setup:
-            </p>
-            <a
-              href={externalUrl.url}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-cta-ink bg-cta hover:bg-cta-hover rounded-full transition-colors"
+        {payoutReturn === 'return' && (
+          <div
+            role="status"
+            className="flex flex-wrap items-center justify-between gap-3 text-xs bg-accent-soft border border-accent-line rounded-2xl px-3.5 py-2.5"
+          >
+            <span className="font-medium text-ink">
+              {loadingStatus && !connectStatus
+                ? 'Back from Stripe. Checking your payouts...'
+                : ready
+                  ? 'Payouts are set up. Hosts can now pay you by card.'
+                  : 'Back from Stripe. A few details are still needed to turn on payouts.'}
+            </span>
+            <button
+              type="button"
+              onClick={() => setPayoutReturn(null)}
+              className="text-xs font-semibold text-ink-muted hover:text-ink cursor-pointer"
             >
-              <span>{externalUrl.label}</span>
-              <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
-            </a>
+              Dismiss
+            </button>
+          </div>
+        )}
+
+        {payoutReturn === 'refresh' && !ready && (
+          <div
+            role="status"
+            className="flex flex-wrap items-center justify-between gap-3 text-xs bg-accent-soft border border-accent-line rounded-2xl px-3.5 py-2.5"
+          >
+            <span className="font-medium text-ink">Your Stripe link expired. Pick up where you left off.</span>
+            <button
+              type="button"
+              disabled={busyAction === 'onboarding'}
+              onClick={() => void handleStartOnboarding()}
+              className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-cta-ink bg-cta hover:bg-cta-hover rounded-full transition-colors disabled:opacity-60 cursor-pointer"
+            >
+              {busyAction === 'onboarding' ? 'Opening Stripe...' : 'Continue payout setup'}
+            </button>
           </div>
         )}
 
         {errorMsg && (
-          <div className="flex items-start gap-2 text-xs text-[#B91C1C] dark:text-red-300 bg-[#FEF2F2] dark:bg-red-950/40 border border-[#FECACA] dark:border-red-800/50 rounded-xl px-3.5 py-2.5">
+          <div className="flex items-start gap-2 text-xs text-danger bg-danger-soft border border-danger-line rounded-xl px-3.5 py-2.5">
             <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
             <span>{errorMsg}</span>
           </div>
@@ -255,7 +341,7 @@ export function StripeBillingPanel({
               <span
                 className={`text-xs font-semibold ${
                   hasActiveSub
-                    ? 'text-[#059669] dark:text-emerald-400'
+                    ? 'text-success'
                     : 'text-ink-muted'
                 }`}
               >
@@ -329,7 +415,7 @@ export function StripeBillingPanel({
       )}
 
       {errorMsg && (
-        <div className="flex items-start gap-2 text-xs text-[#B91C1C] dark:text-red-300 bg-[#FEF2F2] dark:bg-red-950/40 border border-[#FECACA] dark:border-red-800/50 rounded-xl px-3.5 py-2.5">
+        <div className="flex items-start gap-2 text-xs text-danger bg-danger-soft border border-danger-line rounded-xl px-3.5 py-2.5">
           <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
           <span>{errorMsg}</span>
         </div>

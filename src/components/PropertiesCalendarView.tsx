@@ -48,8 +48,9 @@ import {
 } from '../lib/turnoverPricing';
 import type { GoogleCalendarSyncRule } from '../lib/googleCalendar';
 import type { PostJobInput } from './PostJobModal';
-import { NewEnglandTownOptions } from './NewEnglandTownOptions';
+import { TownInput, isValidTownValue, TOWN_INPUT_HINT } from './TownInput';
 import { InstantQuoteCalculatorWidget } from './InstantQuoteCalculatorWidget';
+import { BackupCleanersControl } from './BackupCleanersControl';
 
 export interface AutoScheduleCustomizePreset {
   property: Property;
@@ -373,6 +374,10 @@ export function PropertiesCalendarView({
   const handleAddProperty = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!name.trim() || !streetAddress.trim()) return;
+    if (!isValidTownValue(town)) {
+      setNotice(TOWN_INPUT_HINT);
+      return;
+    }
     setSavingProp(true);
     setNotice(null);
     try {
@@ -497,9 +502,9 @@ export function PropertiesCalendarView({
   }, [beds, baths, sqft, addFormCleanType]);
 
   return (
-    <div className="space-y-6 max-w-5xl">
+    <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <h1 className="font-display text-2xl font-semibold text-ink">
+        <h1 className="font-display text-2xl sm:text-3xl leading-tight font-semibold text-ink">
           Properties &amp; Calendar Sync
         </h1>
 
@@ -544,7 +549,7 @@ export function PropertiesCalendarView({
               <Calendar
                 className={`w-3.5 h-3.5 ${
                   googleCalendarConnected
-                    ? 'text-[#059669] dark:text-emerald-400'
+                    ? 'text-success'
                     : 'text-accent'
                 }`}
                 aria-hidden="true"
@@ -626,7 +631,7 @@ export function PropertiesCalendarView({
           </span>
           <span>
             <strong className="text-ink">Cleaners:</strong>{' '}
-            <span className="font-mono tabular-nums text-emerald-600 dark:text-emerald-400 font-semibold">
+            <span className="font-mono tabular-nums text-success font-semibold">
               90% + 100% tips
             </span>
           </span>
@@ -665,14 +670,15 @@ export function PropertiesCalendarView({
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-ink-secondary mb-1">City</label>
-              <select
+              <label htmlFor="add-property-town" className="block text-xs font-semibold text-ink-secondary mb-1">City</label>
+              <TownInput
+                id="add-property-town"
+                required
                 value={town}
-                onChange={(e) => setTown(e.target.value)}
-                className="w-full px-3.5 py-2 text-sm bg-surface-solid/90 border border-line-strong rounded-xl text-ink"
-              >
-                <NewEnglandTownOptions />
-              </select>
+                onChange={setTown}
+                extraLocations={properties.map((p) => p.town)}
+                inputClassName="w-full px-3.5 py-2 text-base sm:text-sm bg-surface-solid/90 border border-line-strong rounded-xl text-ink placeholder:text-ink-muted"
+              />
             </div>
             <div>
               <label className="block text-xs font-semibold text-ink-secondary mb-1">Property mode</label>
@@ -798,7 +804,7 @@ export function PropertiesCalendarView({
               <div>
                 <p className="text-xs font-semibold text-ink">
                   Instant Cleaning Cost Estimate:{' '}
-                  <span className="font-mono tabular-nums text-emerald-600 dark:text-emerald-400 font-semibold text-sm">
+                  <span className="font-mono tabular-nums text-success font-semibold text-sm">
                     ${addFormQuote.recommendedUsd}
                   </span>
                   <span className="text-ink-muted font-normal ml-2 font-mono text-xs">
@@ -814,7 +820,7 @@ export function PropertiesCalendarView({
             <button
               type="button"
               onClick={() => setDefaultPrice(String(addFormQuote.recommendedUsd))}
-              className="px-3 py-1.5 text-xs font-semibold text-accent bg-accent-soft border border-accent-line rounded-lg hover:bg-surface-solid cursor-pointer"
+              className="px-3 py-1.5 text-xs font-semibold text-accent bg-accent-soft border border-accent-line rounded-xl hover:bg-surface-solid cursor-pointer"
             >
               Use ${addFormQuote.recommendedUsd} as Default Pay
             </button>
@@ -909,7 +915,9 @@ export function PropertiesCalendarView({
             return (
               <div
                 key={prop.id}
-                className="glass-panel rounded-3xl overflow-hidden"
+                id={`linx-property-${prop.id}`}
+                tabIndex={-1}
+                className="glass-panel rounded-3xl overflow-hidden scroll-mt-24 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-canvas"
               >
                 <div className="p-6 flex flex-col lg:flex-row lg:items-start justify-between gap-5">
                   <div className="space-y-2 min-w-0">
@@ -929,7 +937,7 @@ export function PropertiesCalendarView({
                       <span className="font-mono tabular-nums font-semibold text-ink">
                         Rate ${prop.defaultPrice}
                       </span>
-                      <span className="font-mono tabular-nums text-emerald-600 dark:text-emerald-400">
+                      <span className="font-mono tabular-nums text-success">
                         (Cleaner nets ${propPricing.cleanerNetUsd})
                       </span>
                     </div>
@@ -975,7 +983,7 @@ export function PropertiesCalendarView({
                         ))}
                       </select>
                       {prop.propertyType === 'airbnb_str' && prop.icalConnected && (
-                        <span className="inline-flex items-center gap-1 text-[#059669] dark:text-emerald-400 font-semibold">
+                        <span className="inline-flex items-center gap-1 text-success font-semibold">
                           <Check className="w-3.5 h-3.5" aria-hidden="true" />
                           Airbnb calendar connected {prop.lastSyncedAt ? `· synced ${prop.lastSyncedAt}` : ''}
                         </span>
@@ -984,7 +992,7 @@ export function PropertiesCalendarView({
                         <span
                           className={`inline-flex items-center gap-1 font-semibold ${
                             gcalRule.autoSyncEnabled
-                              ? 'text-[#059669] dark:text-emerald-400'
+                              ? 'text-success'
                               : 'text-ink-muted'
                           }`}
                         >
@@ -995,6 +1003,12 @@ export function PropertiesCalendarView({
                         </span>
                       )}
                     </div>
+
+                    {prop.defaultCleanerId && (
+                      <div className="pt-1">
+                        <BackupCleanersControl property={prop} cleaners={cleaners} />
+                      </div>
+                    )}
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2 shrink-0">
@@ -1026,7 +1040,7 @@ export function PropertiesCalendarView({
                           : 'text-ink bg-surface-solid border-line-strong hover:border-accent-line'
                       }`}
                     >
-                      <DollarSign className="w-3.5 h-3.5 text-emerald-500" aria-hidden="true" />
+                      <DollarSign className="w-3.5 h-3.5 text-success" aria-hidden="true" />
                       <span>Pricing</span>
                     </button>
 
@@ -1077,7 +1091,7 @@ export function PropertiesCalendarView({
                       type="button"
                       onClick={() => handleDeleteProp(prop.id)}
                       aria-label={`Delete ${prop.name}`}
-                      className="p-2 text-ink-muted hover:text-[#DC2626] dark:hover:text-red-400 rounded-xl hover:bg-[#FEF2F2] dark:hover:bg-red-950/50 cursor-pointer"
+                      className="p-2 text-ink-muted hover:text-danger rounded-xl hover:bg-danger-soft cursor-pointer"
                     >
                       <Trash2 className="w-4 h-4" />
                     </button>
@@ -1256,37 +1270,37 @@ export function PropertiesCalendarView({
                       </div>
 
                       {/* Right: Instant Calculated Result Card */}
-                      <div className="lg:col-span-5 glass-focal text-white rounded-2xl p-5 flex flex-col justify-between gap-4">
+                      <div className="lg:col-span-5 glass-focal text-ink rounded-2xl p-5 flex flex-col justify-between gap-4">
                         <div className="space-y-2.5">
                           <div className="flex items-center justify-between gap-2 text-xs">
-                            <span className="text-slate-300 font-medium">
+                            <span className="text-ink-muted font-medium">
                               Calculated Clean Window
                             </span>
                             <span
                               className={`font-semibold ${
                                 liveTurnoverCalc.recommendedUrgency === 'rush'
-                                  ? 'text-red-300'
+                                  ? 'text-danger'
                                   : liveTurnoverCalc.recommendedUrgency === 'same_day'
-                                    ? 'text-[#FB923C]'
-                                    : 'text-emerald-300'
+                                    ? 'text-warning'
+                                    : 'text-success'
                               }`}
                             >
                               {URGENCY_LABELS[liveTurnoverCalc.recommendedUrgency]}
                             </span>
                           </div>
 
-                          <p className="font-mono tabular-nums text-2xl font-bold text-white">
+                          <p className="font-mono tabular-nums text-2xl font-bold text-ink">
                             {liveTurnoverCalc.timeWindow}
                           </p>
 
-                          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs font-mono tabular-nums text-slate-300">
+                          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs font-mono tabular-nums text-ink-muted">
                             <span>{liveTurnoverCalc.availableLabel} window</span>
                             <span aria-hidden="true">·</span>
                             <span>{liveTurnoverCalc.estimatedLabel} est. clean</span>
                           </div>
 
                           {liveTurnoverCalc.windowTooTight && (
-                            <p className="flex items-start gap-1.5 text-xs text-amber-200 bg-amber-500/15 border border-amber-400/25 rounded-xl px-3 py-2 leading-snug">
+                            <p className="flex items-start gap-1.5 text-xs text-warning bg-warning-soft border border-warning-line rounded-xl px-3 py-2 leading-snug">
                               <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5" aria-hidden="true" />
                               <span>
                                 Available window ({liveTurnoverCalc.availableLabel}) is tighter than the{' '}
@@ -1295,22 +1309,22 @@ export function PropertiesCalendarView({
                             </p>
                           )}
 
-                          <div className="pt-2.5 border-t border-white/12 space-y-1 text-xs">
+                          <div className="pt-2.5 border-t border-line space-y-1 text-xs">
                             <div className="flex items-center justify-between">
-                              <span className="text-slate-300">
+                              <span className="text-ink-muted">
                                 {liveTurnoverPricing.urgencyBonus > 0
                                   ? `Rate ($${liveTurnoverPricing.baseRate} + $${liveTurnoverPricing.urgencyBonus} flip)`
                                   : 'Property rate'}
                               </span>
-                              <span className="font-mono tabular-nums font-bold text-white">
+                              <span className="font-mono tabular-nums font-bold text-ink">
                                 ${liveTurnoverPricing.postedPrice}
                               </span>
                             </div>
-                            <div className="flex items-center justify-between text-xs text-slate-300">
+                            <div className="flex items-center justify-between text-xs text-ink-muted">
                               <span>
                                 Cleaner keeps (90% · ~${liveTurnoverPricing.estimatedHourlyNetUsd}/hr)
                               </span>
-                              <span className="font-mono tabular-nums text-emerald-300 font-semibold">
+                              <span className="font-mono tabular-nums text-success font-semibold">
                                 ${liveTurnoverPricing.cleanerNetUsd}
                               </span>
                             </div>
@@ -1331,7 +1345,7 @@ export function PropertiesCalendarView({
                                   guestCheckoutNote: liveTurnoverCalc.guestCheckoutNote,
                                 })
                               }
-                              className="inline-flex items-center gap-1 text-xs font-semibold text-slate-200 hover:text-white cursor-pointer"
+                              className="inline-flex items-center gap-1 text-xs font-semibold text-ink-secondary hover:text-ink cursor-pointer"
                             >
                               <SlidersHorizontal className="w-3 h-3" aria-hidden="true" />
                               <span>Photos / Edit →</span>
@@ -1341,7 +1355,7 @@ export function PropertiesCalendarView({
                             type="button"
                             disabled={schedulingTurnover}
                             onClick={() => void handleConfirmAutoSchedule(prop)}
-                            className="ml-auto px-4 py-2 text-xs font-semibold text-[#0B1220] bg-white hover:bg-slate-100 rounded-full active:scale-[0.98] disabled:opacity-60 transition-all cursor-pointer whitespace-nowrap"
+                            className="ml-auto px-4 py-2 text-xs font-semibold text-cta-ink bg-cta hover:bg-cta-hover rounded-full active:scale-[0.98] disabled:opacity-60 transition-all cursor-pointer whitespace-nowrap"
                           >
                             {schedulingTurnover
                               ? 'Scheduling...'
@@ -1417,7 +1431,7 @@ export function PropertiesCalendarView({
                           <p className="text-xs font-semibold text-ink-muted">
                             Cleaner Take-Home (90%)
                           </p>
-                          <p className="font-mono tabular-nums text-xl font-bold text-emerald-600 dark:text-emerald-400">
+                          <p className="font-mono tabular-nums text-xl font-bold text-success">
                             ${editPricing.cleanerNetUsd}
                           </p>
                           <p className="text-xs font-mono tabular-nums text-ink-muted">
@@ -1427,7 +1441,7 @@ export function PropertiesCalendarView({
 
                         <div className="glass-panel rounded-2xl p-4 space-y-1">
                           <p className="text-xs font-semibold text-ink-muted">
-                            Linx Cleaner Fee ({editPricing.cleanerFeePct}%)
+                            LINX Cleaner Fee ({editPricing.cleanerFeePct}%)
                           </p>
                           <p className="font-mono tabular-nums text-xl font-bold text-ink">
                             ${editPricing.cleanerFeeUsd}
@@ -1520,7 +1534,7 @@ export function PropertiesCalendarView({
                                     <span
                                       className={
                                         evt.sameDayFlip
-                                          ? 'text-[#EA580C] dark:text-[#FB923C] font-semibold'
+                                          ? 'text-warning font-semibold'
                                           : 'text-ink-muted'
                                       }
                                     >

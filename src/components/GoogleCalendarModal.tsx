@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useDialogA11y } from '../hooks/useDialogA11y';
 import {
   AlertTriangle,
   Calendar,
@@ -54,7 +55,7 @@ import {
 } from '../services/linxFirestore';
 import { GoogleSignInButton } from './GoogleSignInButton';
 import type { PostJobInput } from './PostJobModal';
-import { NewEnglandTownOptions } from './NewEnglandTownOptions';
+import { TownInput, isValidTownValue, TOWN_INPUT_HINT } from './TownInput';
 
 interface GoogleCalendarModalProps {
   uid: string;
@@ -149,6 +150,7 @@ export function GoogleCalendarModal({
   onOpenAirbnbIcalModal,
   onClose,
 }: GoogleCalendarModalProps) {
+  const dialogRef = useDialogA11y<HTMLDivElement>(onClose);
   const isCleaner = activeView === 'cleaner';
   const isStr = hostType === 'str_host';
 
@@ -610,6 +612,10 @@ export function GoogleCalendarModal({
         !existingDatesForSelectedProp.has(t.checkoutDate)
     );
     if (picked.length === 0) return;
+    if (!strProperties.some((p) => p.id === importPropertyId) && !isValidTownValue(importTown)) {
+      setErrorMsg(TOWN_INPUT_HINT);
+      return;
+    }
 
     setMutating(true);
     setErrorMsg(null);
@@ -711,10 +717,11 @@ export function GoogleCalendarModal({
 
   return (
     <div
+      ref={dialogRef}
       role="dialog"
       aria-modal="true"
       aria-label="Google Calendar Sync & Share"
-      className="fixed inset-0 z-50 bg-[#050912]/55 backdrop-blur-md flex items-center justify-center p-4"
+      className="fixed inset-0 z-50 linx-scrim flex items-center justify-center p-4"
       onClick={(e) => {
         if (e.target === e.currentTarget && !mutating) onClose();
       }}
@@ -758,13 +765,13 @@ export function GoogleCalendarModal({
         {/* Body */}
         <div className="p-6 overflow-y-auto space-y-5 flex-1">
           {(calendarAuthError || errorMsg) && (
-            <div className="bg-[#FEF2F2] dark:bg-red-950/45 border border-[#FECACA] dark:border-red-800/60 rounded-2xl px-4 py-3 text-xs font-medium text-[#B91C1C] dark:text-red-300">
+            <div className="bg-danger-soft border border-danger-line rounded-2xl px-4 py-3 text-xs font-medium text-danger">
               {errorMsg || calendarAuthError}
             </div>
           )}
 
           {notice && (
-            <div className="bg-[#ECFDF5] dark:bg-emerald-950/45 border border-[#BBF7D0] dark:border-emerald-800/60 rounded-2xl px-4 py-3 text-xs font-medium text-[#047857] dark:text-emerald-300 flex items-center gap-2">
+            <div className="bg-success-soft border border-success-line rounded-2xl px-4 py-3 text-xs font-medium text-success flex items-center gap-2">
               <Check className="w-4 h-4 shrink-0" aria-hidden="true" />
               <span>{notice}</span>
             </div>
@@ -855,7 +862,7 @@ export function GoogleCalendarModal({
               {/* Calendar Selector & Actions Strip */}
               <div className="bg-surface-subtle/80 backdrop-blur-sm border border-line rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div className="flex flex-wrap items-center gap-2.5 min-w-0">
-                  <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#059669] dark:text-emerald-400">
+                  <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-success">
                     <Check className="w-3.5 h-3.5" aria-hidden="true" />
                     Connected
                   </span>
@@ -913,7 +920,7 @@ export function GoogleCalendarModal({
                     type="button"
                     onClick={onDisconnectCalendar}
                     title="Disconnect Google Calendar token"
-                    className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-ink-muted hover:text-[#DC2626] dark:hover:text-red-400 rounded-full hover:bg-surface-solid cursor-pointer"
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-ink-muted hover:text-danger rounded-full hover:bg-surface-solid cursor-pointer"
                   >
                     <LogOut className="w-3.5 h-3.5" aria-hidden="true" />
                     <span>Disconnect</span>
@@ -932,7 +939,7 @@ export function GoogleCalendarModal({
                   role="tab"
                   aria-selected={tab === 'push'}
                   onClick={() => setTab('push')}
-                  className={`py-2 px-3 text-xs font-semibold rounded-lg transition-all cursor-pointer ${
+                  className={`py-2 px-3 text-xs font-semibold rounded-xl transition-all cursor-pointer ${
                     tab === 'push'
                       ? 'bg-surface-solid text-ink shadow-xs'
                       : 'text-ink-secondary hover:text-ink'
@@ -947,7 +954,7 @@ export function GoogleCalendarModal({
                   role="tab"
                   aria-selected={tab === 'events'}
                   onClick={() => setTab('events')}
-                  className={`py-2 px-3 text-xs font-semibold rounded-lg transition-all cursor-pointer ${
+                  className={`py-2 px-3 text-xs font-semibold rounded-xl transition-all cursor-pointer ${
                     tab === 'events'
                       ? 'bg-surface-solid text-ink shadow-xs'
                       : 'text-ink-secondary hover:text-ink'
@@ -965,7 +972,7 @@ export function GoogleCalendarModal({
                   {/* Privacy & Nationwide Legal Safeguard */}
                   <div className="flex flex-wrap items-center justify-between gap-2 bg-surface-subtle/70 border border-line rounded-2xl px-4 py-2.5 text-xs text-ink-secondary">
                     <span className="inline-flex items-center gap-1.5">
-                      <Lock className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" aria-hidden="true" />
+                      <Lock className="w-3.5 h-3.5 text-success shrink-0" aria-hidden="true" />
                       <span>
                         Privacy lock: Street addresses and door/keypad codes stay locked inside Linx and never appear in calendar invites.
                       </span>
@@ -1052,12 +1059,12 @@ export function GoogleCalendarModal({
                               {synced && (
                                 <div className="flex items-center gap-2 shrink-0 pl-6 sm:pl-0">
                                   {isUpdated ? (
-                                    <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#EA580C] dark:text-[#FB923C]">
+                                    <span className="inline-flex items-center gap-1 text-xs font-semibold text-warning">
                                       <RefreshCw className="w-3 h-3" aria-hidden="true" />
                                       Schedule changed · Re-sync
                                     </span>
                                   ) : (
-                                    <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#059669] dark:text-emerald-400">
+                                    <span className="inline-flex items-center gap-1 text-xs font-semibold text-success">
                                       <Check className="w-3 h-3" aria-hidden="true" />
                                       Synced
                                     </span>
@@ -1068,7 +1075,7 @@ export function GoogleCalendarModal({
                                       target="_blank"
                                       rel="noopener noreferrer"
                                       title="Open in Google Calendar"
-                                      className="p-1.5 text-ink-muted hover:text-accent rounded-lg hover:bg-surface-muted"
+                                      className="p-1.5 text-ink-muted hover:text-accent rounded-xl hover:bg-surface-muted"
                                     >
                                       <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
                                     </a>
@@ -1086,7 +1093,7 @@ export function GoogleCalendarModal({
                                       })
                                     }
                                     title="Remove event from Google Calendar"
-                                    className="inline-flex items-center gap-1 px-2 py-1 text-xs font-medium text-ink-muted hover:text-[#DC2626] dark:hover:text-red-400 rounded-lg hover:bg-[#FEF2F2] dark:hover:bg-red-950/50 cursor-pointer"
+                                    className="inline-flex items-center gap-1 px-2 py-1 text-xs font-medium text-ink-muted hover:text-danger rounded-xl hover:bg-danger-soft cursor-pointer"
                                   >
                                     <Trash2 className="w-3 h-3" aria-hidden="true" />
                                     <span>Remove</span>
@@ -1315,16 +1322,17 @@ export function GoogleCalendarModal({
                         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                           {!importPropertyId && (
                             <div>
-                              <label className="block text-xs font-semibold text-ink-secondary mb-1">
+                              <label htmlFor="gcal-import-town" className="block text-xs font-semibold text-ink-secondary mb-1">
                                 City
                               </label>
-                              <select
+                              <TownInput
+                                id="gcal-import-town"
                                 value={importTown}
-                                onChange={(e) => setImportTown(e.target.value)}
-                                className="w-full px-3 py-1.5 text-xs bg-surface-solid border border-line-strong rounded-xl text-ink"
-                              >
-                                <NewEnglandTownOptions />
-                              </select>
+                                onChange={setImportTown}
+                                extraLocations={strProperties.map((p) => p.town)}
+                                placeholder="Saco, ME"
+                                inputClassName="w-full px-3 py-1.5 text-base sm:text-xs bg-surface-solid border border-line-strong rounded-xl text-ink placeholder:text-ink-muted"
+                              />
                             </div>
                           )}
                           <div>
@@ -1392,7 +1400,7 @@ export function GoogleCalendarModal({
                                     onRemoveSyncRule(importPropertyId);
                                     setNotice('Removed auto-sync rule for this rental.');
                                   }}
-                                  className="px-3 py-1.5 text-xs font-medium text-ink-muted hover:text-[#DC2626] dark:hover:text-red-400 cursor-pointer"
+                                  className="px-3 py-1.5 text-xs font-medium text-ink-muted hover:text-danger cursor-pointer"
                                 >
                                   Clear rule
                                 </button>
@@ -1473,12 +1481,12 @@ export function GoogleCalendarModal({
                                           {formatReadableDate(t.checkoutDate)} · {t.timeWindow}
                                         </span>
                                         {t.sameDayFlip && !duplicateHostJob && (
-                                          <span className="text-[#EA580C] dark:text-[#FB923C] font-semibold">
+                                          <span className="text-warning font-semibold">
                                             · Same-day turnover
                                           </span>
                                         )}
                                         {duplicateHostJob && (
-                                          <span className="inline-flex items-center gap-1 text-[#059669] dark:text-emerald-400 font-semibold">
+                                          <span className="inline-flex items-center gap-1 text-success font-semibold">
                                             · <Check className="w-3 h-3" aria-hidden="true" /> Already
                                             scheduled
                                           </span>
@@ -1501,7 +1509,7 @@ export function GoogleCalendarModal({
                                         target="_blank"
                                         rel="noopener noreferrer"
                                         onClick={(e) => e.stopPropagation()}
-                                        className="p-1.5 text-ink-muted hover:text-accent rounded-lg hover:bg-surface-muted"
+                                        className="p-1.5 text-ink-muted hover:text-accent rounded-xl hover:bg-surface-muted"
                                         title="Open in Google Calendar"
                                       >
                                         <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
@@ -1579,7 +1587,7 @@ export function GoogleCalendarModal({
                                   {ev.summary}
                                 </p>
                                 {conflicts.length > 0 && (
-                                  <p className="inline-flex items-center gap-1 text-xs font-semibold text-[#EA580C] dark:text-[#FB923C]">
+                                  <p className="inline-flex items-center gap-1 text-xs font-semibold text-warning">
                                     <AlertTriangle className="w-3 h-3" aria-hidden="true" />
                                     Same day as Linx clean: {conflicts[0].propertyName} ({conflicts[0].timeWindow})
                                   </p>
@@ -1595,7 +1603,7 @@ export function GoogleCalendarModal({
                                   href={ev.htmlLink}
                                   target="_blank"
                                   rel="noopener noreferrer"
-                                  className="p-1.5 text-ink-muted hover:text-accent rounded-lg hover:bg-surface-muted shrink-0"
+                                  className="p-1.5 text-ink-muted hover:text-accent rounded-xl hover:bg-surface-muted shrink-0"
                                   title="Open event in Google Calendar"
                                 >
                                   <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
@@ -1619,14 +1627,14 @@ export function GoogleCalendarModal({
             role="alertdialog"
             aria-modal="true"
             aria-label="Confirm Google Calendar change"
-            className="absolute inset-0 z-10 bg-[#050912]/60 backdrop-blur-md flex items-center justify-center p-5"
+            className="absolute inset-0 z-10 linx-scrim flex items-center justify-center p-5"
           >
             <div className="glass-modal rounded-3xl w-full max-w-md p-6 space-y-4">
               <div className="flex items-start gap-3">
                 <div
                   className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
                     pendingMutation.type === 'delete_event'
-                      ? 'bg-[#FEF2F2] dark:bg-red-950/50 text-[#DC2626] dark:text-red-400'
+                      ? 'bg-danger-soft text-danger'
                       : 'bg-accent-soft text-accent'
                   }`}
                 >

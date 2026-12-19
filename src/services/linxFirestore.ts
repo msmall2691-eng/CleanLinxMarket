@@ -55,6 +55,7 @@ import {
   SLOT_BUCKET_MINUTES,
 } from '../lib/slotReservation';
 import { resolvePropertyTimezone } from '../lib/timezone';
+import { buildCleanerSetupPatch, type CleanerSetupInput } from '../lib/cleanerSetup';
 import type {
   GoogleCalendarSyncRule,
   SyncedCalendarEventLink,
@@ -339,6 +340,17 @@ export async function saveCleanerProfile(
       deepCertified: Boolean(input.deepCertified),
       oshaCertified: Boolean(input.oshaCertified),
     },
+  });
+}
+
+/** Setup screen save: only the fields that screen edits, so the rest of the profile stays. */
+export async function saveCleanerSetup(input: CleanerSetupInput): Promise<void> {
+  if (!input.existsAlready) {
+    await initializeCleanerProfile(input.displayName);
+  }
+  await apiFetchJson('/api/cleaner-profiles/me', {
+    method: 'PATCH',
+    body: buildCleanerSetupPatch(input),
   });
 }
 
@@ -1441,4 +1453,15 @@ export async function deleteUserSyncedCalendarEvent(
   } catch (error) {
     handleFirestoreError(error, OperationType.DELETE, path);
   }
+}
+
+/**
+ * Book a fixed-price open job in one tap. The server checks the cleaner's ID check,
+ * payouts and calendar, then confirms the booking and tells the host.
+ */
+export async function claimJob(jobId: string): Promise<{ status: 'hired'; agreedPrice: number }> {
+  return apiFetchJson<{ status: 'hired'; agreedPrice: number }>(
+    `/api/jobs/${encodeURIComponent(jobId)}/claim`,
+    { method: 'POST' }
+  );
 }

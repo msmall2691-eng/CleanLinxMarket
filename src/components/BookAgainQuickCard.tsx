@@ -20,7 +20,7 @@ import {
 } from '../types/linx';
 import type { PostJobInput } from './PostJobModal';
 import { SafeImage } from './SafeImage';
-import { NewEnglandTownOptions } from './NewEnglandTownOptions';
+import { TownInput, isValidTownValue, TOWN_INPUT_HINT } from './TownInput';
 import { formatReadableDate, todayIsoDate } from '../lib/ical';
 
 interface BookAgainQuickCardProps {
@@ -206,6 +206,10 @@ export function BookAgainQuickCard({
       setErrorMsg('Please pick a date before confirming.');
       return;
     }
+    if (!selectedProperty && !isValidTownValue(fallbackTown)) {
+      setErrorMsg(TOWN_INPUT_HINT);
+      return;
+    }
     const cleanPrice = Math.max(40, Math.min(5000, Math.round(Number(price) || 160)));
     setSubmitting(true);
     setErrorMsg('');
@@ -303,13 +307,13 @@ export function BookAgainQuickCard({
 
       {/* Confirmation Banner */}
       {confirmation && (
-        <div className="mx-5 mb-4 px-4 py-3 bg-[#ECFDF5] dark:bg-emerald-950/45 border border-[#A7F3D0] dark:border-emerald-800/60 rounded-xl flex flex-wrap items-center justify-between gap-3">
+        <div className="mx-5 mb-4 px-4 py-3 bg-success-soft border border-success-line rounded-xl flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-start gap-2.5 min-w-0">
             <CheckCircle2
-              className="w-4 h-4 text-[#059669] dark:text-emerald-400 shrink-0 mt-0.5"
+              className="w-4 h-4 text-success shrink-0 mt-0.5"
               aria-hidden="true"
             />
-            <p className="text-xs text-[#065F46] dark:text-emerald-200 leading-relaxed">
+            <p className="text-xs text-success leading-relaxed">
               <span className="font-semibold">Request sent!</span> Direct booking request sent to{' '}
               <span className="font-semibold">{confirmation.cleanerName}</span> for{' '}
               <span className="font-semibold">{confirmation.propertyName}</span> on{' '}
@@ -324,7 +328,7 @@ export function BookAgainQuickCard({
             <button
               type="button"
               onClick={() => onViewBookedJob(confirmation.jobId)}
-              className="text-xs font-semibold text-[#059669] dark:text-emerald-400 hover:text-[#047857] dark:hover:text-emerald-300 underline underline-offset-2 whitespace-nowrap cursor-pointer"
+              className="text-xs font-semibold text-success hover:text-success underline underline-offset-2 whitespace-nowrap cursor-pointer"
             >
               View Job
             </button>
@@ -332,7 +336,7 @@ export function BookAgainQuickCard({
               type="button"
               onClick={() => setConfirmation(null)}
               aria-label="Dismiss booking confirmation"
-              className="p-1 text-[#059669] dark:text-emerald-400 hover:text-[#047857] dark:hover:text-emerald-300 cursor-pointer"
+              className="p-1 text-success hover:text-success cursor-pointer"
             >
               <X className="w-3.5 h-3.5" aria-hidden="true" />
             </button>
@@ -390,6 +394,8 @@ export function BookAgainQuickCard({
                     src={cleaner.photoUrl}
                     alt={cleaner.displayName}
                     fallbackLabel={cleaner.displayName}
+                    variant="avatar"
+                    initialsClassName="text-xs"
                     className="w-9 h-9 rounded-xl object-cover border border-line shrink-0"
                   />
                   <div className="min-w-0">
@@ -400,7 +406,7 @@ export function BookAgainQuickCard({
                       {summary && summary.reviewCount > 0 ? (
                         <span className="inline-flex items-center gap-0.5 font-mono tabular-nums font-medium text-ink">
                           <Star
-                            className="w-2.5 h-2.5 text-[#F59E0B] fill-[#F59E0B]"
+                            className="w-2.5 h-2.5 text-warning fill-[#F59E0B]"
                             aria-hidden="true"
                           />
                           {summary.averageRating.toFixed(1)}
@@ -425,14 +431,14 @@ export function BookAgainQuickCard({
                         ? `Remove ${cleaner.displayName} from favorites`
                         : `Save ${cleaner.displayName} to favorites`
                     }
-                    className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
+                    className={`p-1.5 rounded-xl transition-colors cursor-pointer ${
                       isStarred
-                        ? 'text-[#E11D48] dark:text-rose-400'
-                        : 'text-ink-muted hover:text-[#E11D48] dark:hover:text-rose-400'
+                        ? 'text-danger'
+                        : 'text-ink-muted hover:text-danger'
                     }`}
                   >
                     <Heart
-                      className={`w-3.5 h-3.5 ${isStarred ? 'fill-[#E11D48]' : ''}`}
+                      className={`w-3.5 h-3.5 ${isStarred ? 'fill-danger' : ''}`}
                       aria-hidden="true"
                     />
                   </button>
@@ -529,14 +535,14 @@ export function BookAgainQuickCard({
                   ))}
                 </select>
               ) : (
-                <select
+                <TownInput
                   id="quick-book-property"
                   value={fallbackTown}
-                  onChange={(e) => setFallbackTown(e.target.value)}
-                  className="w-full px-3 py-2 text-xs font-medium bg-surface-solid border border-line-strong rounded-xl text-ink focus:outline-none focus:border-accent"
-                >
-                  <NewEnglandTownOptions />
-                </select>
+                  onChange={setFallbackTown}
+                  extraLocations={selectedCleaner ? [selectedCleaner.homeTown, ...selectedCleaner.serviceTowns] : []}
+                  placeholder="Saco, ME"
+                  inputClassName="w-full px-3 py-2 text-base sm:text-xs font-medium bg-surface-solid border border-line-strong rounded-xl text-ink placeholder:text-ink-muted focus:outline-none focus:border-accent"
+                />
               )}
             </div>
 
@@ -641,7 +647,7 @@ export function BookAgainQuickCard({
               <Lock className="w-3 h-3 text-accent shrink-0" aria-hidden="true" />
               <span>Address &amp; door code unlock after acceptance</span>
             </span>
-            {errorMsg && <span className="text-[#DC2626] dark:text-red-400 font-medium">{errorMsg}</span>}
+            {errorMsg && <span className="text-danger font-medium">{errorMsg}</span>}
           </div>
         </div>
       )}

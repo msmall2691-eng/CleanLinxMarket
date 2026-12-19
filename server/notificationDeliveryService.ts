@@ -11,7 +11,8 @@ export type NotificationEventKey =
   | 'completed'
   | 'booking_expired'
   | 'verification_updated'
-  | 'payment_captured';
+  | 'payment_captured'
+  | 'new_work';
 
 export interface NotificationChannelReadiness {
   smsConfigured: boolean;
@@ -227,6 +228,8 @@ function isEventEnabledForPrefs(
 ): boolean {
   switch (event) {
     case 'booking_confirmed':
+    case 'new_work':
+      // New requests, offers and backup turns ride on the booking alerts switch.
       return prefs.notifyBookingConfirmed;
     case 'on_the_way':
       return prefs.notifyOnTheWay;
@@ -361,6 +364,8 @@ export async function dispatchLiveLifecycleNotification(params: {
   subject: string;
   smsBody: string;
   emailBody: string;
+  /** 'sms' skips email, for frequent nudges like a new job nearby. */
+  channels?: 'all' | 'sms';
 }): Promise<{
   smsStatus: 'sent' | 'skipped' | 'provider_unconfigured' | 'failed';
   emailStatus: 'sent' | 'skipped' | 'provider_unconfigured' | 'failed';
@@ -386,7 +391,7 @@ export async function dispatchLiveLifecycleNotification(params: {
   }
 
   let emailStatus: 'sent' | 'skipped' | 'provider_unconfigured' | 'failed' = 'skipped';
-  if (eventAllowed && prefs.emailEnabled && account?.email) {
+  if (eventAllowed && params.channels !== 'sms' && prefs.emailEnabled && account?.email) {
     const res = await sendResendEmail({
       toEmail: account.email,
       subject: params.subject,

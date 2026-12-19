@@ -6,6 +6,8 @@ interface IdVerificationCardProps {
   idVerified: boolean;
   idReviewPending: boolean;
   idRejectionNote: string;
+  /** Called after an upload succeeds, so screens outside this card can update too. */
+  onSubmitted?: () => void;
 }
 
 const ACCEPTED = 'image/jpeg,image/png,image/webp,application/pdf';
@@ -15,7 +17,12 @@ const MAX_BYTES = 5 * 1024 * 1024;
  * Required step for cleaners: a photo of a government ID that a LINX admin reviews.
  * Until it is approved the cleaner cannot apply to, accept, or be booked for jobs.
  */
-export function IdVerificationCard({ idVerified, idReviewPending, idRejectionNote }: IdVerificationCardProps) {
+export function IdVerificationCard({
+  idVerified,
+  idReviewPending,
+  idRejectionNote,
+  onSubmitted,
+}: IdVerificationCardProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
   const [justSubmitted, setJustSubmitted] = useState(false);
@@ -39,6 +46,7 @@ export function IdVerificationCard({ idVerified, idReviewPending, idRejectionNot
     try {
       await uploadCleanerIdDocument(file);
       setJustSubmitted(true);
+      onSubmitted?.();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Upload failed. Please try again.');
     } finally {
@@ -48,7 +56,10 @@ export function IdVerificationCard({ idVerified, idReviewPending, idRejectionNot
   };
 
   return (
-    <div className="bg-surface-subtle/75 border border-line rounded-2xl p-4 flex flex-col justify-between gap-3">
+    <div
+      id="linx-id-verification"
+      className="scroll-mt-24 bg-surface-subtle/75 border border-line rounded-2xl p-4 flex flex-col justify-between gap-3"
+    >
       <div>
         <p className="text-sm font-bold text-ink">
           Government ID <span className="text-xs font-semibold text-accent">Required</span>
@@ -59,12 +70,12 @@ export function IdVerificationCard({ idVerified, idReviewPending, idRejectionNot
             : "Upload a clear photo of your driver's license, state ID, or passport. LINX reviews it before you can apply to or accept jobs. Only LINX staff can see it."}
         </p>
         {rejected && (
-          <p className="text-xs text-[#B91C1C] dark:text-red-400 mt-2" role="status">
+          <p className="text-xs text-danger mt-2" role="status">
             Not approved: {idRejectionNote}
           </p>
         )}
         {error && (
-          <p className="text-xs text-[#B91C1C] dark:text-red-400 mt-2" role="alert">
+          <p className="text-xs text-danger mt-2" role="alert">
             {error}
           </p>
         )}
@@ -73,9 +84,9 @@ export function IdVerificationCard({ idVerified, idReviewPending, idRejectionNot
         <span
           className={`text-xs font-semibold inline-flex items-center gap-1 ${
             idVerified
-              ? 'text-[#059669] dark:text-emerald-400'
+              ? 'text-success'
               : pending
-                ? 'text-[#EA580C] dark:text-[#FB923C]'
+                ? 'text-warning'
                 : 'text-ink-muted'
           }`}
         >

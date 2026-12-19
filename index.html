@@ -3,16 +3,57 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Linx — Direct Cleaning Marketplace for New England</title>
-    <meta name="description" content="Connect independent cleaners directly with homeowners and vacation rental hosts across New England." />
-    <meta property="og:title" content="Linx — Direct Cleaning Marketplace for New England" />
-    <meta property="og:description" content="Connect independent cleaners directly with homeowners and vacation rental hosts across New England." />
+    <title>LINX | Book local cleaners or find cleaning work in New England</title>
+    <meta name="description" content="Book independent cleaners directly, or find cleaning work, across New England. ID-checked cleaners, card payments through Stripe, and Airbnb and iCal turnover sync for rental hosts." />
+    <link rel="canonical" href="%LINX_SITE_URL%/" />
+    <meta name="theme-color" content="#F4F2EE" />
+    <link rel="icon" href="/favicon.ico" sizes="48x48" />
+    <link rel="icon" type="image/png" href="/favicon-32.png" sizes="32x32" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/site.webmanifest" />
+
+    <!-- Link previews (texts, Facebook, LinkedIn, Slack) -->
     <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="LINX" />
+    <meta property="og:url" content="%LINX_SITE_URL%/" />
+    <meta property="og:title" content="LINX: Cleaning, connected" />
+    <meta property="og:description" content="Book independent cleaners directly, or find cleaning work, across New England." />
+    <meta property="og:image" content="%LINX_SITE_URL%/og-image.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="LINX: Cleaning, connected. A bright coastal living room next to the LINX logo." />
+    <meta property="og:locale" content="en_US" />
     <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="LINX: Cleaning, connected" />
+    <meta name="twitter:description" content="Book independent cleaners directly, or find cleaning work, across New England." />
+    <meta name="twitter:image" content="%LINX_SITE_URL%/og-image.jpg" />
+
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "Organization",
+            "@id": "%LINX_SITE_URL%/#org",
+            "name": "LINX",
+            "url": "%LINX_SITE_URL%/",
+            "logo": "%LINX_SITE_URL%/icon-512.png",
+            "areaServed": ["Maine", "New Hampshire", "Vermont", "Massachusetts", "Rhode Island", "Connecticut"]
+          },
+          {
+            "@type": "WebSite",
+            "@id": "%LINX_SITE_URL%/#website",
+            "name": "LINX",
+            "url": "%LINX_SITE_URL%/",
+            "publisher": { "@id": "%LINX_SITE_URL%/#org" }
+          }
+        ]
+      }
+    </script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Urbanist:wght@500;600;700&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Urbanist:wght@500;600;700;800&display=swap"
       rel="stylesheet"
     />
     <script>

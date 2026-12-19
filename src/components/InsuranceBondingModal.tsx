@@ -241,23 +241,23 @@ export function InsuranceBondingModal({
       role="dialog"
       aria-modal="true"
       aria-labelledby="insurance-modal-title"
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-ink/60 backdrop-blur-md overflow-y-auto"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 linx-scrim overflow-y-auto"
       onClick={onClose}
     >
       <div
-        className="relative w-full max-w-2xl bg-surface-solid border border-line-strong rounded-3xl shadow-2xl overflow-hidden my-6 transition-all"
+        className="relative w-full max-w-2xl glass-modal rounded-3xl overflow-hidden my-6 transition-all"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header Ribbon */}
-        <div className="px-6 py-5 border-b border-line bg-glass backdrop-blur-xl flex items-start justify-between gap-4">
+        <div className="px-6 py-5 border-b border-line-soft flex items-start justify-between gap-4">
           <div className="space-y-1">
             <div className="flex items-center gap-2">
               <span
                 className={`p-1.5 rounded-xl border ${
                   isVerified
-                    ? 'bg-[#059669]/10 text-[#059669] dark:text-emerald-400 border-[#059669]/30'
+                    ? 'bg-success-soft text-success border-success-line'
                     : isPending
-                      ? 'bg-[#EA580C]/10 text-[#EA580C] dark:text-[#FB923C] border-[#EA580C]/30'
+                      ? 'bg-warning-soft text-warning border-warning-line'
                       : 'bg-surface-muted text-ink-muted border-line'
                 }`}
               >
@@ -272,9 +272,9 @@ export function InsuranceBondingModal({
               <span
                 className={`text-xs font-mono font-semibold uppercase tracking-wider ${
                   isVerified
-                    ? 'text-[#059669] dark:text-emerald-400'
+                    ? 'text-success'
                     : isPending
-                      ? 'text-[#EA580C] dark:text-[#FB923C]'
+                      ? 'text-warning'
                       : 'text-ink-muted'
                 }`}
               >
@@ -303,7 +303,7 @@ export function InsuranceBondingModal({
             aria-label="Close modal"
             className="p-2 text-ink-muted hover:text-ink rounded-xl hover:bg-surface-muted transition-colors cursor-pointer"
           >
-            <X className="w-5 h-5" />
+            <X className="w-4 h-4" />
           </button>
         </div>
 
@@ -346,14 +346,14 @@ export function InsuranceBondingModal({
         {/* Body Container */}
         <div className="p-6 max-h-[calc(85vh-180px)] overflow-y-auto space-y-6">
           {notice && (
-            <div className="p-3 bg-emerald-500/10 border border-emerald-500/30 rounded-xl flex items-center gap-2 text-xs font-semibold text-emerald-700 dark:text-emerald-400">
+            <div className="p-3 bg-success-soft border border-success-line rounded-xl flex items-center gap-2 text-xs font-semibold text-success">
               <Check className="w-4 h-4 shrink-0" />
               <span>{notice}</span>
             </div>
           )}
 
           {errorMsg && (
-            <div className="p-3 bg-[#FEF2F2] dark:bg-red-950/45 border border-[#FECACA] dark:border-red-800/60 rounded-xl text-xs font-semibold text-[#DC2626] dark:text-red-400">
+            <div className="p-3 bg-danger-soft border border-danger-line rounded-xl text-xs font-semibold text-danger">
               {errorMsg}
             </div>
           )}
@@ -366,7 +366,7 @@ export function InsuranceBondingModal({
                   <ShieldAlert className="w-7 h-7 text-ink-muted mx-auto" aria-hidden="true" />
                   <p className="text-sm font-semibold text-ink">No insurance policy on file</p>
                   <p className="text-xs text-ink-secondary max-w-md mx-auto">
-                    This cleaner has not submitted a Certificate of Insurance (COI) on Linx yet.
+                    This cleaner has not submitted a Certificate of Insurance (COI) on LINX yet.
                   </p>
                 </div>
               ) : (
@@ -375,8 +375,8 @@ export function InsuranceBondingModal({
                   <div
                     className={`bg-glass backdrop-blur-xl rounded-2xl p-5 space-y-4 shadow-sm border ${
                       isVerified
-                        ? 'border-emerald-500/40'
-                        : 'border-[#FED7AA] dark:border-orange-800/60'
+                        ? 'border-success-line'
+                        : 'border-warning-line'
                     }`}
                   >
                     <div className="flex flex-wrap items-center justify-between gap-3">
@@ -384,8 +384,8 @@ export function InsuranceBondingModal({
                         <span
                           className={`text-xs font-mono uppercase tracking-wider font-bold ${
                             isVerified
-                              ? 'text-emerald-600 dark:text-emerald-400'
-                              : 'text-[#EA580C] dark:text-[#FB923C]'
+                              ? 'text-success'
+                              : 'text-warning'
                           }`}
                         >
                           {isVerified
@@ -398,14 +398,14 @@ export function InsuranceBondingModal({
                       </div>
 
                       {isVerified ? (
-                        <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 text-xs font-semibold">
+                        <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-success-soft text-success border border-success-line text-xs font-semibold">
                           <ShieldCheck className="w-4 h-4" />
                           <span>
                             {isBonded ? 'Verified Insured & Bonded' : 'Verified Insured'}
                           </span>
                         </div>
                       ) : (
-                        <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-[#FFF7ED] dark:bg-orange-950/50 text-[#C2410C] dark:text-[#FB923C] border border-[#FED7AA] dark:border-orange-800/60 text-xs font-semibold">
+                        <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-warning-soft text-warning border border-warning-line text-xs font-semibold">
                           <Clock className="w-4 h-4" />
                           <span>Pending Verification</span>
                         </div>
@@ -413,7 +413,7 @@ export function InsuranceBondingModal({
                     </div>
 
                     {!isVerified && (
-                      <p className="text-xs text-[#9A3412] dark:text-orange-200/85 bg-[#FFF7ED] dark:bg-orange-950/40 border border-[#FED7AA] dark:border-orange-800/60 rounded-xl px-3.5 py-2.5 leading-relaxed">
+                      <p className="text-xs text-warning bg-warning-soft border border-warning-line rounded-xl px-3.5 py-2.5 leading-relaxed">
                         These policy details were submitted by the cleaner and have not yet been
                         independently verified by a third-party insurance verification service.
                       </p>
@@ -532,9 +532,9 @@ export function InsuranceBondingModal({
           {/* UPLOAD / EDIT MODE: Cleaner Policy Submission */}
           {viewMode === 'upload' && isOwnerCleaner && (
             <form onSubmit={handleSubmitPolicyForReview} className="space-y-6">
-              <div className="bg-[#FFF7ED] dark:bg-orange-950/40 border border-[#FED7AA] dark:border-orange-800/60 rounded-2xl p-4 text-xs text-[#9A3412] dark:text-orange-200 leading-relaxed">
+              <div className="bg-warning-soft border border-warning-line rounded-2xl p-4 text-xs text-warning leading-relaxed">
                 Submitting your policy marks it as{' '}
-                <strong className="font-semibold">Pending Review</strong>. Linx does not
+                <strong className="font-semibold">Pending Review</strong>. LINX does not
                 auto-verify or generate placeholder certificates—verified status is only applied
                 once third-party COI verification is connected and confirms active coverage.
               </div>
@@ -667,20 +667,20 @@ export function InsuranceBondingModal({
                       type="button"
                       disabled={saving}
                       onClick={() => setConfirmRemove(true)}
-                      className="px-3 py-1.5 text-xs text-red-600 dark:text-red-400 hover:underline cursor-pointer"
+                      className="px-3 py-1.5 text-xs text-danger hover:underline cursor-pointer"
                     >
                       Remove Insurance Details
                     </button>
                   ) : (
                     <div className="flex items-center gap-2">
-                      <span className="text-xs font-medium text-red-600 dark:text-red-400">
+                      <span className="text-xs font-medium text-danger">
                         Remove policy?
                       </span>
                       <button
                         type="button"
                         disabled={saving}
                         onClick={() => void handleConfirmRemove()}
-                        className="px-2.5 py-1 text-xs font-semibold text-white bg-red-600 hover:bg-red-700 rounded-lg cursor-pointer"
+                        className="px-2.5 py-1 text-xs font-semibold text-white bg-red-600 hover:bg-red-700 rounded-xl cursor-pointer"
                       >
                         Confirm
                       </button>
@@ -730,7 +730,7 @@ export function InsuranceBondingModal({
       {/* Full Certificate Lightbox Modal */}
       {showFullCertificate && hasUploadedCertificate && (
         <div
-          className="fixed inset-0 z-60 flex items-center justify-center p-4 bg-ink/80 backdrop-blur-lg"
+          className="fixed inset-0 z-60 flex items-center justify-center p-4 linx-scrim"
           onClick={() => setShowFullCertificate(false)}
         >
           <div
@@ -747,7 +747,7 @@ export function InsuranceBondingModal({
               <button
                 type="button"
                 onClick={() => setShowFullCertificate(false)}
-                className="p-1.5 text-ink-muted hover:text-ink rounded-lg hover:bg-surface-muted cursor-pointer"
+                className="p-1.5 text-ink-muted hover:text-ink rounded-xl hover:bg-surface-muted cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -768,7 +768,7 @@ export function InsuranceBondingModal({
               <button
                 type="button"
                 onClick={() => setShowFullCertificate(false)}
-                className="px-4 py-1.5 text-xs font-semibold text-ink bg-surface border border-line rounded-lg hover:bg-surface-muted cursor-pointer"
+                className="px-4 py-1.5 text-xs font-semibold text-ink bg-surface border border-line rounded-xl hover:bg-surface-muted cursor-pointer"
               >
                 Close Viewer
               </button>

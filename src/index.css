@@ -40,41 +40,49 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Default: Nordic Frost (Airy Futuristic Glass + Glacier Cobalt) */
+/* Default: Sky Glass (cool white, sky blue, a small mint touch, frosted cards) */
 :root,
 [data-theme="coastal-snow"] {
-  --linx-canvas: #F1F5FB;
+  --linx-canvas: #F1F6FA;
   --linx-surface: rgba(255, 255, 255, 0.72);
   --linx-surface-solid: #FFFFFF;
-  --linx-surface-subtle: rgba(246, 249, 255, 0.62);
-  --linx-surface-muted: rgba(226, 235, 248, 0.64);
-  --linx-ink: #0B1220;
-  --linx-ink-secondary: #3E4F69;
-  --linx-ink-muted: #64748B;
-  --linx-line: rgba(148, 163, 184, 0.30);
-  --linx-line-strong: rgba(100, 116, 139, 0.42);
-  --linx-line-soft: rgba(148, 163, 184, 0.16);
-  --linx-accent: #0066FF;
-  --linx-accent-hover: #0052CC;
-  --linx-accent-soft: rgba(0, 102, 255, 0.09);
-  --linx-accent-line: rgba(0, 102, 255, 0.28);
-  --linx-accent-ring: rgba(0, 102, 255, 0.18);
-  --linx-cta: #0B1220;
-  --linx-cta-hover: #1E293B;
+  --linx-surface-subtle: rgba(244, 249, 252, 0.70);
+  --linx-surface-muted: rgba(222, 234, 243, 0.70);
+  --linx-ink: #0F1720;
+  --linx-ink-secondary: #3A4654;
+  --linx-ink-muted: #526070;
+  --linx-line: rgba(132, 160, 184, 0.30);
+  --linx-line-strong: rgba(98, 128, 154, 0.42);
+  --linx-line-soft: rgba(132, 160, 184, 0.16);
+  --linx-accent: #0A74D6;
+  --linx-accent-2: #0A74D6;
+  --linx-accent-hover: #075AA8;
+  --linx-accent-soft: rgba(10, 116, 214, 0.10);
+  --linx-accent-line: rgba(10, 116, 214, 0.28);
+  --linx-accent-ring: rgba(10, 116, 214, 0.18);
+  --linx-cta: #0A74D6;
+  --linx-cta-hover: #075AA8;
   --linx-cta-ink: #FFFFFF;
-  --linx-focal: rgba(11, 18, 32, 0.90);
-  --linx-focal-border: rgba(148, 197, 255, 0.24);
-  --linx-focal-glow: rgba(14, 165, 233, 0.34);
-  --linx-glass: rgba(241, 245, 251, 0.74);
-  --linx-glass-highlight: rgba(255, 255, 255, 0.85);
-  --linx-ambient-a: rgba(56, 189, 248, 0.18);
-  --linx-ambient-b: rgba(0, 102, 255, 0.12);
-  --linx-card-shadow: 0 1px 2px rgba(11, 18, 32, 0.04), 0 16px 40px -18px rgba(15, 23, 42, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.85);
+  --linx-cta-shadow: 0 12px 28px -10px rgba(10, 116, 214, 0.45);
+  --linx-focal: rgba(255, 255, 255, 0.78);
+  --linx-focal-border: var(--linx-accent-line);
+  --linx-focal-glow: rgba(56, 189, 248, 0.22);
+  --linx-glass: rgba(241, 246, 250, 0.74);
+  --linx-glass-highlight: rgba(255, 255, 255, 0.9);
+  --linx-ambient-a: rgba(56, 189, 248, 0.22);
+  --linx-ambient-b: rgba(45, 212, 191, 0.16);
+  --linx-warm: #14B8A6;
+  --linx-warm-line: #38BDF8;
+  --linx-warm-soft: #DDF5F0;
+  --linx-warm-ink: #0B7A69;
+  --linx-card-shadow: 0 1px 2px rgba(15, 23, 32, 0.04), 0 12px 32px -14px rgba(15, 40, 70, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.9);
   --linx-glow-shadow: 0 0 0 1px var(--linx-accent-line), 0 14px 36px -14px var(--linx-accent-ring), inset 0 1px 0 rgba(255, 255, 255, 0.9);
 }
 
 /* Harbor Mist (Cerulean Atlantic Glass) */
 [data-theme="kennebunk-harbor"] {
+  --linx-accent-2: var(--linx-accent);
+  --linx-cta-shadow: 0 12px 30px -10px rgba(11, 18, 32, 0.4);
   --linx-canvas: #EEF5F9;
   --linx-surface: rgba(255, 255, 255, 0.72);
   --linx-surface-solid: #FFFFFF;
@@ -82,21 +90,21 @@
   --linx-surface-muted: rgba(217, 233, 242, 0.62);
   --linx-ink: #08202D;
   --linx-ink-secondary: #345263;
-  --linx-ink-muted: #5B7787;
+  --linx-ink-muted: #4F6A79;
   --linx-line: rgba(125, 168, 190, 0.32);
   --linx-line-strong: rgba(91, 138, 163, 0.45);
   --linx-line-soft: rgba(125, 168, 190, 0.16);
-  --linx-accent: #0284C7;
-  --linx-accent-hover: #0369A1;
+  --linx-accent: #0369A1;
+  --linx-accent-hover: #075985;
   --linx-accent-soft: rgba(2, 132, 199, 0.10);
   --linx-accent-line: rgba(2, 132, 199, 0.30);
   --linx-accent-ring: rgba(2, 132, 199, 0.18);
   --linx-cta: #0A2736;
   --linx-cta-hover: #123B50;
   --linx-cta-ink: #FFFFFF;
-  --linx-focal: rgba(8, 32, 45, 0.92);
-  --linx-focal-border: rgba(56, 189, 248, 0.28);
-  --linx-focal-glow: rgba(56, 189, 248, 0.32);
+  --linx-focal: rgba(255, 255, 255, 0.78);
+  --linx-focal-border: var(--linx-accent-line);
+  --linx-focal-glow: rgba(56, 189, 248, 0.22);
   --linx-glass: rgba(238, 245, 249, 0.74);
   --linx-glass-highlight: rgba(255, 255, 255, 0.85);
   --linx-ambient-a: rgba(14, 165, 233, 0.18);
@@ -107,6 +115,8 @@
 
 /* Sea-Glass (Soft Botanical Mineral Glass) */
 [data-theme="cape-spruce"] {
+  --linx-accent-2: var(--linx-accent);
+  --linx-cta-shadow: 0 12px 30px -10px rgba(11, 18, 32, 0.4);
   --linx-canvas: #EFF5F3;
   --linx-surface: rgba(255, 255, 255, 0.72);
   --linx-surface-solid: #FFFFFF;
@@ -114,21 +124,21 @@
   --linx-surface-muted: rgba(219, 234, 229, 0.62);
   --linx-ink: #0B221B;
   --linx-ink-secondary: #345248;
-  --linx-ink-muted: #567369;
+  --linx-ink-muted: #4B675D;
   --linx-line: rgba(120, 166, 151, 0.30);
   --linx-line-strong: rgba(88, 136, 121, 0.44);
   --linx-line-soft: rgba(120, 166, 151, 0.16);
-  --linx-accent: #0D9488;
-  --linx-accent-hover: #0F766E;
+  --linx-accent: #0F766E;
+  --linx-accent-hover: #115E59;
   --linx-accent-soft: rgba(13, 148, 136, 0.10);
   --linx-accent-line: rgba(13, 148, 136, 0.28);
   --linx-accent-ring: rgba(13, 148, 136, 0.18);
   --linx-cta: #0F2E25;
   --linx-cta-hover: #184538;
   --linx-cta-ink: #FFFFFF;
-  --linx-focal: rgba(11, 34, 27, 0.92);
-  --linx-focal-border: rgba(45, 212, 191, 0.24);
-  --linx-focal-glow: rgba(45, 212, 191, 0.28);
+  --linx-focal: rgba(255, 255, 255, 0.78);
+  --linx-focal-border: var(--linx-accent-line);
+  --linx-focal-glow: rgba(45, 212, 191, 0.20);
   --linx-glass: rgba(239, 245, 243, 0.74);
   --linx-glass-highlight: rgba(255, 255, 255, 0.85);
   --linx-ambient-a: rgba(45, 212, 191, 0.16);
@@ -139,6 +149,8 @@
 
 /* Obsidian Glass (Smoked Dark Spatial Mode + Ice Cyan) */
 [data-theme="obsidian-focus"] {
+  --linx-accent-2: var(--linx-accent);
+  --linx-cta-shadow: 0 12px 30px -10px rgba(11, 18, 32, 0.4);
   --linx-canvas: #050912;
   --linx-surface: rgba(15, 23, 42, 0.62);
   --linx-surface-solid: #0D1526;
@@ -164,13 +176,15 @@
   --linx-glass: rgba(5, 9, 18, 0.72);
   --linx-glass-highlight: rgba(255, 255, 255, 0.08);
   --linx-ambient-a: rgba(56, 189, 248, 0.14);
-  --linx-ambient-b: rgba(99, 102, 241, 0.14);
+  --linx-ambient-b: rgba(45, 212, 191, 0.12);
   --linx-card-shadow: 0 2px 4px rgba(0, 0, 0, 0.45), 0 20px 48px -18px rgba(0, 0, 0, 0.75), inset 0 1px 0 rgba(255, 255, 255, 0.08);
   --linx-glow-shadow: 0 0 0 1px var(--linx-accent-line), 0 18px 42px -16px var(--linx-accent-ring), inset 0 1px 0 rgba(255, 255, 255, 0.14);
 }
 
 /* Deep Astral (Midnight Glass + Electric Indigo) */
 [data-theme="midnight-cove"] {
+  --linx-accent-2: var(--linx-accent);
+  --linx-cta-shadow: 0 12px 30px -10px rgba(11, 18, 32, 0.4);
   --linx-canvas: #070B19;
   --linx-surface: rgba(17, 24, 48, 0.64);
   --linx-surface-solid: #0F1730;
@@ -199,6 +213,46 @@
   --linx-ambient-b: rgba(45, 212, 191, 0.11);
   --linx-card-shadow: 0 2px 4px rgba(0, 0, 0, 0.45), 0 20px 48px -18px rgba(0, 0, 0, 0.75), inset 0 1px 0 rgba(255, 255, 255, 0.08);
   --linx-glow-shadow: 0 0 0 1px var(--linx-accent-line), 0 18px 42px -16px var(--linx-accent-ring), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+}
+
+/* Status colours: green = good, orange = needs attention, red = problem.
+   Text colour, soft background and border, with lighter text in dark themes. */
+@theme {
+  --color-success: var(--linx-success);
+  --color-success-soft: var(--linx-success-soft);
+  --color-success-line: var(--linx-success-line);
+  --color-warning: var(--linx-warning);
+  --color-warning-soft: var(--linx-warning-soft);
+  --color-warning-line: var(--linx-warning-line);
+  --color-danger: var(--linx-danger);
+  --color-danger-soft: var(--linx-danger-soft);
+  --color-danger-line: var(--linx-danger-line);
+}
+
+:root {
+  --linx-success: #047857;
+  --linx-success-soft: #ECFDF5;
+  --linx-success-line: #BBF7D0;
+  --linx-warning: #C2410C;
+  --linx-warning-soft: #FFF7ED;
+  --linx-warning-line: #FED7AA;
+  --linx-danger: #DC2626;
+  --linx-danger-soft: #FEF2F2;
+  --linx-danger-line: #FECACA;
+}
+
+:root.dark,
+[data-theme="obsidian-focus"],
+[data-theme="midnight-cove"] {
+  --linx-success: #34D399;
+  --linx-success-soft: rgba(2, 44, 34, 0.5);
+  --linx-success-line: rgba(6, 95, 70, 0.6);
+  --linx-warning: #FB923C;
+  --linx-warning-soft: rgba(67, 20, 7, 0.5);
+  --linx-warning-line: rgba(154, 52, 18, 0.6);
+  --linx-danger: #F87171;
+  --linx-danger-soft: rgba(69, 10, 10, 0.5);
+  --linx-danger-line: rgba(153, 27, 27, 0.6);
 }
 
 @layer base {
@@ -253,6 +307,11 @@
     transition: border-color 150ms ease, box-shadow 150ms ease, background-color 150ms ease;
   }
 
+  :where(button, a, summary, [role="button"], [role="tab"], [tabindex]:not([tabindex="-1"])):focus-visible {
+    outline: 2px solid var(--linx-accent);
+    outline-offset: 2px;
+  }
+
   input:focus-visible, select:focus-visible, textarea:focus-visible {
     outline: none;
     border-color: var(--linx-accent);
@@ -265,49 +324,309 @@
   }
 }
 
-/* Futuristic Frosted Glass Utilities */
+/* Soft UI cards: solid surface, hairline border, gentle lift */
+.soft-card {
+  background-color: var(--linx-surface-solid);
+  border: 1px solid var(--linx-line);
+  box-shadow: var(--linx-card-shadow);
+}
+
+.soft-card-hover {
+  transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 0.25s ease, border-color 0.2s ease;
+}
+
+.soft-card-hover:hover {
+  border-color: var(--linx-accent-line);
+  transform: translateY(-3px);
+  box-shadow: 0 14px 32px -16px rgba(15, 23, 42, 0.28), var(--linx-card-shadow);
+}
+
+/* Initials avatar for people without a photo, matching the landing page */
+.linx-initials-avatar {
+  background: linear-gradient(135deg, var(--linx-accent), #22c1a6);
+  letter-spacing: 0.02em;
+}
+
+/* Device-framed product preview in the hero */
+@keyframes phone-rise {
+  0% { opacity: 0; transform: translateY(24px) rotate(-2deg); }
+  100% { opacity: 1; transform: translateY(0) rotate(-2deg); }
+}
+
+.phone-frame {
+  transform: rotate(-2deg);
+  animation: phone-rise 0.9s cubic-bezier(0.16, 1, 0.3, 1) 0.35s both;
+}
+
+/* Booking demo inside the hero phone: sized in container units so it reads
+   the same at every phone width. Light like a real phone screen. */
+.booking-demo {
+  container-type: inline-size;
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+  background: #ffffff;
+  color: #0f172a;
+  font-family: inherit;
+}
+.bd-screen { padding: 3cqw 6cqw 6cqw; display: flex; flex-direction: column; gap: 3.2cqw; }
+.bd-title { font-weight: 700; font-size: 7cqw; line-height: 1.15; letter-spacing: -0.01em; }
+.bd-sub { font-size: 4.2cqw; color: #526175; line-height: 1.3; margin-top: -1.6cqw; }
+.bd-label { font-size: 3.8cqw; font-weight: 600; color: #475569; text-transform: uppercase; letter-spacing: 0.06em; }
+.bd-gap { margin-top: 1cqw; }
+.bd-strong { font-weight: 650; font-size: 4.8cqw; color: #0f172a; }
+.bd-muted { font-size: 4cqw; color: #526175; }
+.bd-card {
+  border: 1px solid #e2e8f0; border-radius: 5cqw; padding: 4cqw;
+  display: flex; flex-direction: column; gap: 1.2cqw; background: #f8fafc;
+}
+.bd-row { display: flex; align-items: center; justify-content: space-between; gap: 2cqw; margin-top: 1.4cqw; }
+.bd-price { border-top: 1px solid #e2e8f0; padding-top: 2.4cqw; margin-top: 1.6cqw; }
+.bd-chip {
+  font-size: 3.6cqw; font-weight: 600; padding: 0.8cqw 2.6cqw; border-radius: 99px;
+  /* The demo screen stays light in every theme, so its chip keeps a fixed dark blue */
+  background: rgba(0, 87, 219, 0.09); color: #0057db;
+}
+.bd-list { display: flex; flex-direction: column; gap: 2.4cqw; }
+.bd-cleaner {
+  position: relative; display: flex; align-items: center; gap: 3cqw;
+  border: 1px solid #e2e8f0; border-radius: 5cqw; padding: 3cqw 3.6cqw;
+  transition: border-color .35s ease, box-shadow .35s ease, background-color .35s ease;
+}
+.bd-cleaner.is-selected {
+  border-color: var(--linx-accent, #0066ff);
+  background: var(--linx-accent-soft, rgba(0,102,255,.09));
+  box-shadow: 0 0 0 1px var(--linx-accent, #0066ff) inset;
+}
+.bd-cleaner-text { display: flex; flex-direction: column; line-height: 1.25; min-width: 0; }
+.bd-avatar {
+  width: 10cqw; height: 10cqw; border-radius: 99px; flex: none;
+  display: inline-flex; align-items: center; justify-content: center;
+  font-size: 3.8cqw; font-weight: 700; color: #fff;
+  background: linear-gradient(135deg, var(--linx-accent, #0066ff), #22c1a6);
+}
+.bd-avatar.is-alt { background: linear-gradient(135deg, #a78bfa, #f472b6); }
+.bd-radio {
+  margin-left: auto; width: 5cqw; height: 5cqw; border-radius: 99px; flex: none;
+  border: 1.5px solid #cbd5e1; transition: border .35s ease, background .35s ease;
+}
+.bd-cleaner.is-selected .bd-radio { border: 1.6cqw solid var(--linx-accent, #0066ff); background: #fff; }
+.bd-eligible {
+  display: flex; align-items: center; gap: 2cqw; font-size: 4cqw; font-weight: 600;
+  color: #065f46; background: #ecfdf5; border: 1px solid #a7f3d0;
+  border-radius: 4cqw; padding: 2.6cqw 3.4cqw;
+  opacity: 0; transform: translateY(2cqw); transition: opacity .4s ease, transform .4s ease;
+}
+.bd-eligible.is-on { opacity: 1; transform: none; }
+.bd-dot { width: 2.6cqw; height: 2.6cqw; border-radius: 99px; background: #10b981; flex: none; }
+.bd-button {
+  position: relative; text-align: center; font-size: 4.6cqw; font-weight: 650;
+  padding: 3.6cqw; border-radius: 99px; color: var(--linx-cta-ink, #fff);
+  background: var(--linx-cta, #0f172a); opacity: .45;
+  transition: opacity .35s ease, transform .2s ease, filter .2s ease;
+}
+.bd-button.is-ready { opacity: 1; }
+.bd-button.is-pressed { transform: scale(0.96); filter: brightness(0.9); }
+@keyframes bd-tap {
+  0% { opacity: 0; transform: translate(-50%, -50%) scale(0.4); }
+  35% { opacity: .55; }
+  100% { opacity: 0; transform: translate(-50%, -50%) scale(1.6); }
+}
+.bd-tap {
+  position: absolute; left: 22%; top: 50%; width: 12cqw; height: 12cqw; border-radius: 99px;
+  background: var(--linx-accent, #0066ff); pointer-events: none;
+  animation: bd-tap 1s ease-out .35s both;
+}
+.bd-tap.is-button { left: 50%; animation-delay: 0s; }
+.bd-confirm {
+  position: absolute; inset: 0; background: #ffffff;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  text-align: center; gap: 3cqw; padding: 8cqw;
+  opacity: 0; transform: translateY(4cqw); pointer-events: none;
+  transition: opacity .45s ease, transform .45s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.bd-confirm.is-on { opacity: 1; transform: none; }
+.bd-check {
+  width: 18cqw; height: 18cqw; border-radius: 99px; display: inline-flex;
+  align-items: center; justify-content: center; color: #fff; background: #10b981;
+  box-shadow: 0 0 0 4cqw #ecfdf5;
+}
+.bd-check svg { width: 10cqw; height: 10cqw; }
+.bd-confirm-title { font-size: 6.4cqw; font-weight: 700; margin-top: 3cqw; line-height: 1.2; }
+.bd-confirm-text { font-size: 4.2cqw; color: #475569; line-height: 1.4; }
+.bd-confirm-card {
+  display: flex; align-items: center; gap: 3cqw; text-align: left; margin-top: 2cqw;
+  border: 1px solid #e2e8f0; border-radius: 5cqw; padding: 3cqw 4cqw; align-self: stretch;
+}
+
+/* Service area map */
+.service-map-state {
+  fill: var(--linx-accent-soft);
+  stroke: var(--linx-accent-line, var(--linx-line));
+  stroke-width: 0.9;
+  stroke-linejoin: round;
+}
+.service-map-state-label {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  fill: var(--linx-ink-muted);
+  opacity: 0.55;
+}
+.service-map-dot {
+  fill: var(--linx-accent);
+  stroke: var(--linx-surface-solid);
+  stroke-width: 1.6;
+}
+.service-map-label {
+  font-size: 10.5px;
+  font-weight: 600;
+  fill: var(--linx-ink);
+  paint-order: stroke;
+  stroke: var(--linx-surface-solid);
+  stroke-width: 3px;
+  stroke-linejoin: round;
+}
+@keyframes map-pulse {
+  0% { r: 4; opacity: 0.55; }
+  100% { r: 14; opacity: 0; }
+}
+.service-map-pulse {
+  fill: var(--linx-accent);
+  animation: map-pulse 2.4s ease-out infinite;
+}
+
+/* Turnover timeline */
+.tt-guest {
+  background: repeating-linear-gradient(135deg, var(--linx-surface-muted) 0 6px, transparent 6px 12px), var(--linx-surface-muted);
+  border: 1px solid var(--linx-line);
+}
+.tt-window {
+  border: 1.5px dashed var(--linx-accent-line, var(--linx-accent));
+  background: var(--linx-accent-soft);
+}
+.tt-clean {
+  background: var(--linx-accent);
+  color: var(--linx-cta-ink, #ffffff);
+  box-shadow: 0 8px 18px -10px var(--linx-accent);
+  transform-origin: left center;
+  transform: scaleX(0.08);
+  opacity: 0;
+  transition: transform 0.9s cubic-bezier(0.16, 1, 0.3, 1) 0.2s, opacity 0.3s ease 0.2s;
+}
+.turnover-timeline.is-shown .tt-clean {
+  transform: none;
+  opacity: 1;
+}
+
+/* Audience switch: fade in the sections that change */
+@keyframes audience-swap {
+  0% { opacity: 0; transform: translateY(8px); }
+  100% { opacity: 1; transform: translateY(0); }
+}
+
+.audience-swap {
+  animation: audience-swap 0.4s ease-out both;
+}
+
+/* Sticky header that shrinks on scroll */
+.landing-header {
+  transition: box-shadow 0.25s ease, background-color 0.25s ease, border-color 0.25s ease;
+}
+
+.landing-header-inner {
+  transition: height 0.25s ease;
+}
+
+/* Sign-up progress bar */
+.progress-fill {
+  transition: width 0.6s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* Card surfaces used across the signed-in app. They share the landing page's
+   soft card look: a solid surface, a hairline border and a gentle shadow. */
 .glass-panel {
-  background-color: var(--linx-surface);
-  backdrop-filter: blur(22px) saturate(145%);
-  -webkit-backdrop-filter: blur(22px) saturate(145%);
+  background-color: var(--linx-surface-solid);
   border: 1px solid var(--linx-line);
   box-shadow: var(--linx-card-shadow);
 }
 
 .glass-panel-glow {
-  background-color: var(--linx-surface);
-  backdrop-filter: blur(22px) saturate(145%);
-  -webkit-backdrop-filter: blur(22px) saturate(145%);
+  background-color: var(--linx-surface-solid);
   border: 1px solid var(--linx-line);
   box-shadow: var(--linx-card-shadow);
-  transition: border-color 180ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 180ms cubic-bezier(0.16, 1, 0.3, 1), transform 180ms cubic-bezier(0.16, 1, 0.3, 1);
+  transition: border-color 0.2s ease, box-shadow 0.25s ease;
 }
 
 .glass-panel-glow:hover {
   border-color: var(--linx-accent-line);
-  box-shadow: var(--linx-glow-shadow);
+  box-shadow: 0 14px 32px -16px rgba(15, 23, 42, 0.28), var(--linx-card-shadow);
 }
 
+/* The one highlighted panel on a screen: light frosted glass with a soft accent edge */
 .glass-focal {
   background-color: var(--linx-focal);
-  backdrop-filter: blur(26px) saturate(160%);
-  -webkit-backdrop-filter: blur(26px) saturate(160%);
+  backdrop-filter: blur(24px) saturate(160%);
   border: 1px solid var(--linx-focal-border);
-  box-shadow: 0 22px 54px -20px rgba(4, 9, 20, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  box-shadow: var(--linx-glow-shadow);
 }
 
 .glass-modal {
   background-color: var(--linx-surface-solid);
-  backdrop-filter: blur(28px) saturate(150%);
-  -webkit-backdrop-filter: blur(28px) saturate(150%);
-  border: 1px solid var(--linx-accent-line);
+  border: 1px solid var(--linx-line);
   box-shadow: 0 28px 72px -18px rgba(4, 9, 20, 0.38), inset 0 1px 0 var(--linx-glass-highlight);
+}
+
+/* One backdrop behind every pop-up. A fixed dark tint, so it reads the same in light and dark themes. */
+.linx-scrim {
+  background-color: rgba(5, 9, 18, 0.55);
+  backdrop-filter: blur(12px);
+}
+
+.dark .linx-scrim {
+  background-color: rgba(2, 4, 10, 0.7);
 }
 
 .linx-hero-title {
   font-family: var(--font-display);
   letter-spacing: var(--linx-hero-tracking);
   text-wrap: balance;
+  position: relative;
+  z-index: 0;
+}
+
+/* The accent word in the hero, with a soft line under it */
+.linx-hero-accent {
+  position: relative;
+  color: var(--linx-accent);
+}
+
+@supports ((-webkit-background-clip: text) or (background-clip: text)) {
+  .linx-hero-accent {
+    background-image: linear-gradient(100deg, var(--linx-accent), var(--linx-accent-2, var(--linx-accent)));
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+}
+
+.linx-hero-accent::after {
+  content: "";
+  position: absolute;
+  left: 0.02em;
+  right: 0.06em;
+  bottom: -0.1em;
+  height: 0.09em;
+  border-radius: 999px;
+  background: var(--linx-warm-line, #F7B57A);
+  opacity: 0.85;
+  z-index: -1;
+}
+
+.linx-cta-glow {
+  box-shadow: var(--linx-cta-shadow, 0 12px 30px -10px rgba(11, 18, 32, 0.4));
 }
 
 .linx-wordmark {
@@ -333,53 +652,42 @@
   box-shadow: var(--linx-card-shadow);
 }
 
-/* Scroll-reveal animation utilities */
-.reveal-base {
-  opacity: 0;
-  transform: translateY(24px);
-  transition: opacity 0.7s cubic-bezier(0.16, 1, 0.3, 1),
-              transform 0.7s cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-.reveal-visible {
-  opacity: 1;
-  transform: translateY(0) translateX(0) scale(1);
-  filter: blur(0);
-}
-
-.reveal-scale {
-  opacity: 0;
-  transform: scale(0.96) translateY(16px);
-  transition: opacity 0.6s cubic-bezier(0.16, 1, 0.3, 1),
-              transform 0.6s cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-.reveal-scale.reveal-visible {
-  opacity: 1;
-  transform: scale(1) translateY(0);
-}
-
-.reveal-left {
-  opacity: 0;
-  transform: translateX(-40px);
-  transition: opacity 0.8s cubic-bezier(0.16, 1, 0.3, 1),
-              transform 0.8s cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-.reveal-right {
-  opacity: 0;
-  transform: translateX(40px);
-  transition: opacity 0.8s cubic-bezier(0.16, 1, 0.3, 1),
-              transform 0.8s cubic-bezier(0.16, 1, 0.3, 1);
-}
-
+/* Scroll-reveal animation utilities
+ *
+ * Content is visible by default. The hidden "before" state only applies once
+ * useScrollReveal has added `reveal-armed` to <html> (IntersectionObserver
+ * available, motion allowed). If JS fails, the observer is missing, or the
+ * user prefers reduced motion, every section simply shows.
+ *
+ * The hidden states use :not(.reveal-visible) so the visible state never
+ * depends on rule order (the old rules declared .reveal-visible before
+ * .reveal-left/right/blur, so those sections stayed at opacity 0 forever).
+ */
+/* One calm entrance for every section: a short fade with a small rise.
+ * No sideways slides (they pushed the page wider than a phone screen) and no blur. */
+.reveal-base,
+.reveal-scale,
+.reveal-left,
+.reveal-right,
 .reveal-blur {
+  transition: opacity 0.5s ease-out, transform 0.5s ease-out;
+}
+
+.reveal-armed .reveal-base:not(.reveal-visible),
+.reveal-armed .reveal-scale:not(.reveal-visible),
+.reveal-armed .reveal-left:not(.reveal-visible),
+.reveal-armed .reveal-right:not(.reveal-visible),
+.reveal-armed .reveal-blur:not(.reveal-visible) {
   opacity: 0;
-  transform: scale(0.97);
-  filter: blur(8px);
-  transition: opacity 0.8s cubic-bezier(0.16, 1, 0.3, 1),
-              transform 0.8s cubic-bezier(0.16, 1, 0.3, 1),
-              filter 0.8s cubic-bezier(0.16, 1, 0.3, 1);
+  transform: translateY(12px);
+}
+
+
+/* Once a revealed card has finished its entrance, hover lift should feel quick again */
+.reveal-settled.soft-card-hover {
+  transition: opacity 0.7s ease, transform 0.25s cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 0.25s ease, border-color 0.2s ease;
+  transition-delay: 0s;
 }
 
 /* CSS safety net: force reveal sections visible after 3s even if JS observer fails */
@@ -400,19 +708,17 @@
 @keyframes hero-word-rise {
   from {
     opacity: 0;
-    transform: translateY(100%) rotateX(-10deg);
-    filter: blur(4px);
+    transform: translateY(12px);
   }
   to {
     opacity: 1;
-    transform: translateY(0) rotateX(0);
-    filter: blur(0);
+    transform: translateY(0);
   }
 }
 
 .hero-word {
   display: inline-block;
-  animation: hero-word-rise 0.8s cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: hero-word-rise 0.6s ease-out both;
 }
 
 /* Shimmer line accent */
@@ -439,13 +745,12 @@
 
 /* Step number pop-in */
 @keyframes step-pop {
-  0% { transform: scale(0) rotate(-20deg); opacity: 0; }
-  60% { transform: scale(1.15) rotate(2deg); opacity: 1; }
-  100% { transform: scale(1) rotate(0); opacity: 1; }
+  from { opacity: 0; }
+  to { opacity: 1; }
 }
 
 .step-pop {
-  animation: step-pop 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+  animation: step-pop 0.4s ease-out both;
 }
 
 /* Floating ambient blobs for hero */
@@ -501,6 +806,11 @@
 .hero-carousel-item:nth-child(3) { animation-delay: 10s; }
 .hero-carousel-item:nth-child(4) { animation-delay: 15s; }
 
+/* Live status chip inside each hero slide; it fades with its own photo. */
+.hero-status-chip {
+  z-index: 1;
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
@@ -514,6 +824,47 @@
     opacity: 1;
     transform: none;
     filter: none;
+    transition: none;
+  }
+
+  .soft-card-hover,
+  .soft-card-hover:hover {
+    transform: none;
+    transition: border-color 0.2s ease;
+  }
+
+  .phone-frame {
+    animation: none;
+    opacity: 1;
+    transform: rotate(-2deg);
+  }
+
+  .bd-cleaner,
+  .bd-radio,
+  .bd-eligible,
+  .bd-button,
+  .bd-confirm {
+    transition: none;
+  }
+
+  .bd-tap,
+  .service-map-pulse {
+    display: none;
+  }
+
+  .tt-clean {
+    transition: none;
+    transform: none;
+    opacity: 1;
+  }
+
+  .audience-swap {
+    animation: none;
+  }
+
+  .landing-header,
+  .landing-header-inner,
+  .progress-fill {
     transition: none;
   }
 
@@ -599,4 +950,135 @@
 .gsi-material-button .gsi-material-button-contents {
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+/* FAQ: hide the browser's own disclosure triangle (we draw a chevron). */
+.faq-item > summary::-webkit-details-marker {
+  display: none;
+}
+
+/* Keyboard users: a link that jumps past the header to the page content */
+.skip-link {
+  position: absolute;
+  left: 12px;
+  top: -64px;
+  z-index: 100;
+  padding: 10px 16px;
+  border-radius: 9999px;
+  background: var(--linx-surface-solid);
+  color: var(--linx-ink);
+  border: 1px solid var(--linx-line-strong);
+  font-weight: 600;
+  font-size: 0.875rem;
+  box-shadow: 0 10px 24px -12px rgba(15, 23, 42, 0.45);
+  transition: top 150ms ease;
+}
+.skip-link:focus {
+  top: 12px;
+}
+
+/* Quick ask bar: one calm field with a soft accent glow while typing */
+.linx-ask-field {
+  transition: border-color 150ms ease, box-shadow 200ms ease;
+}
+.linx-ask-field:focus-within {
+  border-color: var(--linx-accent);
+  box-shadow:
+    0 0 0 4px color-mix(in srgb, var(--linx-accent) 16%, transparent),
+    0 10px 28px -14px color-mix(in srgb, var(--linx-accent) 55%, transparent);
+}
+@media (prefers-reduced-motion: reduce) {
+  .linx-ask-field {
+    transition: none;
+  }
+}
+
+/* Small key hints (Ctrl K, Esc, arrows) */
+.linx-kbd {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.35rem;
+  height: 1.3rem;
+  padding: 0 0.35rem;
+  border-radius: 0.4rem;
+  border: 1px solid var(--linx-line);
+  border-bottom-width: 2px;
+  background: var(--linx-surface-subtle);
+  color: var(--linx-ink-secondary);
+  font-family: var(--font-sans);
+  font-size: 0.68rem;
+  font-weight: 600;
+  line-height: 1;
+}
+
+/* A card the quick ask bar just jumped to: a short, quiet accent outline */
+[data-linx-arrived] {
+  box-shadow: 0 0 0 2px var(--linx-accent), 0 14px 32px -16px color-mix(in srgb, var(--linx-accent) 45%, transparent);
+  transition: box-shadow 300ms ease;
+}
+
+/* Home page: frosted glass cards over the soft background glow */
+.landing-glass .soft-card {
+  background-color: rgba(255, 255, 255, 0.58);
+  border-color: rgba(255, 255, 255, 0.85);
+  -webkit-backdrop-filter: blur(18px) saturate(1.4);
+  backdrop-filter: blur(18px) saturate(1.4);
+}
+
+.dark .landing-glass .soft-card {
+  background-color: rgba(15, 23, 42, 0.55);
+  border-color: rgba(148, 163, 184, 0.18);
+}
+
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .landing-glass .soft-card {
+    background-color: var(--linx-surface-solid);
+  }
+}
+
+/* App screens: the top cards ease up once on load. Off for people who turn motion down. */
+@keyframes linx-rise {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .linx-rise > * {
+    animation: linx-rise 0.42s cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+  .linx-rise > :nth-child(2) { animation-delay: 70ms; }
+  .linx-rise > :nth-child(3) { animation-delay: 140ms; }
+}
+
+/* ---------------------------------------------------------------
+   Home page B: floating app screens, the 3D job map and the doors
+   --------------------------------------------------------------- */
+.linx-grad-text {
+  color: var(--linx-accent);
+}
+@supports ((-webkit-background-clip: text) or (background-clip: text)) {
+  .linx-grad-text {
+    background-image: linear-gradient(90deg, var(--linx-accent), #38bdf8 60%, #5eead4);
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+}
+
+.linx-float { animation: linx-float 7s ease-in-out infinite; }
+.linx-float-late { animation-delay: -3.5s; }
+@keyframes linx-float { 50% { transform: translateY(-12px); } }
+
+/* Phone frame on the For hosts and For cleaners pages */
+.linx-phone {
+  background: linear-gradient(160deg, #ffffff, #e6eef5);
+  box-shadow: 0 40px 80px -30px rgba(15, 23, 32, 0.35), 0 0 0 1px rgba(15, 23, 32, 0.06) inset;
+}
+.linx-phone-screen { background: linear-gradient(180deg, #fbfdff, #f2f7fb); }
+.dark .linx-phone { background: linear-gradient(160deg, #233040, #16202b); }
+.dark .linx-phone-screen { background: linear-gradient(180deg, #111a24, #0d151e); }
+
+
+@media (prefers-reduced-motion: reduce) {
+  .linx-float { animation: none; }
 }

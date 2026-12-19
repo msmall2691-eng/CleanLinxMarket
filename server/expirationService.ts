@@ -1,11 +1,17 @@
 import { timingSafeEqual } from 'node:crypto';
-import type { Job, MarketplaceNotification } from '../src/types/linx.ts';
+import type { Job, JobBackupPass, MarketplaceNotification } from '../src/types/linx.ts';
 import { isTimestampExpired } from '../src/lib/slotReservation.ts';
 import {
   FirestoreRestBookingAdapter,
   InstantBookingError,
   toFirestoreFields,
 } from './instantBookingService.ts';
+import {
+  describeExhaustedChain,
+  planBackupReoffer,
+  type BackupChainLookup,
+  type BackupReofferCommit,
+} from './backupCleanerService.ts';
 
 export interface ExpirationSweepSummary {
   ok: true;
@@ -14,6 +20,7 @@ export interface ExpirationSweepSummary {
   scannedOpenOffers: number;
   expiredDirectRequests: number;
   expiredOffers: number;
+  reofferedToBackups: number;
   releasedSlotReservations: number;
   notificationsCreated: number;
   skippedNotYetExpired: number;
@@ -34,7 +41,12 @@ export interface ExpirationSweepAdapter {
     expiredAt: string;
     slotIdsToRelease: string[];
     notifications: ExpirationNotificationWrite[];
+    /** Set when the property's backup chain ran out: recorded on the job for the host. */
+    backupPass?: JobBackupPass;
   }): Promise<'expired' | 'already_processed'>;
+  /** Optional backup-cleaner chain support; adapters without it keep plain expiry. */
+  backupChainLookup?: BackupChainLookup;
+  commitBackupReoffer?(commit: BackupReofferCommit): Promise<'reoffered' | 'already_processed'>;
   expireOpenJobOffer(params: {
     job: Job;
     bidId: string;
@@ -89,6 +101,7 @@ export async function runExpirationSweep(
 
   let expiredDirectRequests = 0;
   let expiredOffers = 0;
+  let reofferedToBackups = 0;
   let releasedSlotReservations = 0;
   let notificationsCreated = 0;
   let skippedNotYetExpired = 0;
@@ -107,6 +120,38 @@ export async function runExpirationSweep(
       continue;
     }
 
+    // Backup cleaners, automatically: hand the request to the next cleaner in the
+    // property's chain before letting it expire.
+    let exhaustedPass: JobBackupPass | undefined;
+    if (adapter.backupChainLookup && adapter.commitBackupReoffer && job.invitedCleanerId) {
+      try {
+        const plan = await planBackupReoffer({
+          job,
+          passingCleanerId: job.invitedCleanerId,
+          reason: 'expired',
+          now,
+          lookup: adapter.backupChainLookup,
+        });
+        if (plan.kind === 'reoffer') {
+          const outcome = await adapter.commitBackupReoffer(plan.commit);
+          if (outcome === 'reoffered') {
+            reofferedToBackups += 1;
+            notificationsCreated += plan.commit.notifications.length;
+          } else {
+            skippedAlreadyProcessed += 1;
+          }
+          continue;
+        }
+        if (plan.exhausted) exhaustedPass = plan.pass;
+      } catch (err) {
+        // Leave the request pending; the next sweep retries the chain.
+        errors.push(
+          `Backup re-offer ${job.id}: ${err instanceof Error ? err.message : String(err)}`
+        );
+        continue;
+      }
+    }
+
     const slotIdsToRelease = Array.isArray(job.slotReservationIds)
       ? job.slotReservationIds.filter(Boolean)
       : [];
@@ -123,7 +168,9 @@ export async function runExpirationSweep(
           type: 'booking_expired',
           jobId: job.id,
           title: `Booking request expired: ${job.propertyName}`,
-          body: `Your direct booking request for ${job.propertyName} on ${job.scheduledDate} (${job.timeWindow}) expired without cleaner confirmation. You can post it to the open marketplace or request another cleaner.`,
+          body: exhaustedPass
+            ? `Your direct booking request for ${job.propertyName} on ${job.scheduledDate} (${job.timeWindow}) expired without cleaner confirmation. ${describeExhaustedChain(job)} You can post it to the open marketplace or request another cleaner.`
+            : `Your direct booking request for ${job.propertyName} on ${job.scheduledDate} (${job.timeWindow}) expired without cleaner confirmation. You can post it to the open marketplace or request another cleaner.`,
           read: false,
         },
       },
@@ -152,6 +199,7 @@ export async function runExpirationSweep(
         expiredAt: processedAt,
         slotIdsToRelease,
         notifications,
+        ...(exhaustedPass ? { backupPass: exhaustedPass } : {}),
       });
       if (outcome === 'expired') {
         expiredDirectRequests += 1;
@@ -238,6 +286,7 @@ export async function runExpirationSweep(
     scannedOpenOffers: openJobsWithOffers.length,
     expiredDirectRequests,
     expiredOffers,
+    reofferedToBackups,
     releasedSlotReservations,
     notificationsCreated,
     skippedNotYetExpired,

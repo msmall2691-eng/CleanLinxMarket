@@ -1,5 +1,4 @@
-import { useEffect, useState } from 'react';
-import { APIProvider } from '@vis.gl/react-google-maps';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import {
   AuthProvider,
   useAuth,
@@ -8,14 +7,33 @@ import {
 import { ThemeProvider } from './context/ThemeContext';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { LandingOverview } from './components/LandingOverview';
-import {
-  WorkspaceShell,
-  type WorkspaceLaunchAction,
-  type WorkspacePersona,
-} from './components/WorkspaceShell';
+import type { WorkspaceLaunchAction, WorkspacePersona } from './components/WorkspaceShell';
 import { AuthModal, type AuthModalMode } from './components/AuthModal';
 import { LegacyRoleMigrationModal } from './components/LegacyRoleMigrationModal';
 import { isCleanerAccountRole } from './types/linx';
+import { trackFunnel } from './lib/analytics';
+import { isChunkLoadError, reloadOnceForNewVersion } from './lib/chunkReload';
+import { LinxMark } from './components/brand/LinxMark';
+
+// The workspace (and Google Maps) is a separate download, so the landing page opens faster.
+const loadWorkspace = () =>
+  import('./components/WorkspaceRoot').catch((error: unknown) => {
+    // After a new deploy the old file is gone; reload once to get the new one.
+    if (isChunkLoadError(error) && reloadOnceForNewVersion()) {
+      return new Promise<never>(() => {});
+    }
+    throw error;
+  });
+// Named WorkspaceShell here because it is the WorkspaceShell, wrapped with Google Maps.
+const WorkspaceShell = lazy(loadWorkspace);
+
+function WorkspaceLoading() {
+  return (
+    <div className="min-h-screen bg-canvas flex items-center justify-center" role="status" aria-live="polite">
+      <p className="text-sm font-medium text-ink-muted">Loading your workspace...</p>
+    </div>
+  );
+}
 
 function LinxAppShell() {
   const {
@@ -57,7 +75,45 @@ function LinxAppShell() {
       authErrorDetails.retryAtMs > Date.now()
   );
 
+  // Once someone is signed in, start downloading the workspace in the background.
+  useEffect(() => {
+    if (user) void loadWorkspace();
+  }, [user]);
+
+  // Coming back from Stripe (card payment, tip or plan) in the same tab lands on "/" with
+  // ?payment=, ?tip= or ?billing=. Reopen the signed-in workspace so the job view (and its
+  // payment banner) shows, instead of leaving the person on the home page.
+  // Cleaner payout setup comes back with ?stripe_connect=return|refresh: open Earnings,
+  // where the payout card reads that flag.
+  const checkoutReturnPendingRef = useRef(
+    typeof window !== 'undefined' &&
+      /[?&](payment|tip|billing|stripe_connect)=/.test(window.location.search)
+  );
+  const payoutReturnRef = useRef(
+    typeof window !== 'undefined' && /[?&]stripe_connect=/.test(window.location.search)
+  );
+  useEffect(() => {
+    if (!checkoutReturnPendingRef.current || !authReady) return;
+    if (!user) {
+      checkoutReturnPendingRef.current = false;
+      return;
+    }
+    if (!userAccount) return;
+    checkoutReturnPendingRef.current = false;
+    void handleOpenPersona(
+      isCleanerAccountRole(userAccount.role) ? 'cleaner' : userAccount.hostType || 'residential',
+      payoutReturnRef.current ? 'ledger' : 'default'
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [authReady, user, userAccount]);
+
+  // Count one landing page view per visit for signed-out visitors (no cookies or IDs).
+  useEffect(() => {
+    if (authReady && !user && !inWorkspace) trackFunnel('landing_view');
+  }, [authReady, user, inWorkspace]);
+
   const handleOpenAuthModal = (mode: AuthModalMode, role?: WorkspacePersona) => {
+    if (mode === 'signup' && !user) trackFunnel('path_selected', role ?? null);
     if (!hasActiveRateLimit) {
       clearAuthError();
     }
@@ -83,7 +139,11 @@ function LinxAppShell() {
       // Signed-in accounts strictly open their own role's workspace
       if (isCleanerAccountRole(userAccount.role)) {
         setSelectedPersona('cleaner');
-        setLaunchIntent((prev) => ({ action: 'default', nonce: prev.nonce + 1 }));
+        // Earnings is the only launch target a cleaner uses (back from payout setup).
+        setLaunchIntent((prev) => ({
+          action: action === 'ledger' ? 'ledger' : 'default',
+          nonce: prev.nonce + 1,
+        }));
       } else {
         const customerPersona: WorkspacePersona =
           persona === 'residential' || persona === 'str_host'
@@ -102,8 +162,11 @@ function LinxAppShell() {
   };
 
   const handleSignUpSubmit = async (options: SignUpWithGoogleOptions) => {
+    const signupPath: WorkspacePersona = options.role === 'cleaner' ? 'cleaner' : options.hostType;
+    trackFunnel('signup_started', signupPath);
     const ok = await signUpWithGoogle(options);
     if (ok) {
+      trackFunnel('signup_completed', signupPath);
       const targetPersona: WorkspacePersona =
         options.role === 'cleaner' ? 'cleaner' : options.hostType;
       setSelectedPersona(targetPersona);
@@ -139,12 +202,10 @@ function LinxAppShell() {
     return (
       <div className="min-h-screen bg-canvas flex items-center justify-center p-6">
         <div className="text-center space-y-3">
-          <div className="w-12 h-12 rounded-2xl bg-cta text-cta-ink linx-wordmark font-semibold text-2xl flex items-center justify-center mx-auto shadow-md">
-            L
-          </div>
+          <LinxMark className="w-12 h-12 mx-auto rounded-2xl shadow-md" />
           <div className="space-y-1">
             <p className="linx-wordmark text-xl font-semibold text-ink">
-              Linx
+              LINX
             </p>
             <p className="text-xs text-ink-muted">
               Loading your workspace...
@@ -181,16 +242,18 @@ function LinxAppShell() {
   return (
     <>
       {inWorkspace && user && userAccount ? (
-        <WorkspaceShell
-          initialPersona={selectedPersona}
-          launchAction={launchIntent.action}
-          launchNonce={launchIntent.nonce}
-          onReturnHome={() => {
-            setInWorkspace(false);
-            window.scrollTo({ top: 0, behavior: 'instant' });
-          }}
-          onOpenAuthModal={handleOpenAuthModal}
-        />
+        <Suspense fallback={<WorkspaceLoading />}>
+          <WorkspaceShell
+            initialPersona={selectedPersona}
+            launchAction={launchIntent.action}
+            launchNonce={launchIntent.nonce}
+            onReturnHome={() => {
+              setInWorkspace(false);
+              window.scrollTo({ top: 0, behavior: 'instant' });
+            }}
+            onOpenAuthModal={handleOpenAuthModal}
+          />
+        </Suspense>
       ) : (
         <LandingOverview
           isSignedIn={Boolean(user)}
@@ -251,8 +314,6 @@ function LinxAppShell() {
 
 export default function App() {
   const [quotaExceeded, setQuotaExceeded] = useState(false);
-  const mapsApiKey = import.meta.env.VITE_GOOGLE_MAPS_API_KEY || '';
-
   useEffect(() => {
     const handleQuotaExceeded = () => setQuotaExceeded(true);
     window.addEventListener('gmp-quota-exceeded', handleQuotaExceeded);
@@ -263,14 +324,14 @@ export default function App() {
     <ThemeProvider>
       <ErrorBoundary>
         {quotaExceeded && (
-          <div className="bg-[#FFF7ED] dark:bg-orange-950/60 border-b border-[#FED7AA] dark:border-orange-800/60 text-[#9A3412] dark:text-orange-200 px-4 py-2.5 text-xs md:text-sm text-center sticky top-0 z-50 shadow-sm">
+          <div className="bg-warning-soft border-b border-warning-line text-warning px-4 py-2.5 text-xs md:text-sm text-center sticky top-0 z-50 shadow-sm">
             <span>
               Google Maps Platform quota reached. If you are the app owner, visit{' '}
               <a
                 href="https://developers.google.com/maps/ai/ai-studio?utm_campaign=gmp_mcp_codeassist_v1_aistudio#quota_exceeded_errors"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="underline font-semibold text-[#7C2D12] dark:text-orange-100 hover:opacity-80"
+                className="underline font-semibold text-[#7C2D12] hover:opacity-80"
               >
                 maps developer site
               </a>{' '}
@@ -278,16 +339,9 @@ export default function App() {
             </span>
           </div>
         )}
-        <APIProvider
-          apiKey={mapsApiKey}
-          libraries={['places', 'marker', 'geometry']}
-          language="en"
-          region="US"
-        >
-          <AuthProvider>
-            <LinxAppShell />
-          </AuthProvider>
-        </APIProvider>
+        <AuthProvider>
+          <LinxAppShell />
+        </AuthProvider>
       </ErrorBoundary>
     </ThemeProvider>
   );

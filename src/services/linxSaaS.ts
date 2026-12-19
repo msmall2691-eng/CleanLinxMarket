@@ -184,6 +184,20 @@ export async function createJobStripeTipCheckout(
   );
 }
 
+export interface ConfirmCheckoutResponse {
+  status: 'paid' | 'processing' | 'unpaid';
+  kind: 'job_payment' | 'job_tip';
+  jobId: string;
+}
+
+/** Records a checkout the host just finished, without waiting on Stripe's webhook. */
+export async function confirmCheckoutSession(sessionId: string): Promise<ConfirmCheckoutResponse> {
+  return apiFetchJson<ConfirmCheckoutResponse>('/api/payments/checkout/confirm', {
+    method: 'POST',
+    body: { sessionId },
+  });
+}
+
 export async function refundJobPayment(
   jobId: string,
   options?: { amountCents?: number; reason?: string }
@@ -256,6 +270,32 @@ export async function requestSignedMediaUpload(params: {
 
 export async function fetchAdminOverview(): Promise<AdminOverviewResponse> {
   return apiFetchJson<AdminOverviewResponse>('/api/admin/overview', {
+    method: 'GET',
+  });
+}
+
+export type AdminFunnelPath = 'residential' | 'str_host' | 'cleaner' | 'unspecified';
+export type AdminFunnelPathCounts = Record<AdminFunnelPath, number>;
+
+export interface AdminFunnelDay {
+  date: string;
+  landingViews: number;
+  pathSelected: AdminFunnelPathCounts;
+  signupStarted: AdminFunnelPathCounts;
+  signupCompleted: AdminFunnelPathCounts;
+}
+
+export interface AdminFunnelResponse {
+  days: number;
+  from: string;
+  to: string;
+  timeZone: string;
+  totals: Omit<AdminFunnelDay, 'date'>;
+  daily: AdminFunnelDay[];
+}
+
+export async function fetchAdminFunnel(days = 30): Promise<AdminFunnelResponse> {
+  return apiFetchJson<AdminFunnelResponse>(`/api/admin/analytics/funnel?days=${encodeURIComponent(String(days))}`, {
     method: 'GET',
   });
 }

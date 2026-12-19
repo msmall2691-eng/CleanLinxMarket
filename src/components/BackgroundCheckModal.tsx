@@ -15,7 +15,7 @@ import {
   type CleanerProfile,
 } from '../types/linx';
 import { formatReadableDate, todayIsoDate } from '../lib/ical';
-import { NewEnglandTownOptions } from './NewEnglandTownOptions';
+import { TownInput, isValidTownValue } from './TownInput';
 
 export interface BackgroundCheckRecord {
   status: 'pending' | 'verified';
@@ -150,7 +150,11 @@ export function BackgroundCheckModal({
         : 'request';
 
   const canSubmitRequest =
-    legalName.trim().length >= 2 && fcraConsent && soloConfirm && !saving;
+    legalName.trim().length >= 2 &&
+    isValidTownValue(serviceTown) &&
+    fcraConsent &&
+    soloConfirm &&
+    !saving;
 
   const handleSubmitRequest = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -237,7 +241,7 @@ export function BackgroundCheckModal({
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
-      className="fixed inset-0 z-50 bg-[#050912]/55 backdrop-blur-md flex items-center justify-center p-4 overflow-y-auto"
+      className="fixed inset-0 z-50 linx-scrim flex items-center justify-center p-4 overflow-y-auto"
     >
       <div className="glass-modal rounded-3xl max-w-xl w-full overflow-hidden my-auto">
         {/* Modal Header */}
@@ -246,9 +250,9 @@ export function BackgroundCheckModal({
             <div
               className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
                 effectiveView === 'verified'
-                  ? 'bg-[#ECFDF5] dark:bg-emerald-950/45 text-[#059669] dark:text-emerald-400'
+                  ? 'bg-success-soft text-success'
                   : effectiveView === 'pending'
-                    ? 'bg-[#FFF7ED] dark:bg-orange-950/45 text-[#EA580C] dark:text-[#FB923C]'
+                    ? 'bg-warning-soft text-warning'
                     : 'bg-accent-soft text-accent'
               }`}
             >
@@ -283,16 +287,16 @@ export function BackgroundCheckModal({
             type="button"
             onClick={onClose}
             aria-label="Close background check modal"
-            className="p-1.5 text-ink-muted hover:text-ink rounded-lg hover:bg-surface-subtle transition-colors shrink-0 cursor-pointer"
+            className="p-2 text-ink-muted hover:text-ink rounded-xl hover:bg-surface-muted transition-colors cursor-pointer shrink-0"
           >
-            <X className="w-5 h-5" aria-hidden="true" />
+            <X className="w-4 h-4" aria-hidden="true" />
           </button>
         </div>
 
         {/* Body */}
         <div className="px-6 py-5 space-y-5 max-h-[75vh] overflow-y-auto">
           {errorMsg && (
-            <div className="bg-[#FEF2F2] dark:bg-red-950/45 border border-[#FECACA] dark:border-red-800/60 rounded-xl px-4 py-3 text-xs text-[#DC2626] dark:text-red-400 font-medium">
+            <div className="bg-danger-soft border border-danger-line rounded-xl px-4 py-3 text-xs text-danger font-medium">
               {errorMsg}
             </div>
           )}
@@ -320,7 +324,7 @@ export function BackgroundCheckModal({
                     <FileCheck2 className="w-3.5 h-3.5 text-accent shrink-0 mt-0.5" aria-hidden="true" />
                     <span>
                       Shown honestly on your profile &amp; job bids as{' '}
-                      <strong className="font-semibold text-[#059669] dark:text-emerald-400">
+                      <strong className="font-semibold text-success">
                         Background check verified
                       </strong>{' '}
                       — never implied if you skip it.
@@ -329,7 +333,7 @@ export function BackgroundCheckModal({
                   <div className="flex items-start gap-2">
                     <Lock className="w-3.5 h-3.5 text-accent shrink-0 mt-0.5" aria-hidden="true" />
                     <span>
-                      Linx never stores your SSN or raw ID numbers. You only verify once as a solo
+                      LINX never stores your SSN or raw ID numbers. You only verify once as a solo
                       individual.
                     </span>
                   </div>
@@ -386,14 +390,14 @@ export function BackgroundCheckModal({
                     >
                       Home city
                     </label>
-                    <select
+                    <TownInput
                       id="bg-town"
+                      required
                       value={serviceTown}
-                      onChange={(e) => setServiceTown(e.target.value)}
-                      className="w-full px-3 py-2 text-xs bg-surface-solid border border-line-strong rounded-xl text-ink focus:outline-none focus:border-accent"
-                    >
-                      <NewEnglandTownOptions />
-                    </select>
+                      onChange={setServiceTown}
+                      extraLocations={homeTown ? [homeTown] : []}
+                      inputClassName="w-full px-3 py-2 text-base sm:text-xs bg-surface-solid border border-line-strong rounded-xl text-ink placeholder:text-ink-muted focus:outline-none focus:border-accent"
+                    />
                   </div>
                 </div>
               </div>
@@ -470,11 +474,11 @@ export function BackgroundCheckModal({
           {/* STATE 2: REQUEST SUBMITTED / PENDING EXTERNAL PROVIDER */}
           {effectiveView === 'pending' && (
             <div className="space-y-5">
-              <div className="bg-[#FFF7ED] dark:bg-orange-950/45 border border-[#FED7AA] dark:border-orange-800/60 rounded-xl p-4 space-y-1.5">
-                <p className="text-sm font-semibold text-[#9A3412] dark:text-orange-200">
+              <div className="bg-warning-soft border border-warning-line rounded-xl p-4 space-y-1.5">
+                <p className="text-sm font-semibold text-warning">
                   Screening request recorded (Pending external provider)
                 </p>
-                <p className="text-xs text-[#9A3412] dark:text-orange-200/85 leading-relaxed">
+                <p className="text-xs text-warning leading-relaxed">
                   Third-party FCRA background check verification is not yet connected. Your
                   profile does <strong className="font-semibold">not</strong> display a verified
                   badge until an external screening clears. No fee has been charged.
@@ -510,7 +514,7 @@ export function BackgroundCheckModal({
                 )}
                 <div className="px-4 py-3 flex items-center justify-between gap-3">
                   <span className="text-ink-muted">Status</span>
-                  <span className="font-semibold text-[#EA580C] dark:text-[#FB923C]">
+                  <span className="font-semibold text-warning">
                     Pending external screening
                   </span>
                 </div>
@@ -521,7 +525,7 @@ export function BackgroundCheckModal({
                   type="button"
                   disabled={saving}
                   onClick={() => void handleCancelPendingRequest()}
-                  className="text-xs font-medium text-ink-muted hover:text-[#DC2626] dark:hover:text-red-400 disabled:opacity-50 transition-colors cursor-pointer"
+                  className="text-xs font-medium text-ink-muted hover:text-danger disabled:opacity-50 transition-colors cursor-pointer"
                 >
                   {saving ? 'Withdrawing...' : 'Withdraw request'}
                 </button>
@@ -539,16 +543,16 @@ export function BackgroundCheckModal({
           {/* STATE 3: VERIFIED BADGE ACTIVE */}
           {effectiveView === 'verified' && (
             <div className="space-y-5">
-              <div className="bg-[#ECFDF5] dark:bg-emerald-950/45 border border-[#A7F3D0] dark:border-emerald-800/60 rounded-xl p-4 flex items-start gap-3">
+              <div className="bg-success-soft border border-success-line rounded-xl p-4 flex items-start gap-3">
                 <CheckCircle2
-                  className="w-5 h-5 text-[#059669] dark:text-emerald-400 shrink-0 mt-0.5"
+                  className="w-5 h-5 text-success shrink-0 mt-0.5"
                   aria-hidden="true"
                 />
                 <div className="space-y-1">
-                  <p className="text-sm font-semibold text-[#065F46] dark:text-emerald-200">
+                  <p className="text-sm font-semibold text-success">
                     Background check verified across New England
                   </p>
-                  <p className="text-xs text-[#065F46] dark:text-emerald-200/90 leading-relaxed">
+                  <p className="text-xs text-success leading-relaxed">
                     Homeowners and rental hosts now see{' '}
                     <strong className="font-semibold">Background check verified</strong> on your
                     profile and every job application you send.
@@ -559,7 +563,7 @@ export function BackgroundCheckModal({
               <div className="divide-y divide-line-soft border border-line rounded-xl text-xs">
                 <div className="px-4 py-3 flex items-center justify-between gap-3">
                   <span className="text-ink-muted">Badge status</span>
-                  <span className="inline-flex items-center gap-1 font-semibold text-[#059669] dark:text-emerald-400">
+                  <span className="inline-flex items-center gap-1 font-semibold text-success">
                     <Check className="w-3.5 h-3.5" aria-hidden="true" />
                     Active &amp; visible to hosts
                   </span>
@@ -599,20 +603,20 @@ export function BackgroundCheckModal({
                   <button
                     type="button"
                     onClick={() => setConfirmRemove(true)}
-                    className="text-xs font-medium text-ink-muted hover:text-[#DC2626] dark:hover:text-red-400 transition-colors cursor-pointer"
+                    className="text-xs font-medium text-ink-muted hover:text-danger transition-colors cursor-pointer"
                   >
                     Remove badge from profile
                   </button>
                 ) : (
                   <div className="flex items-center gap-2">
-                    <span className="text-xs text-[#DC2626] dark:text-red-400 font-medium">
+                    <span className="text-xs text-danger font-medium">
                       Hide verified badge?
                     </span>
                     <button
                       type="button"
                       disabled={saving}
                       onClick={handleRemoveBadge}
-                      className="px-3 py-1 text-xs font-semibold text-white bg-[#DC2626] hover:bg-[#B91C1C] rounded-lg cursor-pointer"
+                      className="px-3 py-1 text-xs font-semibold text-white bg-[#DC2626] hover:bg-[#B91C1C] rounded-xl cursor-pointer"
                     >
                       {saving ? 'Removing...' : 'Confirm'}
                     </button>

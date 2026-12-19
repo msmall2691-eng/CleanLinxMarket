@@ -14,7 +14,6 @@ import {
   Clock,
   Copy,
   CreditCard,
-  ExternalLink,
   KeyRound,
   Lock,
   MessageSquare,
@@ -24,8 +23,12 @@ import {
   Smartphone,
   X,
 } from 'lucide-react';
-import { createJobStripeCheckout } from '../services/linxSaaS';
+import { createJobStripeCheckout, createJobStripeTipCheckout } from '../services/linxSaaS';
+import { useAuth } from '../context/AuthContext';
+import { FeeHelp } from './FeeHelp';
+import { BackupChainTrail } from './BackupCleanersControl';
 import { db, handleFirestoreError, OperationType } from '../lib/firebase';
+import { StreetViewPreview } from './cleaner/StreetViewPreview';
 import {
   addJobPhoto,
   cancelHostJob,
@@ -34,13 +37,12 @@ import {
   deleteJobPhoto,
   fetchJobAccessDetails,
   markBookingOrOfferExpired,
-  releaseJobPayment,
   rescheduleJob,
   sendJobMessage,
-  sendJobTip,
   sendOfferToApplicant,
   submitCleanerReview,
   submitJobBid,
+  claimJob,
   updateJobAccessDetails,
   updateJobExecutionStatus,
   updateJobPhotoMeta,
@@ -84,8 +86,11 @@ import {
 } from '../lib/smsSimulation';
 import { formatMessageTime } from '../lib/jobMessaging';
 import { JobPhotoGallery } from './JobPhotoGallery';
+import { CleanReportCard } from './host/CleanReportCard';
+import { RunningLowChips } from './RunningLowChips';
+import { buildRunningLowText } from '../lib/supplyNotes';
 import { PropertyPhotoGalleryViewer } from './PropertyPhotoGalleryViewer';
-import { PostJobTipPanel, TIP_PRESET_AMOUNTS } from './PostJobTipPanel';
+import { PostJobTipPanel } from './PostJobTipPanel';
 import { JobAccessSecurityModal } from './JobAccessSecurityModal';
 import { InsuranceBondingBadge } from './InsuranceBondingBadge';
 import { InsuranceBondingModal } from './InsuranceBondingModal';
@@ -140,6 +145,19 @@ function stepRank(status: Job['status']): number {
   }
 }
 
+
+// Shows a status time like "Dec 18, 7:48 AM" in the viewer's own time zone.
+function formatStatusTime(value: unknown): string {
+  const date = new Date(String(value ?? ''));
+  if (Number.isNaN(date.getTime())) return String(value ?? '');
+  return date.toLocaleString(undefined, {
+    month: 'short',
+    day: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+  });
+}
+
 export function JobDetailPanel({
   job,
   currentUid,
@@ -189,6 +207,15 @@ export function JobDetailPanel({
   const [chatText, setChatText] = useState('');
   const [sendingMsg, setSendingMsg] = useState(false);
 
+  // Optional "running low" supplies the cleaner can flag at check-out
+  const [lowSupplies, setLowSupplies] = useState<string[]>([]);
+  const [lowSupplyOther, setLowSupplyOther] = useState('');
+
+  useEffect(() => {
+    setLowSupplies([]);
+    setLowSupplyOther('');
+  }, [job.id]);
+
   // Cleaner bid form state
   const [bidMode, setBidMode] = useState<'take_posted' | 'custom_bid'>('take_posted');
   const [bidAmount, setBidAmount] = useState<string>(String(job.postedPrice));
@@ -205,12 +232,13 @@ export function JobDetailPanel({
   const [editNotes, setEditNotes] = useState(job.notes);
   const [editGuestNote, setEditGuestNote] = useState(job.guestCheckoutNote);
 
-  // Optional direct tip during Pay & Release
-  const [releaseTipChoice, setReleaseTipChoice] = useState<'none' | 10 | 20 | 35 | 'custom'>('none');
-  const [releaseCustomTip, setReleaseCustomTip] = useState<string>('15');
-  const [releaseTipNote, setReleaseTipNote] = useState<string>('');
-  const [stripeCheckoutUrl, setStripeCheckoutUrl] = useState<string | null>(null);
+  // Card payment (Stripe Checkout)
   const [creatingStripeCheckout, setCreatingStripeCheckout] = useState(false);
+  const { userAccount } = useAuth();
+  // Mirrors the server: hosts on a plan pay no booking fee, everyone else pays it per job.
+  const hostHasPlan =
+    userAccount?.strSubscriptionStatus === 'active' ||
+    userAccount?.strSubscriptionStatus === 'trialing';
 
   useEffect(() => {
     setBidAmount(String(job.postedPrice));
@@ -222,9 +250,6 @@ export function JobDetailPanel({
     setShowReschedule(false);
     setActionNotice(null);
     setActionError(null);
-    setReleaseTipChoice('none');
-    setReleaseCustomTip('15');
-    setReleaseTipNote('');
   }, [job.id, job.postedPrice, job.scheduledDate, job.timeWindow, job.notes, job.guestCheckoutNote]);
 
   // Fetch isolated street address & gate code only when authorized
@@ -278,13 +303,18 @@ export function JobDetailPanel({
     const path = `jobs/${job.id}/messages`;
     const q = query(
       collection(db, 'jobs', job.id, 'messages'),
-      orderBy('createdAt', 'asc'),
+      // Newest 60, then shown oldest first, so long chats keep the latest notes.
+      orderBy('createdAt', 'desc'),
       limit(60)
     );
     const unsub = onSnapshot(
       q,
       (snap) => {
-        setMessages(snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<JobMessage, 'id'>) })));
+        setMessages(
+          snap.docs
+            .map((d) => ({ id: d.id, ...(d.data() as Omit<JobMessage, 'id'>) }))
+            .reverse()
+        );
       },
       (err) => {
         handleFirestoreError(err, OperationType.LIST, path);
@@ -341,8 +371,16 @@ export function JobDetailPanel({
   const handleBidSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setSubmittingAction(true);
+    setActionError(null);
     setActionNotice(null);
     try {
+      // Fixed-price open jobs book in one tap: no application, no wait for the host.
+      if (!job.allowBids && !job.invitedCleanerId) {
+        await claimJob(job.id);
+        setActionNotice('Booked. It is in your schedule, and the host has been told.');
+        onJobUpdated();
+        return;
+      }
       const amount =
         bidMode === 'take_posted'
           ? job.postedPrice
@@ -378,6 +416,8 @@ export function JobDetailPanel({
           : 'Custom bid sent. The homeowner can compare your profile and accept.'
       );
       onJobUpdated();
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : "We couldn't send your application. Please try again.");
     } finally {
       setSubmittingAction(false);
     }
@@ -483,9 +523,29 @@ export function JobDetailPanel({
 
   const handleStatusStep = async (next: 'on_the_way' | 'arrived' | 'completed') => {
     setSubmittingAction(true);
+    setActionError(null);
     setActionNotice(null);
     try {
+      const runningLowText =
+        next === 'completed' ? buildRunningLowText(lowSupplies, lowSupplyOther) : '';
       await updateJobExecutionStatus(job.id, next);
+      let supplyNote: 'none' | 'sent' | 'failed' = 'none';
+      if (runningLowText) {
+        try {
+          await sendJobMessage(
+            job.id,
+            currentUid,
+            cleanerProfile?.displayName || currentUserName,
+            'cleaner',
+            runningLowText
+          );
+          supplyNote = 'sent';
+          setLowSupplies([]);
+          setLowSupplyOther('');
+        } catch {
+          supplyNote = 'failed';
+        }
+      }
       if (next === 'on_the_way' || next === 'arrived') {
         onStatusSmsTriggered?.(job, next);
       }
@@ -500,75 +560,51 @@ export function JobDetailPanel({
         arrived: smsWillSend
           ? `Checked in at property — simulated arrival SMS sent to homeowner (${smsPrefs.phoneNumber}).`
           : 'Checked in at property.',
-        completed: 'Checked out as Finished — homeowner notified to release payout.',
+        completed:
+          supplyNote === 'sent'
+            ? 'Checked out as Finished — homeowner notified to release payout, with your running-low note.'
+            : supplyNote === 'failed'
+              ? "Checked out as Finished — homeowner notified to release payout. Your running-low note didn't send, so please mention it in chat."
+              : 'Checked out as Finished — homeowner notified to release payout.',
       };
       setActionNotice(labelMap[next]);
       onJobUpdated();
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : "We couldn't update the job status. Please try again.");
     } finally {
       setSubmittingAction(false);
     }
   };
 
   const existingTip = Math.round(Math.max(0, Number(job.tipAmount || 0)) * 100) / 100;
-  const resolvedReleaseTip =
-    existingTip > 0 || releaseTipChoice === 'none'
-      ? 0
-      : releaseTipChoice === 'custom'
-        ? Math.round(
-            Math.max(0, Math.min(FIELD_LIMITS.tipMax, Number(releaseCustomTip) || 0)) * 100
-          ) / 100
-        : releaseTipChoice;
 
-  const handleReleasePayment = async () => {
-    setSubmittingAction(true);
-    setActionNotice(null);
-    try {
-      const tipPayload =
-        existingTip === 0 && resolvedReleaseTip >= FIELD_LIMITS.tipMin
-          ? { amount: resolvedReleaseTip, note: releaseTipNote }
-          : undefined;
-      await releaseJobPayment(job.id, tipPayload, job);
-      setActionNotice(
-        tipPayload
-          ? `Payment released with a $${tipPayload.amount.toFixed(2)} direct tip (100% to ${job.assignedCleanerName || 'your cleaner'}) and logged to payment history.`
-          : 'Payment released and logged to both payment history and year-end tax records.'
-      );
-      onJobUpdated();
-    } finally {
-      setSubmittingAction(false);
-    }
-  };
-
+  // Sends the host to Stripe's secure card page. Stripe brings them back here once paid,
+  // and the cleaner's share goes straight to their payout account.
   const handleStartStripeCheckout = async () => {
     setCreatingStripeCheckout(true);
     setActionError(null);
     setActionNotice(null);
-    setStripeCheckoutUrl(null);
     try {
       const res = await createJobStripeCheckout(job.id);
-      setStripeCheckoutUrl(res.checkoutUrl);
-      setActionNotice(
-        'Stripe Checkout link is ready below. Open it in a new tab to complete card payment and trigger cleaner payout.'
-      );
+      window.location.assign(res.checkoutUrl);
     } catch (err) {
       setActionError(
-        err instanceof Error ? err.message : 'Unable to create Stripe Checkout session.'
+        err instanceof Error ? err.message : "We couldn't open the card payment page. Please try again."
       );
-    } finally {
       setCreatingStripeCheckout(false);
     }
   };
 
+  // Tips are real card payments too: 100% goes to the cleaner, LINX keeps nothing.
   const handleSendStandaloneTip = async (amount: number, note: string) => {
     setSubmittingAction(true);
+    setActionError(null);
     setActionNotice(null);
     try {
-      await sendJobTip(job.id, amount, note, job);
-      setActionNotice(
-        `Sent $${amount.toFixed(2)} direct tip to ${job.assignedCleanerName || 'your cleaner'} ($0 Linx fee).`
-      );
-      onJobUpdated();
-    } finally {
+      const res = await createJobStripeTipCheckout(job.id, amount, note);
+      window.location.assign(res.checkoutUrl);
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : "We couldn't open the tip payment page. Please try again.");
       setSubmittingAction(false);
     }
   };
@@ -623,6 +659,7 @@ export function JobDetailPanel({
     e.preventDefault();
     if (!chatText.trim()) return;
     setSendingMsg(true);
+    setActionError(null);
     try {
       const role: 'host' | 'cleaner' =
         activeView === 'cleaner' && isAssignedCleaner ? 'cleaner' : isHost ? 'host' : 'cleaner';
@@ -634,6 +671,8 @@ export function JobDetailPanel({
         chatText
       );
       setChatText('');
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : "We couldn't send your message. Please try again.");
     } finally {
       setSendingMsg(false);
     }
@@ -691,6 +730,7 @@ export function JobDetailPanel({
 
   const handleReviewSubmit = async (submission: ReviewFormSubmission) => {
     setSubmittingAction(true);
+    setActionError(null);
     setActionNotice(null);
     try {
       await submitCleanerReview({
@@ -709,6 +749,8 @@ export function JobDetailPanel({
         `Verified ${submission.rating}-star review published for ${job.assignedCleanerName}.`
       );
       onJobUpdated();
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : "We couldn't post your review. Please try again.");
     } finally {
       setSubmittingAction(false);
     }
@@ -752,6 +794,9 @@ export function JobDetailPanel({
   const finalPrice = job.agreedPrice > 0 ? job.agreedPrice : job.postedPrice;
   const cleanerFee = Math.round(finalPrice * (job.platformFeePct / 100) * 100) / 100;
   const cleanerNet = Math.round((finalPrice - cleanerFee + existingTip) * 100) / 100;
+  const hostBookingFee = hostHasPlan ? 0 : FIELD_LIMITS.residentialPerJobFee;
+  const cardTotal = Math.round((finalPrice + hostBookingFee) * 100) / 100;
+  const formatUsd = (n: number) => n.toFixed(2).replace(/\.00$/, '');
   const hostTotalPaid = Math.round((finalPrice + existingTip) * 100) / 100;
   const estMinutes = estimateCleanMinutes(job.beds, job.baths, job.sqft, job.cleanType);
   const estDurationLabel = formatDurationMinutes(estMinutes);
@@ -791,9 +836,9 @@ export function JobDetailPanel({
             <span
               className={
                 job.status === 'paid'
-                  ? 'text-[#059669] dark:text-emerald-400 font-medium'
+                  ? 'text-success font-medium'
                   : job.status === 'cancelled' || job.status === 'expired'
-                    ? 'text-[#DC2626] dark:text-red-400 font-medium'
+                    ? 'text-danger font-medium'
                     : 'text-accent font-medium'
               }
             >
@@ -846,7 +891,7 @@ export function JobDetailPanel({
               type="button"
               onClick={() => onOpenMessagingDrawer(job.id)}
               title="Open real-time coordination drawer for this job"
-              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold text-ink bg-surface-subtle border border-line rounded-lg hover:border-accent-line transition-colors whitespace-nowrap cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold text-ink bg-surface-subtle border border-line rounded-xl hover:border-accent-line transition-colors whitespace-nowrap cursor-pointer"
             >
               <MessageSquare className="w-3.5 h-3.5 text-accent" aria-hidden="true" />
               <span className="hidden sm:inline">Chat</span>
@@ -859,7 +904,7 @@ export function JobDetailPanel({
                 type="button"
                 onClick={() => onOpenGoogleCalendarForJob(job.id)}
                 title="Add or manage this job in Google Calendar"
-                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold text-ink bg-surface-subtle border border-line rounded-lg hover:border-accent-line transition-colors whitespace-nowrap cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold text-ink bg-surface-subtle border border-line rounded-xl hover:border-accent-line transition-colors whitespace-nowrap cursor-pointer"
               >
                 <Calendar className="w-3.5 h-3.5 text-accent" aria-hidden="true" />
                 <span className="hidden sm:inline">GCal</span>
@@ -869,26 +914,33 @@ export function JobDetailPanel({
             type="button"
             onClick={onClose}
             aria-label="Close job panel"
-            className="p-2 text-ink-muted hover:text-ink rounded-lg hover:bg-surface-muted transition-colors cursor-pointer"
+            className="inline-flex items-center justify-center w-10 h-10 text-ink-muted hover:text-ink rounded-full hover:bg-surface-muted transition-colors cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
       </div>
 
-      <div className="p-6 space-y-6 overflow-y-auto max-h-[calc(100vh-190px)]">
+      <div className="p-4 sm:p-6 space-y-6 xl:overflow-y-auto xl:max-h-[calc(100vh-190px)]">
         {actionNotice && (
-          <div className="bg-accent-soft border border-accent-line rounded-lg px-4 py-3 text-xs text-accent font-medium">
+          <div className="bg-accent-soft border border-accent-line rounded-xl px-4 py-3 text-xs text-accent font-medium">
             {actionNotice}
           </div>
         )}
 
         {actionError && (
-          <div className="bg-[#FEF2F2] dark:bg-red-950/50 border border-[#FECACA] dark:border-red-800/60 rounded-xl px-4 py-3 text-xs text-[#B91C1C] dark:text-red-300 flex items-start gap-2">
+          <div className="bg-danger-soft border border-danger-line rounded-xl px-4 py-3 text-xs text-danger flex items-start gap-2">
             <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
             <span>{actionError}</span>
           </div>
         )}
+
+        {/* HOST: CLEAN REPORT CARD for a finished clean */}
+        {activeView === 'host' &&
+          isHost &&
+          (job.status === 'completed' || job.status === 'paid') && (
+            <CleanReportCard job={job} photos={photos} messages={messages} />
+          )}
 
         {/* Live Progress Strip (shown ONLY once confirmed/hired) */}
         {isConfirmedLifecycle && (
@@ -920,9 +972,9 @@ export function JobDetailPanel({
             </div>
             {(job.onTheWayAt || job.arrivedAt || job.completedAt || job.paidAt) && (
               <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs font-mono tabular-nums text-ink-muted">
-                {job.onTheWayAt && <span>En route: {job.onTheWayAt}</span>}
-                {job.arrivedAt && <span>Arrived: {job.arrivedAt}</span>}
-                {job.completedAt && <span>Finished: {job.completedAt}</span>}
+                {job.onTheWayAt && <span>En route: {formatStatusTime(job.onTheWayAt)}</span>}
+                {job.arrivedAt && <span>Arrived: {formatStatusTime(job.arrivedAt)}</span>}
+                {job.completedAt && <span>Finished: {formatStatusTime(job.completedAt)}</span>}
                 {job.paidAt && <span>Paid: {job.paidAt}</span>}
               </div>
             )}
@@ -955,11 +1007,26 @@ export function JobDetailPanel({
                 </button>
               )}
               {job.status === 'arrived' && (
+                <div className="basis-full rounded-2xl bg-surface/70 border border-line p-3">
+                  <RunningLowChips
+                    selected={lowSupplies}
+                    other={lowSupplyOther}
+                    disabled={submittingAction}
+                    onToggle={(item) =>
+                      setLowSupplies((prev) =>
+                        prev.includes(item) ? prev.filter((i) => i !== item) : [...prev, item]
+                      )
+                    }
+                    onOtherChange={setLowSupplyOther}
+                  />
+                </div>
+              )}
+              {job.status === 'arrived' && (
                 <button
                   type="button"
                   disabled={submittingAction}
                   onClick={() => handleStatusStep('completed')}
-                  className="px-4 py-2 text-sm font-semibold text-white bg-[#059669] rounded-full hover:bg-[#047857] disabled:opacity-50 transition-colors cursor-pointer whitespace-nowrap"
+                  className="px-4 py-2 text-sm font-semibold text-cta-ink bg-cta rounded-full hover:bg-cta-hover disabled:opacity-50 transition-colors cursor-pointer whitespace-nowrap"
                 >
                   Check Out (Finished)
                 </button>
@@ -981,7 +1048,7 @@ export function JobDetailPanel({
                 <span
                   className={`inline-flex items-center gap-1 text-xs font-mono tabular-nums font-semibold ${
                     acceptanceExpired
-                      ? 'text-[#DC2626] dark:text-red-400'
+                      ? 'text-danger'
                       : 'text-accent'
                   }`}
                 >
@@ -1021,7 +1088,7 @@ export function JobDetailPanel({
                     type="button"
                     disabled={submittingAction}
                     onClick={handleCleanerDeclineBooking}
-                    className="px-4 py-2 text-xs font-semibold text-[#DC2626] dark:text-red-400 bg-surface border border-[#FECACA] dark:border-red-800/60 rounded-full hover:bg-[#FEF2F2] dark:hover:bg-red-950/40 disabled:opacity-50 transition-colors cursor-pointer"
+                    className="px-4 py-2 text-xs font-semibold text-danger bg-surface border border-danger-line rounded-full hover:bg-danger-soft disabled:opacity-50 transition-colors cursor-pointer"
                   >
                     Decline
                   </button>
@@ -1048,7 +1115,7 @@ export function JobDetailPanel({
                       type="button"
                       disabled={submittingAction}
                       onClick={() => handleWithdrawBid(myExistingBid.id)}
-                      className="text-xs font-medium text-[#DC2626] dark:text-red-400 hover:underline cursor-pointer"
+                      className="text-xs font-medium text-danger hover:underline cursor-pointer"
                     >
                       Withdraw
                     </button>
@@ -1066,7 +1133,7 @@ export function JobDetailPanel({
                     <p className="text-xs text-ink-muted">
                       {job.allowBids
                         ? 'Accept the posted rate or submit your custom quote for customer review.'
-                        : 'Fixed price set by the customer—apply directly at the posted rate.'}
+                        : 'Fixed price. Book it in one tap, no waiting on the host.'}
                     </p>
                   </div>
                   {job.allowBids && (
@@ -1108,10 +1175,11 @@ export function JobDetailPanel({
                     </span>
                     <span className="text-ink-muted mx-1.5">·</span>
                     <span className="text-ink-muted">
-                      Platform fee: <strong className="font-mono text-ink">{job.platformFeePct}%</strong>
+                      Platform fee: <strong className="font-mono text-ink">{job.platformFeePct}%</strong>{' '}
+                      <FeeHelp side="cleaner" />
                     </span>
                   </div>
-                  <div className="font-mono tabular-nums font-semibold text-emerald-700 dark:text-emerald-400">
+                  <div className="font-mono tabular-nums font-semibold text-success">
                     Your net: $
                     {(
                       (bidMode === 'custom_bid' && job.allowBids
@@ -1135,7 +1203,7 @@ export function JobDetailPanel({
                     onChange={(e) => setBidAmount(e.target.value)}
                     aria-label="Your quote amount (USD)"
                     placeholder="Quote amount ($)"
-                    className="w-full px-3 py-2 text-sm font-mono tabular-nums bg-surface-solid border border-line-strong rounded-xl text-ink"
+                    className="w-full px-3 py-2 text-base sm:text-sm font-mono tabular-nums bg-surface-solid border border-line-strong rounded-xl text-ink"
                   />
                 )}
 
@@ -1145,8 +1213,15 @@ export function JobDetailPanel({
                   value={bidMessage}
                   onChange={(e) => setBidMessage(e.target.value)}
                   placeholder="Optional note on timing, experience, or supplies..."
-                  className="w-full px-3 py-2 text-sm bg-surface-solid border border-line-strong rounded-xl text-ink resize-none"
+                  className="w-full px-3 py-2 text-base sm:text-sm bg-surface-solid border border-line-strong rounded-xl text-ink resize-none"
                 />
+
+                {actionError && (
+                  <p role="alert" className="text-xs text-danger flex items-start gap-1.5">
+                    <AlertCircle className="w-3.5 h-3.5 shrink-0 mt-0.5" aria-hidden="true" />
+                    <span>{actionError}</span>
+                  </p>
+                )}
 
                 <button
                   type="submit"
@@ -1154,11 +1229,15 @@ export function JobDetailPanel({
                   className="w-full px-4 py-2.5 text-sm font-semibold text-cta-ink bg-cta rounded-full hover:bg-cta-hover disabled:opacity-50 transition-colors cursor-pointer"
                 >
                   {submittingAction
-                    ? 'Sending...'
+                    ? !job.allowBids && !job.invitedCleanerId
+                      ? 'Booking...'
+                      : 'Sending...'
                     : bidMode === 'take_posted'
                       ? job.allowBids
                         ? `Apply at Posted Price ($${job.postedPrice})`
-                        : `Claim Fixed-Price Job ($${job.postedPrice})`
+                        : job.invitedCleanerId
+                          ? `Claim Fixed-Price Job ($${job.postedPrice})`
+                          : `Book now ($${job.postedPrice})`
                       : `Submit Quote ($${bidAmount || job.postedPrice})`}
                 </button>
               </form>
@@ -1169,7 +1248,7 @@ export function JobDetailPanel({
         {/* PRIMARY ACTION: HOST HIRE, PAY + TIP, REBOOK, RESCHEDULE */}
         {activeView === 'host' && isHost && (
           <div className="space-y-4">
-            {/* Pay & Release when Completed (with optional direct tip) */}
+            {/* Pay by card when the clean is finished */}
             {job.status === 'completed' && (
               <div className="bg-accent-soft/80 backdrop-blur-md border border-accent-line rounded-2xl p-4 space-y-3.5 shadow-[0_0_24px_-8px_var(--linx-accent-line)]">
                 <div>
@@ -1177,133 +1256,31 @@ export function JobDetailPanel({
                     {job.assignedCleanerName} finished · Ready to pay
                   </p>
                   <p className="text-xs text-ink-muted mt-0.5 font-mono tabular-nums">
-                    ${finalPrice} base · ${(finalPrice - cleanerFee).toFixed(2)} cleaner net
+                    ${formatUsd(finalPrice)} cleaning
+                    {hostBookingFee > 0 ? ` + $${formatUsd(hostBookingFee)} booking fee` : ' · no booking fee on your plan'}
+                    {' '}= ${formatUsd(cardTotal)}{' '}
+                    <FeeHelp side="host" />
                   </p>
                 </div>
 
-                {existingTip === 0 && (
-                  <div className="pt-2.5 border-t border-accent-line/60 space-y-2.5">
-                    <div className="flex items-center justify-between gap-2 text-xs">
-                      <span className="font-semibold text-ink">Add tip (optional)</span>
-                      <span className="text-xs text-[#059669] dark:text-emerald-400 font-medium">
-                        100% to cleaner · $0 fee
-                      </span>
-                    </div>
+                <button
+                  type="button"
+                  disabled={submittingAction || creatingStripeCheckout}
+                  onClick={() => void handleStartStripeCheckout()}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-semibold text-cta-ink bg-cta rounded-full hover:bg-cta-hover disabled:opacity-50 transition-colors cursor-pointer"
+                >
+                  <CreditCard className="w-4 h-4" aria-hidden="true" />
+                  <span>
+                    {creatingStripeCheckout
+                      ? 'Opening secure card page...'
+                      : `Pay $${formatUsd(cardTotal)} by card`}
+                  </span>
+                </button>
 
-                    <div className="grid grid-cols-5 gap-1.5" role="group" aria-label="Optional tip at payout">
-                      <button
-                        type="button"
-                        onClick={() => setReleaseTipChoice('none')}
-                        className={`py-1.5 text-xs font-medium rounded-lg border transition-colors cursor-pointer ${
-                          releaseTipChoice === 'none'
-                            ? 'bg-cta text-cta-ink border-cta'
-                            : 'bg-surface text-ink border-line hover:border-accent-line'
-                        }`}
-                      >
-                        None
-                      </button>
-                      {TIP_PRESET_AMOUNTS.map((amt) => (
-                        <button
-                          key={amt}
-                          type="button"
-                          onClick={() => setReleaseTipChoice(amt)}
-                          className={`py-1.5 text-xs font-mono tabular-nums font-semibold rounded-lg border transition-colors cursor-pointer ${
-                            releaseTipChoice === amt
-                              ? 'bg-cta text-cta-ink border-cta'
-                              : 'bg-surface text-ink border-line hover:border-accent-line'
-                          }`}
-                        >
-                          +${amt}
-                        </button>
-                      ))}
-                      <button
-                        type="button"
-                        onClick={() => setReleaseTipChoice('custom')}
-                        className={`py-1.5 text-xs font-medium rounded-lg border transition-colors cursor-pointer ${
-                          releaseTipChoice === 'custom'
-                            ? 'bg-cta text-cta-ink border-cta'
-                            : 'bg-surface text-ink border-line hover:border-accent-line'
-                        }`}
-                      >
-                        Custom
-                      </button>
-                    </div>
-
-                    {releaseTipChoice === 'custom' && (
-                      <div className="relative">
-                        <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-mono text-ink-muted pointer-events-none">
-                          $
-                        </span>
-                        <input
-                          type="number"
-                          min={FIELD_LIMITS.tipMin}
-                          max={FIELD_LIMITS.tipMax}
-                          step="1"
-                          value={releaseCustomTip}
-                          onChange={(e) => setReleaseCustomTip(e.target.value)}
-                          placeholder="15"
-                          aria-label="Custom tip amount"
-                          className="w-full pl-6 pr-3 py-1.5 text-xs font-mono tabular-nums bg-surface-solid border border-line-strong rounded-lg text-ink"
-                        />
-                      </div>
-                    )}
-
-                    {resolvedReleaseTip >= FIELD_LIMITS.tipMin && (
-                      <input
-                        type="text"
-                        maxLength={FIELD_LIMITS.tipNote}
-                        value={releaseTipNote}
-                        onChange={(e) => setReleaseTipNote(e.target.value)}
-                        placeholder={`Optional note for ${job.assignedCleanerName || 'your cleaner'}...`}
-                        className="w-full px-3 py-1.5 text-xs bg-surface-solid border border-line-strong rounded-lg text-ink"
-                      />
-                    )}
-                  </div>
-                )}
-
-                <div className="flex flex-wrap items-center gap-2.5">
-                  <button
-                    type="button"
-                    disabled={submittingAction || creatingStripeCheckout}
-                    onClick={() => void handleStartStripeCheckout()}
-                    className="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-semibold text-cta-ink bg-cta rounded-full hover:bg-cta-hover disabled:opacity-50 transition-colors cursor-pointer"
-                  >
-                    <CreditCard className="w-4 h-4" aria-hidden="true" />
-                    <span>
-                      {creatingStripeCheckout
-                        ? 'Preparing Stripe Checkout...'
-                        : `Pay by Card (Stripe · $${finalPrice})`}
-                    </span>
-                  </button>
-
-                  <button
-                    type="button"
-                    disabled={submittingAction || creatingStripeCheckout}
-                    onClick={handleReleasePayment}
-                    className="px-4 py-2 text-sm font-semibold rounded-full disabled:opacity-50 transition-colors cursor-pointer text-ink bg-surface-solid border border-line-strong hover:bg-surface-muted"
-                  >
-                    {resolvedReleaseTip >= FIELD_LIMITS.tipMin
-                      ? `Record Manual Release $${(finalPrice + resolvedReleaseTip).toFixed(2).replace(/\.00$/, '')} (incl. $${resolvedReleaseTip.toFixed(2).replace(/\.00$/, '')} tip)`
-                      : `Record Manual Release $${finalPrice}`}
-                  </button>
-                </div>
-
-                {stripeCheckoutUrl && (
-                  <div className="bg-accent-soft border border-accent-line rounded-xl p-3 flex flex-wrap items-center justify-between gap-2">
-                    <span className="text-xs font-medium text-ink">
-                      Secure Stripe Checkout session ready:
-                    </span>
-                    <a
-                      href={stripeCheckoutUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold text-cta-ink bg-cta hover:bg-cta-hover rounded-full transition-colors"
-                    >
-                      <span>Open Stripe Checkout</span>
-                      <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
-                    </a>
-                  </div>
-                )}
+                <p className="text-xs text-ink-muted">
+                  Paid securely through Stripe. {job.assignedCleanerName || 'Your cleaner'} gets their
+                  share sent to their bank, and you can add a tip after paying.
+                </p>
               </div>
             )}
 
@@ -1326,6 +1303,9 @@ export function JobDetailPanel({
               </div>
             )}
 
+            {/* Backup cleaner chain: who passed and who has the request now */}
+            <BackupChainTrail job={job} />
+
             {/* Direct Booking Request awaiting cleaner acceptance */}
             {job.status === 'pending_acceptance' && (
               <div className="bg-accent-soft/70 border border-accent-line rounded-2xl p-4 space-y-2.5">
@@ -1336,7 +1316,7 @@ export function JobDetailPanel({
                   {acceptanceCountdown && (
                     <span
                       className={`inline-flex items-center gap-1 text-xs font-mono tabular-nums font-semibold ${
-                        acceptanceExpired ? 'text-[#DC2626] dark:text-red-400' : 'text-accent'
+                        acceptanceExpired ? 'text-danger' : 'text-accent'
                       }`}
                     >
                       <Clock className="w-3.5 h-3.5" aria-hidden="true" />
@@ -1346,6 +1326,7 @@ export function JobDetailPanel({
                 </div>
                 <p className="text-xs text-ink-secondary leading-relaxed">
                   {availableCleaners.find((c) => c.uid === job.invitedCleanerId)?.displayName ||
+                    job.backupCurrentCleanerName ||
                     'Your selected cleaner'}{' '}
                   must review and accept this request before the appointment is confirmed. Private
                   street address and door codes remain locked until acceptance.
@@ -1543,7 +1524,7 @@ export function JobDetailPanel({
                     type="button"
                     disabled={submittingAction}
                     onClick={handleCancelJob}
-                    className="px-3 py-1.5 text-xs font-medium text-[#DC2626] dark:text-red-400 hover:underline cursor-pointer"
+                    className="px-3 py-1.5 text-xs font-medium text-danger hover:underline cursor-pointer"
                   >
                     Cancel Job
                   </button>
@@ -1562,7 +1543,7 @@ export function JobDetailPanel({
                           required
                           value={editDate}
                           onChange={(e) => setEditDate(e.target.value)}
-                          className="w-full px-3 py-1.5 text-sm bg-surface-solid border border-line-strong rounded-lg text-ink"
+                          className="w-full px-3 py-1.5 text-base sm:text-sm bg-surface-solid border border-line-strong rounded-xl text-ink"
                         />
                       </div>
                       <div>
@@ -1572,7 +1553,7 @@ export function JobDetailPanel({
                           required
                           value={editWindow}
                           onChange={(e) => setEditWindow(e.target.value)}
-                          className="w-full px-3 py-1.5 text-sm bg-surface-solid border border-line-strong rounded-lg text-ink"
+                          className="w-full px-3 py-1.5 text-base sm:text-sm bg-surface-solid border border-line-strong rounded-xl text-ink"
                         />
                       </div>
                     </div>
@@ -1590,7 +1571,7 @@ export function JobDetailPanel({
                             ? 'e.g. Guest extended checkout to 11:30 AM'
                             : 'e.g. Moving to Thursday morning'
                         }
-                        className="w-full px-3 py-1.5 text-sm bg-surface-solid border border-line-strong rounded-lg text-ink"
+                        className="w-full px-3 py-1.5 text-base sm:text-sm bg-surface-solid border border-line-strong rounded-xl text-ink"
                       />
                     </div>
                     <div className="flex justify-end">
@@ -1643,9 +1624,10 @@ export function JobDetailPanel({
           </div>
           <div>
             <p className="text-xs text-ink-muted">
-              Cleaner net ({100 - job.platformFeePct}%{existingTip > 0 ? ' + tip' : ''})
+              Cleaner net ({100 - job.platformFeePct}%{existingTip > 0 ? ' + tip' : ''}){' '}
+              <FeeHelp side="cleaner" />
             </p>
-            <p className="font-mono tabular-nums text-lg font-semibold text-[#059669] dark:text-emerald-400 mt-0.5">
+            <p className="font-mono tabular-nums text-lg font-semibold text-success mt-0.5">
               ${cleanerNet.toFixed(2)}
             </p>
           </div>
@@ -1681,6 +1663,12 @@ export function JobDetailPanel({
             <p className="text-xs text-ink-muted">Loading entry details...</p>
           ) : accessDetails ? (
             <div className="space-y-1.5 text-sm">
+              {/* House picture: the host's photos come first; Street View is only a backup once claimed */}
+              {isAssignedCleaner && !loadingPhotos && photos.length === 0 && accessDetails.streetAddress && (
+                <StreetViewPreview
+                  address={[accessDetails.streetAddress, job.town, job.stateCode].filter(Boolean).join(', ')}
+                />
+              )}
               <p className="font-medium text-ink">{accessDetails.streetAddress}</p>
               {accessDetails.gateCode && (
                 <div className="flex items-center justify-between gap-2 pt-1">
@@ -1737,7 +1725,7 @@ export function JobDetailPanel({
         {(job.guestCheckoutNote || job.notes) && (
           <div className="space-y-2">
             {job.guestCheckoutNote && (
-              <p className="text-xs text-[#EA580C] dark:text-[#FB923C] font-medium bg-[#FFF7ED] dark:bg-orange-950/45 border border-[#FED7AA] dark:border-orange-800/60 rounded-lg px-3.5 py-2">
+              <p className="text-xs text-warning font-medium bg-warning-soft border border-warning-line rounded-xl px-3.5 py-2">
                 {job.guestCheckoutNote}
               </p>
             )}
@@ -1816,10 +1804,10 @@ export function JobDetailPanel({
                 {smsNotifications.slice(0, 2).map((sms) => (
                   <div
                     key={sms.id}
-                    className="bg-surface-subtle border border-line rounded-lg px-3 py-2 space-y-1"
+                    className="bg-surface-subtle border border-line rounded-xl px-3 py-2 space-y-1"
                   >
                     <div className="flex items-center justify-between gap-2 text-xs">
-                      <span className="font-medium text-[#059669] dark:text-emerald-400">
+                      <span className="font-medium text-success">
                         {formatSmsEventLabel(sms.event)}
                       </span>
                       <span className="font-mono tabular-nums text-ink-muted">
@@ -1915,7 +1903,7 @@ export function JobDetailPanel({
                 value={chatText}
                 onChange={(e) => setChatText(e.target.value)}
                 placeholder="Message..."
-                className="flex-1 px-3 py-2 text-sm bg-surface-solid border border-line-strong rounded-xl text-ink"
+                className="flex-1 px-3 py-2 text-base sm:text-sm bg-surface-solid border border-line-strong rounded-xl text-ink"
               />
               <button
                 type="submit"

@@ -41,11 +41,11 @@ export function PostJobTipPanel({
     if (!isHost && !isAssignedCleaner) return null;
     const viewingAsCleaner = activeView === 'cleaner' && isAssignedCleaner;
     return (
-      <div className="bg-emerald-500/10 backdrop-blur-sm border border-emerald-500/30 rounded-2xl p-4 space-y-1.5">
+      <div className="bg-success-soft backdrop-blur-sm border border-success-line rounded-2xl p-4 space-y-1.5">
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-start gap-2.5 min-w-0">
             <CheckCircle2
-              className="w-4 h-4 text-[#059669] dark:text-emerald-400 shrink-0 mt-0.5"
+              className="w-4 h-4 text-success shrink-0 mt-0.5"
               aria-hidden="true"
             />
             <div className="min-w-0">
@@ -55,12 +55,12 @@ export function PostJobTipPanel({
                   : `Direct tip sent to ${cleanerLabel}`}
               </p>
               <p className="text-xs text-ink-muted mt-0.5">
-                100% pass-through · $0 Linx fee
+                100% pass-through · $0 LINX fee
                 {job.tippedAt ? ` · ${job.tippedAt}` : ''}
               </p>
             </div>
           </div>
-          <span className="font-mono tabular-nums text-base font-bold text-[#059669] dark:text-emerald-400 shrink-0">
+          <span className="font-mono tabular-nums text-base font-bold text-success shrink-0">
             +${existingTip.toFixed(2)}
           </span>
         </div>
@@ -73,7 +73,7 @@ export function PostJobTipPanel({
     );
   }
 
-  // Only host can send a standalone tip once the job is paid (for completed jobs, tipping is inline in Pay & Release)
+  // Only the host can tip, once the job is paid. The tip is a separate card payment through Stripe.
   const canHostSendStandaloneTip =
     activeView === 'host' &&
     isHost &&
@@ -113,7 +113,7 @@ export function PostJobTipPanel({
               Send a direct tip to {cleanerLabel}
             </p>
             <p className="text-xs text-ink-muted mt-0.5">
-              Optional · 100% pass-through ($0 Linx fee)
+              Optional · 100% pass-through ($0 LINX fee)
             </p>
           </div>
         </div>
@@ -195,12 +195,12 @@ export function PostJobTipPanel({
       </div>
 
       {formError && (
-        <p className="text-xs text-[#DC2626] dark:text-red-400 font-medium">{formError}</p>
+        <p className="text-xs text-danger font-medium">{formError}</p>
       )}
 
       <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
         <span className="text-xs text-ink-muted">
-          100% goes to {cleanerLabel}
+          Paid by card · 100% goes to {cleanerLabel}
         </span>
         <button
           type="submit"
@@ -208,8 +208,8 @@ export function PostJobTipPanel({
           className="px-4 py-2 text-xs font-semibold text-cta-ink bg-cta rounded-full hover:bg-cta-hover disabled:opacity-50 transition-colors cursor-pointer whitespace-nowrap"
         >
           {submitting
-            ? 'Sending tip...'
-            : `Send $${Number.isFinite(resolvedTip) ? resolvedTip.toFixed(2).replace(/\.00$/, '') : '0'} Direct Tip`}
+            ? 'Opening card page...'
+            : `Tip $${Number.isFinite(resolvedTip) ? resolvedTip.toFixed(2).replace(/\.00$/, '') : '0'} by card`}
         </button>
       </div>
     </form>

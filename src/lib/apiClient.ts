@@ -155,6 +155,26 @@ function extractRateLimitDetails(
   };
 }
 
+const RETRYABLE_STATUS_CODES = new Set([502, 503, 504]);
+const MAX_RETRIES = 2;
+const BASE_DELAY_MS = 1000;
+
+function isRetryable(status: number, method: string): boolean {
+  if (!RETRYABLE_STATUS_CODES.has(status)) return false;
+  return method === 'GET';
+}
+
+function retryDelay(attempt: number, retryAfterSeconds?: number): number {
+  if (retryAfterSeconds && retryAfterSeconds > 0) {
+    return Math.min(retryAfterSeconds * 1000, 10_000);
+  }
+  return Math.min(BASE_DELAY_MS * 2 ** attempt, 8_000);
+}
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((r) => setTimeout(r, ms));
+}
+
 export async function apiFetchJson<T>(
   path: string,
   options: {
@@ -162,9 +182,11 @@ export async function apiFetchJson<T>(
     body?: unknown;
     requireAuth?: boolean;
     forceTokenRefresh?: boolean;
+    maxRetries?: number;
   } = {}
 ): Promise<T> {
   const method = options.method || 'GET';
+  const maxRetries = options.maxRetries ?? MAX_RETRIES;
   const headers: Record<string, string> = {};
 
   if (options.requireAuth !== false) {
@@ -178,41 +200,58 @@ export async function apiFetchJson<T>(
     serializedBody = JSON.stringify(options.body);
   }
 
-  let resp: Response;
-  try {
-    resp = await fetch(buildApiUrl(path), {
-      method,
-      headers,
-      body: serializedBody,
-    });
-  } catch {
-    throw new ApiRequestError(
-      503,
-      'API_NETWORK_ERROR',
-      'Unable to reach the LINX API service. Please check your connection and try again.'
-    );
+  let lastError: ApiRequestError | undefined;
+
+  for (let attempt = 0; attempt <= maxRetries; attempt++) {
+    let resp: Response;
+    try {
+      resp = await fetch(buildApiUrl(path), {
+        method,
+        headers,
+        body: serializedBody,
+      });
+    } catch {
+      lastError = new ApiRequestError(
+        503,
+        'API_NETWORK_ERROR',
+        'Unable to reach the LINX API service. Please check your connection and try again.'
+      );
+      if (attempt < maxRetries && method === 'GET') {
+        await sleep(retryDelay(attempt));
+        continue;
+      }
+      throw lastError;
+    }
+
+    let parsed: Record<string, unknown> = {};
+    const contentType = resp.headers.get('content-type') || '';
+    if (contentType.includes('application/json')) {
+      parsed = (await resp.json().catch(() => ({}))) as Record<string, unknown>;
+    }
+
+    if (!resp.ok) {
+      const rlDetails = extractRateLimitDetails(resp, parsed);
+      lastError = new ApiRequestError(
+        resp.status,
+        typeof parsed.code === 'string' ? parsed.code : `HTTP_${resp.status}`,
+        typeof parsed.error === 'string'
+          ? parsed.error
+          : `Request failed with status ${resp.status}.`,
+        Array.isArray(parsed.reasons) ? parsed.reasons.map(String) : [],
+        rlDetails
+      );
+
+      if (attempt < maxRetries && isRetryable(resp.status, method)) {
+        await sleep(retryDelay(attempt, rlDetails.retryAfterSeconds));
+        continue;
+      }
+      throw lastError;
+    }
+
+    return parsed as T;
   }
 
-  let parsed: Record<string, unknown> = {};
-  const contentType = resp.headers.get('content-type') || '';
-  if (contentType.includes('application/json')) {
-    parsed = (await resp.json().catch(() => ({}))) as Record<string, unknown>;
-  }
-
-  if (!resp.ok) {
-    const rlDetails = extractRateLimitDetails(resp, parsed);
-    throw new ApiRequestError(
-      resp.status,
-      typeof parsed.code === 'string' ? parsed.code : `HTTP_${resp.status}`,
-      typeof parsed.error === 'string'
-        ? parsed.error
-        : `Request failed with status ${resp.status}.`,
-      Array.isArray(parsed.reasons) ? parsed.reasons.map(String) : [],
-      rlDetails
-    );
-  }
-
-  return parsed as T;
+  throw lastError ?? new ApiRequestError(503, 'API_NETWORK_ERROR', 'Request failed after retries.');
 }
 
 export interface VerifySessionResponse {
@@ -228,4 +267,35 @@ export async function verifyBackendSession(options?: {
     method: 'POST',
     forceTokenRefresh: options?.forceTokenRefresh,
   });
+}
+
+// ---------------------------------------------------------------------------
+// Backup cleaners per property (stored server-side, never on the property doc)
+// ---------------------------------------------------------------------------
+export interface PropertyBackupCleanersResponse {
+  propertyId: string;
+  hostId: string;
+  cleanerIds: string[];
+  cleanerNames: string[];
+  updatedAt?: string;
+}
+
+export async function fetchPropertyBackupCleaners(
+  propertyId: string
+): Promise<PropertyBackupCleanersResponse> {
+  const result = await apiFetchJson<{ backups: PropertyBackupCleanersResponse }>(
+    `/api/properties/${encodeURIComponent(propertyId)}/backup-cleaners`
+  );
+  return result.backups;
+}
+
+export async function savePropertyBackupCleaners(
+  propertyId: string,
+  cleanerIds: string[]
+): Promise<PropertyBackupCleanersResponse> {
+  const result = await apiFetchJson<{ backups: PropertyBackupCleanersResponse }>(
+    `/api/properties/${encodeURIComponent(propertyId)}/backup-cleaners`,
+    { method: 'PATCH', body: { cleanerIds } }
+  );
+  return result.backups;
 }

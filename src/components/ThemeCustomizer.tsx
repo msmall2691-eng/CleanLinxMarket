@@ -276,12 +276,12 @@ function ThemePresetRow({
       <div className="flex items-center gap-3 min-w-0">
         {/* Mini 3-swatch preview card */}
         <span
-          className="w-10 h-7 rounded-lg border border-black/10 dark:border-white/15 p-1 flex items-end justify-between shrink-0"
+          className="w-10 h-7 rounded-xl border border-black/10 dark:border-white/15 p-1 flex items-end justify-between shrink-0"
           style={{ backgroundColor: preset.swatches[0] }}
           aria-hidden="true"
         >
           <span
-            className="w-3.5 h-3.5 rounded-sm"
+            className="w-3.5 h-3.5 rounded-xl"
             style={{ backgroundColor: preset.swatches[1] }}
           />
           <span

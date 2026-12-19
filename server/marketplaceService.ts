@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { assertCleanerPayoutReady } from './payoutReadiness.ts';
 import { FieldValue, type Firestore } from 'firebase-admin/firestore';
 import {
   FIELD_LIMITS,
@@ -15,6 +16,7 @@ import {
   type CleanType,
   type HostType,
   type Job,
+  type JobBackupPass,
   type JobBid,
   type JobPhoto,
   type JobPhotoDraft,
@@ -65,6 +67,17 @@ import {
   verifyAdminFirebaseIdToken,
   FirebaseAuthVerificationError,
 } from './firebaseAdmin.ts';
+import { queueCleanerWorkAlert } from './cleanerAlerts.ts';
+import {
+  commitBackupReofferWithAdmin,
+  describeExhaustedChain,
+  MAX_BACKUP_CLEANERS,
+  planBackupReoffer,
+  readPropertyBackupCleanersWithAdmin,
+  writePropertyBackupCleanersWithAdmin,
+  type BackupReofferCommit,
+  type PropertyBackupCleaners,
+} from './backupCleanerService.ts';
 
 export interface CleanerAvailabilityInterval {
   startMinute: number;
@@ -227,6 +240,8 @@ export interface MarketplaceAdapter {
     jobId: string;
     cleanerId: string;
     cleanerName: string;
+    /** One-tap booking of a fixed-price open job: no invite needed, the job must still be open. */
+    claim?: boolean;
     selectedBidId?: string;
     agreedPrice: number;
     confirmedAt: string;
@@ -242,11 +257,20 @@ export interface MarketplaceAdapter {
     cleanerId: string;
     bidId?: string;
     declinedAt: string;
+    /** Set when the property's backup chain ran out: recorded on the job for the host. */
+    backupPass?: JobBackupPass;
     notification: {
       notificationId: string;
       data: Omit<MarketplaceNotification, 'id' | 'createdAt' | 'updatedAt'>;
     };
   }): Promise<void>;
+
+  /** Server-only backup-cleaner list for a property (optional: adapters without it skip the chain). */
+  getPropertyBackupCleaners?(propertyId: string): Promise<PropertyBackupCleaners | null>;
+  commitPropertyBackupCleaners?(
+    doc: Omit<PropertyBackupCleaners, 'updatedAt'>
+  ): Promise<PropertyBackupCleaners>;
+  commitBackupReoffer?(commit: BackupReofferCommit): Promise<'reoffered' | 'already_processed'>;
 
   commitExecutionStatus(params: {
     jobId: string;
@@ -784,6 +808,12 @@ export class AdminMarketplaceAdapter implements MarketplaceAdapter {
         }
       }
 
+      // The host's board shows "N applied", so keep a running count of live applications.
+      tx.update(jobRef, {
+        applicantCount: FieldValue.increment(1),
+        updatedAt: FieldValue.serverTimestamp(),
+      });
+
       tx.set(bidRef, {
         ...toAdminPayload(params.bidDoc),
         createdAt: bidSnap.exists
@@ -828,6 +858,9 @@ export class AdminMarketplaceAdapter implements MarketplaceAdapter {
       });
 
       const jobData = jobSnap.data() || {};
+      if (Number(jobData.applicantCount || 0) > 0) {
+        tx.update(jobRef, { applicantCount: FieldValue.increment(-1) });
+      }
       if (
         jobData.status === 'open' &&
         (jobData.selectedBidId === params.bidId || jobData.invitedCleanerId === params.cleanerId)
@@ -902,6 +935,7 @@ export class AdminMarketplaceAdapter implements MarketplaceAdapter {
     jobId: string;
     cleanerId: string;
     cleanerName: string;
+    claim?: boolean;
     selectedBidId?: string;
     agreedPrice: number;
     confirmedAt: string;
@@ -925,19 +959,38 @@ export class AdminMarketplaceAdapter implements MarketplaceAdapter {
       if (!job) {
         throw new InstantBookingError(404, 'JOB_NOT_FOUND', 'Booking request not found.');
       }
-      if (job.status !== 'pending_acceptance' && job.status !== 'open') {
-        throw new InstantBookingError(
-          409,
-          'BOOKING_NO_LONGER_AVAILABLE',
-          'This booking request is no longer awaiting acceptance.'
-        );
-      }
-      if (job.invitedCleanerId !== params.cleanerId) {
-        throw new InstantBookingError(
-          403,
-          'OFFER_NOT_ASSIGNED',
-          'This booking offer is not assigned to your cleaner account.'
-        );
+      if (params.claim) {
+        if (job.status !== 'open' || job.allowBids !== false || job.assignedCleanerId) {
+          throw new InstantBookingError(
+            409,
+            'JOB_ALREADY_TAKEN',
+            'Someone else just booked this clean.'
+          );
+        }
+        // An outstanding offer belongs to the invited cleaner; a claim must not take it
+        // (the accept path would otherwise mark that cleaner's bid as the accepted one).
+        if (job.invitedCleanerId || job.selectedBidId) {
+          throw new InstantBookingError(
+            409,
+            'JOB_OFFER_PENDING',
+            'The host has offered this clean to another cleaner.'
+          );
+        }
+      } else {
+        if (job.status !== 'pending_acceptance' && job.status !== 'open') {
+          throw new InstantBookingError(
+            409,
+            'BOOKING_NO_LONGER_AVAILABLE',
+            'This booking request is no longer awaiting acceptance.'
+          );
+        }
+        if (job.invitedCleanerId !== params.cleanerId) {
+          throw new InstantBookingError(
+            403,
+            'OFFER_NOT_ASSIGNED',
+            'This booking offer is not assigned to your cleaner account.'
+          );
+        }
       }
 
       // Check 30-min + legacy 1-hour slot locks inside transaction
@@ -1029,11 +1082,35 @@ export class AdminMarketplaceAdapter implements MarketplaceAdapter {
     });
   }
 
+  async getPropertyBackupCleaners(propertyId: string): Promise<PropertyBackupCleaners | null> {
+    return readPropertyBackupCleanersWithAdmin(this.db, propertyId);
+  }
+
+  async commitPropertyBackupCleaners(
+    doc: Omit<PropertyBackupCleaners, 'updatedAt'>
+  ): Promise<PropertyBackupCleaners> {
+    return writePropertyBackupCleanersWithAdmin(this.db, doc);
+  }
+
+  async commitBackupReoffer(commit: BackupReofferCommit): Promise<'reoffered' | 'already_processed'> {
+    const outcome = await commitBackupReofferWithAdmin(this.db, commit);
+    if (outcome === 'reoffered') {
+      queueCleanerWorkAlert(() => this.db, {
+        cleanerId: commit.nextCleanerId,
+        jobId: commit.jobId,
+        kind: 'backup_request',
+        acceptanceExpiresAt: commit.acceptanceExpiresAt,
+      });
+    }
+    return outcome;
+  }
+
   async commitCleanerDeclineBooking(params: {
     jobId: string;
     cleanerId: string;
     bidId?: string;
     declinedAt: string;
+    backupPass?: JobBackupPass;
     notification: {
       notificationId: string;
       data: Omit<MarketplaceNotification, 'id' | 'createdAt' | 'updatedAt'>;
@@ -1049,31 +1126,43 @@ export class AdminMarketplaceAdapter implements MarketplaceAdapter {
       if (job.invitedCleanerId !== params.cleanerId) {
         throw new InstantBookingError(403, 'FORBIDDEN', 'This offer is not assigned to you.');
       }
+      // Firestore transactions need every read before the first write.
+      const declineBidId = job.status === 'open' ? params.bidId || job.selectedBidId || '' : '';
+      const declineBidRef = declineBidId ? jobRef.collection('bids').doc(declineBidId) : null;
+      const declineBidSnap = declineBidRef ? await tx.get(declineBidRef) : null;
 
       if (job.status === 'pending_acceptance') {
         tx.update(jobRef, {
           status: 'cancelled',
           declinedAt: params.declinedAt,
+          ...(params.backupPass
+            ? {
+                backupPasses: FieldValue.arrayUnion(params.backupPass),
+                backupChainExhausted: true,
+              }
+            : {}),
           updatedAt: FieldValue.serverTimestamp(),
         });
       } else if (job.status === 'open') {
-        const targetBidId = params.bidId || job.selectedBidId || '';
+        const declinedLiveBid =
+          Boolean(declineBidSnap?.exists) &&
+          ['pending', 'offer_sent'].includes(String(declineBidSnap?.data()?.status || ''));
         tx.update(jobRef, {
           invitedCleanerId: '',
           selectedBidId: '',
           acceptanceExpiresAt: '',
           acceptanceExpiresAtTimestamp: FieldValue.delete(),
+          // A declined offer is no longer a live application on the host's board.
+          ...(declinedLiveBid && Number(job.applicantCount || 0) > 0
+            ? { applicantCount: FieldValue.increment(-1) }
+            : {}),
           updatedAt: FieldValue.serverTimestamp(),
         });
-        if (targetBidId) {
-          const bidRef = jobRef.collection('bids').doc(targetBidId);
-          const bidSnap = await tx.get(bidRef);
-          if (bidSnap.exists) {
-            tx.update(bidRef, {
-              status: 'declined',
-              updatedAt: FieldValue.serverTimestamp(),
-            });
-          }
+        if (declineBidRef && declineBidSnap?.exists) {
+          tx.update(declineBidRef, {
+            status: 'declined',
+            updatedAt: FieldValue.serverTimestamp(),
+          });
         }
       } else {
         throw new InstantBookingError(
@@ -1923,6 +2012,7 @@ export async function createMarketplaceJobOnBackend(
         'Invited cleaner profile is not active in the marketplace.'
       );
     }
+    await assertCleanerPayoutReady((uid) => adapter.getUserAccount(uid), invitedCleanerId, 'host');
   }
 
   const isDirectRequest = Boolean(invitedCleanerId);
@@ -2214,7 +2304,7 @@ export async function submitJobBidOnBackend(
   raw: SubmitBidPayload,
   idToken: string,
   adapter: MarketplaceAdapter
-): Promise<{ bidId: string; bidAmount: number }> {
+): Promise<{ bidId: string; bidAmount: number; cleanerName: string }> {
   const { identity, account } = await authenticateCaller(idToken, adapter, {
     requireRole: 'cleaner',
   });
@@ -2284,7 +2374,7 @@ export async function submitJobBidOnBackend(
     bidDoc,
   });
 
-  return { bidId, bidAmount };
+  return { bidId, bidAmount, cleanerName: String(bidDoc.cleanerName || '') };
 }
 
 export async function withdrawJobBidOnBackend(
@@ -2309,7 +2399,7 @@ export async function sendCustomerOfferOnBackend(
   idToken: string,
   adapter: MarketplaceAdapter,
   now: Date = new Date()
-): Promise<{ acceptanceExpiresAt: string }> {
+): Promise<{ acceptanceExpiresAt: string; cleanerId: string; offerAmount: number }> {
   const { identity } = await authenticateCaller(idToken, adapter, {
     requireRole: 'customer',
   });
@@ -2341,6 +2431,7 @@ export async function sendCustomerOfferOnBackend(
       "This cleaner's ID isn't verified right now, so they can't be hired."
     );
   }
+  await assertCleanerPayoutReady((uid) => adapter.getUserAccount(uid), bid.cleanerId, 'host');
 
   const ianaTimezone = resolvePropertyTimezone(job.ianaTimezone, job.town);
   const expDate = computeAcceptanceExpirationDate(job.scheduledDate, 24, now, ianaTimezone);
@@ -2369,7 +2460,7 @@ export async function sendCustomerOfferOnBackend(
     },
   });
 
-  return { acceptanceExpiresAt };
+  return { acceptanceExpiresAt, cleanerId: bid.cleanerId, offerAmount: bid.bidAmount };
 }
 
 export async function cleanerAcceptBookingOnBackend(
@@ -2427,6 +2518,7 @@ export async function cleanerAcceptBookingOnBackend(
     );
   }
   assertCleanerIdApproved(cleaner);
+  await assertCleanerPayoutReady((uid) => adapter.getUserAccount(uid), identity.uid, 'cleaner');
 
   // Authoritative price derivation — NEVER trusts client-supplied agreedPrice
   let selectedBidId = clampString(bidIdInput || job.selectedBidId || '', 128);
@@ -2526,6 +2618,137 @@ export async function cleanerAcceptBookingOnBackend(
   };
 }
 
+/**
+ * One-tap booking for a fixed-price open job (allowBids === false). The posted
+ * price is the price, so there is nothing for the host to pick: the first ready
+ * cleaner who taps Book gets it. Every check is done on the server.
+ */
+export async function claimFixedPriceJobOnBackend(
+  jobId: string,
+  idToken: string,
+  adapter: MarketplaceAdapter,
+  now: Date = new Date()
+): Promise<{ status: 'hired'; agreedPrice: number; slotReservationIds: string[]; hostId: string }> {
+  const { identity, account } = await authenticateCaller(idToken, adapter, {
+    requireRole: 'cleaner',
+  });
+  const safeJobId = clampString(jobId, 128);
+  const job = await adapter.getJob(safeJobId);
+  if (!job) throw new InstantBookingError(404, 'JOB_NOT_FOUND', 'This clean is no longer listed.');
+  if (job.hostId === identity.uid) {
+    throw new InstantBookingError(403, 'SELF_ACCEPT_FORBIDDEN', 'You can’t book your own clean.');
+  }
+  if (job.bookingType === 'direct_request' || job.allowBids !== false) {
+    throw new InstantBookingError(
+      409,
+      'CLAIM_NOT_ALLOWED',
+      'This host wants to pick from applicants. Tap Apply instead.'
+    );
+  }
+  if (job.status !== 'open' || job.assignedCleanerId) {
+    throw new InstantBookingError(409, 'JOB_ALREADY_TAKEN', 'Someone else just booked this clean.');
+  }
+  if (job.invitedCleanerId || job.selectedBidId) {
+    throw new InstantBookingError(
+      409,
+      'JOB_OFFER_PENDING',
+      'The host has offered this clean to another cleaner.'
+    );
+  }
+  if (!job.scheduledDate) {
+    throw new InstantBookingError(422, 'JOB_DATE_MISSING', 'This clean has no date yet.');
+  }
+  // Past dates and start times are checked below by evaluateInstantBookingEligibility,
+  // in the property's own time zone (a UTC date check here would reject evening cleans).
+
+  const cleaner = await adapter.getCleanerProfile(identity.uid);
+  if (!cleaner || cleaner.marketplaceActive === false) {
+    throw new InstantBookingError(
+      403,
+      'CLEANER_INACTIVE',
+      'Finish your profile first, then you can book jobs.'
+    );
+  }
+  assertCleanerIdApproved(cleaner);
+  await assertCleanerPayoutReady((uid) => adapter.getUserAccount(uid), identity.uid, 'cleaner');
+
+  const ianaTimezone = resolvePropertyTimezone(job.ianaTimezone, job.town);
+  const [existingSlots, existingConfirmedJobs] = await Promise.all([
+    adapter.listCleanerSlotsForDate(identity.uid, job.scheduledDate),
+    adapter.listConfirmedCleanerJobsForDate(identity.uid, job.scheduledDate),
+  ]);
+  const eligibility = evaluateInstantBookingEligibility({
+    cleaner,
+    town: job.town,
+    scheduledDate: job.scheduledDate,
+    timeWindow: job.timeWindow,
+    cleanType: job.cleanType,
+    beds: job.beds,
+    baths: job.baths,
+    sqft: job.sqft,
+    ianaTimezone,
+    skipBookingModeCheck: true,
+    existingSlotReservations: existingSlots,
+    existingConfirmedJobs,
+    now,
+  });
+  if (!eligibility.eligible) {
+    const isConflict = eligibility.errorCodes.includes('SCHEDULE_CONFLICT');
+    throw new InstantBookingError(
+      isConflict ? 409 : 422,
+      eligibility.errorCodes[0] || 'CLAIM_INELIGIBLE',
+      eligibility.reasons[0] || 'You are not available for this time.',
+      eligibility.reasons
+    );
+  }
+
+  const travelBufferMinutes = normalizeTravelBufferMinutes(cleaner.travelBufferMinutes ?? 0);
+  const { slots } = buildSlotReservationPayloads({
+    cleanerId: identity.uid,
+    hostId: job.hostId,
+    jobId: safeJobId,
+    scheduledDate: job.scheduledDate,
+    timeWindow: job.timeWindow,
+    travelBufferMinutes,
+    strict: false,
+  });
+  const cleanerName = clampString(
+    cleaner.displayName || account?.displayName || identity.displayName || 'Solo Cleaner',
+    FIELD_LIMITS.displayName
+  );
+  const agreedPrice = job.postedPrice;
+  const notifId = `notif_confirmed_${safeJobId}_host`;
+  const res = await adapter.commitCleanerAcceptBooking({
+    jobId: safeJobId,
+    cleanerId: identity.uid,
+    cleanerName,
+    claim: true,
+    selectedBidId: undefined,
+    agreedPrice,
+    confirmedAt: now.toISOString(),
+    slotDocs: slots.map((s) => ({ slotId: s.slotId, data: s })),
+    notification: {
+      notificationId: notifId,
+      data: {
+        notificationId: notifId,
+        recipientUid: job.hostId,
+        actorUid: identity.uid,
+        type: 'booking_confirmed',
+        jobId: safeJobId,
+        title: `Booked: ${job.propertyName}`,
+        body: `${cleanerName} booked your ${job.scheduledDate} (${job.timeWindow}) clean for $${agreedPrice}.`,
+        read: false,
+      },
+    },
+  });
+  return {
+    status: 'hired',
+    agreedPrice: res.agreedPrice,
+    slotReservationIds: res.slotReservationIds,
+    hostId: job.hostId,
+  };
+}
+
 export async function cleanerDeclineBookingOnBackend(
   jobId: string,
   bidIdInput: string | undefined,
@@ -2549,11 +2772,54 @@ export async function cleanerDeclineBookingOnBackend(
   );
   const notifId = `notif_decline_${safeJobId}_${randomUUID().replace(/-/g, '').slice(0, 6)}`;
 
+  // Backup cleaners, automatically: a declined direct request moves to the next
+  // cleaner in the property's chain instead of closing.
+  let exhaustedPass: JobBackupPass | undefined;
+  if (
+    job.status === 'pending_acceptance' &&
+    adapter.getPropertyBackupCleaners &&
+    adapter.commitBackupReoffer
+  ) {
+    const getBackups = adapter.getPropertyBackupCleaners.bind(adapter);
+    try {
+      const plan = await planBackupReoffer({
+        job: { ...job, id: safeJobId },
+        passingCleanerId: identity.uid,
+        passingCleanerName: cleanerName,
+        reason: 'declined',
+        now,
+        lookup: {
+          getProperty: (id) => adapter.getProperty(id),
+          getPropertyBackupCleaners: getBackups,
+          getCleanerProfile: (id) => adapter.getCleanerProfile(id),
+          listCleanerSlotsForDate: (id, date) => adapter.listCleanerSlotsForDate(id, date),
+          listConfirmedCleanerJobsForDate: (id, date) =>
+            adapter.listConfirmedCleanerJobsForDate(id, date),
+        },
+      });
+      if (plan.kind === 'reoffer') {
+        const outcome = await adapter.commitBackupReoffer(plan.commit);
+        if (outcome === 'reoffered') return;
+        throw new InstantBookingError(
+          409,
+          'INVALID_JOB_STATE',
+          'Booking request can no longer be declined.'
+        );
+      }
+      if (plan.exhausted) exhaustedPass = plan.pass;
+    } catch (err) {
+      if (err instanceof InstantBookingError) throw err;
+      // Chain lookups failed: fall back to a plain decline so the cleaner is never stuck.
+      console.error('Backup cleaner re-offer failed; falling back to decline.', err);
+    }
+  }
+
   await adapter.commitCleanerDeclineBooking({
     jobId: safeJobId,
     cleanerId: identity.uid,
     bidId: clampString(bidIdInput || job.selectedBidId || '', 128) || undefined,
     declinedAt: now.toISOString(),
+    ...(exhaustedPass ? { backupPass: exhaustedPass } : {}),
     notification: {
       notificationId: notifId,
       data: {
@@ -2563,10 +2829,122 @@ export async function cleanerDeclineBookingOnBackend(
         type: 'booking_expired',
         jobId: safeJobId,
         title: `Booking declined: ${job.propertyName}`,
-        body: `${cleanerName} declined the ${job.scheduledDate} (${job.timeWindow}) offer.`,
+        body: exhaustedPass
+          ? `${cleanerName} declined the ${job.scheduledDate} (${job.timeWindow}) offer. ${describeExhaustedChain(job)} You can post it to the open marketplace or request another cleaner.`
+          : `${cleanerName} declined the ${job.scheduledDate} (${job.timeWindow}) offer.`,
         read: false,
       },
     },
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Backup cleaners per property (server-only collection, host-managed)
+// ---------------------------------------------------------------------------
+
+async function loadOwnedProperty(
+  propertyId: string,
+  uid: string,
+  adapter: MarketplaceAdapter
+): Promise<Property> {
+  const safePropertyId = clampString(propertyId, 128);
+  if (!safePropertyId) {
+    throw new InstantBookingError(400, 'MISSING_PROPERTY', 'Property is required.');
+  }
+  const property = await adapter.getProperty(safePropertyId);
+  if (!property) {
+    throw new InstantBookingError(404, 'PROPERTY_NOT_FOUND', 'Property not found.');
+  }
+  if (property.hostId !== uid) {
+    throw new InstantBookingError(
+      403,
+      'PROPERTY_ACCESS_DENIED',
+      'You can only manage backup cleaners for your own properties.'
+    );
+  }
+  return { ...property, id: safePropertyId };
+}
+
+function requireBackupSupport(adapter: MarketplaceAdapter): void {
+  if (!adapter.getPropertyBackupCleaners || !adapter.commitPropertyBackupCleaners) {
+    throw new InstantBookingError(
+      501,
+      'BACKUP_CLEANERS_UNAVAILABLE',
+      'Backup cleaners are not available right now.'
+    );
+  }
+}
+
+export async function getPropertyBackupCleanersOnBackend(
+  propertyId: string,
+  idToken: string,
+  adapter: MarketplaceAdapter
+): Promise<PropertyBackupCleaners> {
+  requireBackupSupport(adapter);
+  const { identity } = await authenticateCaller(idToken, adapter, {
+    requireRole: 'customer',
+    requireEmailVerified: false,
+  });
+  const property = await loadOwnedProperty(propertyId, identity.uid, adapter);
+  const stored = await adapter.getPropertyBackupCleaners!(property.id);
+  if (!stored || stored.hostId !== identity.uid) {
+    return { propertyId: property.id, hostId: identity.uid, cleanerIds: [], cleanerNames: [] };
+  }
+  return stored;
+}
+
+export async function savePropertyBackupCleanersOnBackend(
+  propertyId: string,
+  raw: { cleanerIds?: unknown },
+  idToken: string,
+  adapter: MarketplaceAdapter
+): Promise<PropertyBackupCleaners> {
+  requireBackupSupport(adapter);
+  const { identity } = await authenticateCaller(idToken, adapter, { requireRole: 'customer' });
+  const property = await loadOwnedProperty(propertyId, identity.uid, adapter);
+
+  if (!Array.isArray(raw?.cleanerIds)) {
+    throw new InstantBookingError(400, 'INVALID_PAYLOAD', 'cleanerIds must be a list.');
+  }
+  const requested: string[] = [];
+  for (const value of raw.cleanerIds) {
+    const id = clampString(value, 128);
+    if (!id || requested.includes(id) || id === property.defaultCleanerId) continue;
+    requested.push(id);
+  }
+  if (requested.length > MAX_BACKUP_CLEANERS) {
+    throw new InstantBookingError(
+      400,
+      'TOO_MANY_BACKUPS',
+      `You can line up at most ${MAX_BACKUP_CLEANERS} backup cleaners.`
+    );
+  }
+
+  const cleanerNames: string[] = [];
+  for (const id of requested) {
+    if (id === identity.uid) {
+      throw new InstantBookingError(
+        403,
+        'SELF_INVITE_FORBIDDEN',
+        'You cannot add your own account as a backup cleaner.'
+      );
+    }
+    const profile = await adapter.getCleanerProfile(id);
+    if (!profile || profile.marketplaceActive !== true) {
+      throw new InstantBookingError(
+        404,
+        'CLEANER_NOT_AVAILABLE',
+        'One of those cleaners is not active in the marketplace right now.'
+      );
+    }
+    cleanerNames.push(clampString(profile.displayName || 'Cleaner', FIELD_LIMITS.displayName));
+  }
+
+  return adapter.commitPropertyBackupCleaners!({
+    propertyId: property.id,
+    hostId: identity.uid,
+    cleanerIds: requested,
+    cleanerNames,
   });
 }
 
@@ -2757,6 +3135,17 @@ export async function releaseJobPaymentOnBackend(
   const { identity, account } = await authenticateCaller(idToken, adapter, {
     requireRole: 'customer',
   });
+  // When card payments are switched on, money must move through Stripe Checkout.
+  // Recording a "manual" payout would mark the job paid without the cleaner
+  // receiving anything, so it is only allowed where Stripe is not configured
+  // (local development and tests).
+  if ((process.env.STRIPE_SECRET_KEY || '').trim()) {
+    throw new InstantBookingError(
+      409,
+      'CARD_PAYMENT_REQUIRED',
+      'Please pay by card so your cleaner receives the money.'
+    );
+  }
   const safeJobId = clampString(jobId, 128);
   const job = await adapter.getJob(safeJobId);
   if (!job) throw new InstantBookingError(404, 'JOB_NOT_FOUND', 'Job not found.');

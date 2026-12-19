@@ -10,7 +10,6 @@ import {
   DAY_LABELS,
   FIELD_LIMITS,
   getEffectiveCleanerBookingMode,
-  NEW_ENGLAND_LOCATIONS_BY_STATE,
   type CleanerBackgroundCheckStatus,
   type CleanerBookingMode,
   type CleanerProfile,
@@ -24,7 +23,7 @@ import { todayIsoDate } from '../lib/ical';
 import { computeCleanerRatingSummary } from '../lib/reviews';
 import { SafeImage } from './SafeImage';
 import { IdVerificationCard } from './IdVerificationCard';
-import { NewEnglandTownOptions } from './NewEnglandTownOptions';
+import { TownInput, formatTownValue, isValidTownValue, TOWN_INPUT_HINT } from './TownInput';
 import {
   CleanerRatingBreakdown,
   ReviewCard,
@@ -46,6 +45,8 @@ interface CleanerProfileViewProps {
   onOpenInsuranceModal?: () => void;
   onOpenGoogleCalendar?: () => void;
   onSaved: () => Promise<void>;
+  /** Called after the cleaner uploads an ID photo. */
+  onIdSubmitted?: () => void;
 }
 
 const PHOTO_PRESETS = [
@@ -76,6 +77,7 @@ export function CleanerProfileView({
   onOpenInsuranceModal,
   onOpenGoogleCalendar,
   onSaved,
+  onIdSubmitted,
 }: CleanerProfileViewProps) {
   const ratingSummary = useMemo(() => computeCleanerRatingSummary(reviews), [reviews]);
   const [displayName, setDisplayName] = useState(profile?.displayName || defaultName);
@@ -84,6 +86,7 @@ export function CleanerProfileView({
   const [serviceTowns, setServiceTowns] = useState<string[]>(
     profile?.serviceTowns || ['Portland, ME', 'South Portland, ME', 'Kennebunkport, ME', 'Portsmouth, NH']
   );
+  const [serviceTownDraft, setServiceTownDraft] = useState('');
   const [yearsExperience, setYearsExperience] = useState(String(profile?.yearsExperience ?? 4));
   const [languagesText, setLanguagesText] = useState(
     (profile?.languages || ['English']).join(', ')
@@ -225,11 +228,16 @@ export function CleanerProfileView({
     const nextDeep = certOverride ? certOverride.deepCertified : deepCertified;
     const nextOsha = certOverride ? certOverride.oshaCertified : oshaCertified;
 
+    // Never save half-typed text as the home town.
+    const savedHomeTown = isValidTownValue(homeTown)
+      ? formatTownValue(homeTown)
+      : profile?.homeTown || formatTownValue(homeTown);
+
     await saveCleanerProfile(uid, Boolean(profile), {
       displayName,
       photoUrl,
-      homeTown,
-      serviceTowns: serviceTowns.length > 0 ? serviceTowns : [homeTown],
+      homeTown: savedHomeTown,
+      serviceTowns: serviceTowns.length > 0 ? serviceTowns : [savedHomeTown],
       yearsExperience: Number(yearsExperience) || 0,
       languages: langs.length > 0 ? langs : ['English'],
       bringsSupplies,
@@ -254,6 +262,10 @@ export function CleanerProfileView({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!isValidTownValue(homeTown)) {
+      setNotice(TOWN_INPUT_HINT);
+      return;
+    }
     setSaving(true);
     setNotice(null);
     try {
@@ -265,19 +277,19 @@ export function CleanerProfileView({
   };
 
   return (
-    <div className="space-y-6 max-w-4xl">
+    <div className="space-y-6 max-w-4xl mx-auto">
       {/* Weekly Availability Reminder Banner */}
       <div
         className={`rounded-3xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 ${
           needsWeeklyConfirm
-            ? 'glass-panel bg-[#FFF7ED]/85 dark:bg-orange-950/45 border-[#FED7AA] dark:border-orange-800/60'
+            ? 'glass-panel bg-warning-soft/85 border-warning-line'
             : 'glass-panel'
         }`}
       >
         <div className="flex items-start gap-3">
           <CalendarClock
             className={`w-5 h-5 mt-0.5 shrink-0 ${
-              needsWeeklyConfirm ? 'text-[#EA580C] dark:text-[#FB923C]' : 'text-accent'
+              needsWeeklyConfirm ? 'text-warning' : 'text-accent'
             }`}
             aria-hidden="true"
           />
@@ -319,6 +331,8 @@ export function CleanerProfileView({
                 src={photoUrl}
                 alt={displayName}
                 fallbackLabel={displayName}
+                variant="avatar"
+                initialsClassName="text-lg"
                 className="w-16 h-16 rounded-2xl object-cover border border-line shrink-0"
               />
               <div>
@@ -329,7 +343,7 @@ export function CleanerProfileView({
                   <span>One person, one calendar, one payout</span>
                   <span aria-hidden="true">·</span>
                   <span className="font-mono tabular-nums font-medium text-ink">
-                    {completedJobsCount} completed jobs on Linx
+                    {completedJobsCount} completed jobs on LINX
                   </span>
                   {ratingSummary.reviewCount > 0 && (
                     <>
@@ -377,14 +391,15 @@ export function CleanerProfileView({
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-ink-secondary mb-1">Home city</label>
-              <select
+              <label htmlFor="cleaner-profile-home-town" className="block text-xs font-semibold text-ink-secondary mb-1">Home city</label>
+              <TownInput
+                id="cleaner-profile-home-town"
+                required
                 value={homeTown}
-                onChange={(e) => setHomeTown(e.target.value)}
-                className="w-full px-3.5 py-2 text-sm bg-surface-solid/90 border border-line-strong rounded-xl text-ink"
-              >
-                <NewEnglandTownOptions />
-              </select>
+                onChange={setHomeTown}
+                extraLocations={serviceTowns}
+                inputClassName="w-full px-3.5 py-2 text-base sm:text-sm bg-surface-solid/90 border border-line-strong rounded-xl text-ink placeholder:text-ink-muted"
+              />
             </div>
 
             <div className="grid grid-cols-2 gap-3">
@@ -547,41 +562,46 @@ export function CleanerProfileView({
             />
           </div>
 
-          {/* New England Service Cities */}
+          {/* Service cities: any US town */}
           <div className="space-y-3">
-            <p className="text-xs font-semibold text-ink-secondary">
-              Cities you cover across New England ({serviceTowns.length} of{' '}
-              {FIELD_LIMITS.serviceTownsMax} max selected)
-            </p>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              {NEW_ENGLAND_LOCATIONS_BY_STATE.map((group) => (
-                <div
-                  key={group.code}
-                  className="bg-surface-subtle/75 border border-line rounded-2xl p-3 space-y-2"
-                >
-                  <p className="text-xs font-semibold text-ink-muted">{group.label}</p>
-                  <div className="flex flex-wrap gap-1.5">
-                    {group.locations.map((town) => {
-                      const active = serviceTowns.includes(town);
-                      return (
-                        <button
-                          key={town}
-                          type="button"
-                          onClick={() => toggleTown(town)}
-                          className={`px-2.5 py-1 text-xs font-semibold rounded-lg border transition-all cursor-pointer whitespace-nowrap ${
-                            active
-                              ? 'bg-cta text-cta-ink border-accent'
-                              : 'bg-surface-solid text-ink-secondary border-line hover:border-accent-line hover:text-ink'
-                          }`}
-                        >
-                          {town.replace(`, ${group.code}`, '')}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              ))}
-            </div>
+            <label htmlFor="cleaner-profile-service-town" className="block text-xs font-semibold text-ink-secondary">
+              Cities you cover ({serviceTowns.length} of {FIELD_LIMITS.serviceTownsMax} max)
+            </label>
+            <TownInput
+              id="cleaner-profile-service-town"
+              value={serviceTownDraft}
+              onChange={setServiceTownDraft}
+              onPick={(town) => {
+                if (!serviceTowns.includes(town)) toggleTown(town);
+              }}
+              disabled={serviceTowns.length >= FIELD_LIMITS.serviceTownsMax}
+              placeholder={
+                serviceTowns.length >= FIELD_LIMITS.serviceTownsMax
+                  ? 'Remove a city to add another'
+                  : 'Add a city, like Biddeford, ME'
+              }
+              inputClassName="w-full px-3.5 py-2 text-base sm:text-sm bg-surface-solid/90 border border-line-strong rounded-xl text-ink placeholder:text-ink-muted disabled:opacity-60"
+            />
+            {serviceTowns.length > 0 && (
+              <div className="flex flex-wrap gap-1.5">
+                {serviceTowns.map((t) => (
+                  <span
+                    key={t}
+                    className="inline-flex items-center gap-0.5 pl-3 pr-0.5 py-0.5 rounded-full bg-cta/10 text-cta text-xs font-medium"
+                  >
+                    {t}
+                    <button
+                      type="button"
+                      onClick={() => toggleTown(t)}
+                      aria-label={`Remove ${t}`}
+                      className="inline-flex items-center justify-center w-8 h-8 rounded-full text-base leading-none hover:text-danger hover:bg-danger-soft transition-colors cursor-pointer"
+                    >
+                      <span aria-hidden="true">&times;</span>
+                    </button>
+                  </span>
+                ))}
+              </div>
+            )}
           </div>
         </section>
 
@@ -677,6 +697,7 @@ export function CleanerProfileView({
               idVerified={idVerified}
               idReviewPending={Boolean(profile?.idReviewPending)}
               idRejectionNote={profile?.idRejectionNote || ''}
+              onSubmitted={onIdSubmitted}
             />
 
             <div className="bg-surface-subtle/75 border border-line rounded-2xl p-4 flex flex-col justify-between gap-3">
@@ -690,9 +711,9 @@ export function CleanerProfileView({
                 <span
                   className={`text-xs font-semibold inline-flex items-center gap-1 ${
                     backgroundCheckStatus === 'verified'
-                      ? 'text-[#059669] dark:text-emerald-400'
+                      ? 'text-success'
                       : backgroundCheckStatus === 'pending' || bgCheckPending
-                        ? 'text-[#EA580C] dark:text-[#FB923C]'
+                        ? 'text-warning'
                         : 'text-ink-muted'
                   }`}
                 >
@@ -740,9 +761,9 @@ export function CleanerProfileView({
                 <span
                   className={`text-xs font-semibold inline-flex items-center gap-1 ${
                     insuranceStatus === 'verified'
-                      ? 'text-[#059669] dark:text-emerald-400'
+                      ? 'text-success'
                       : insuranceStatus === 'pending'
-                        ? 'text-[#EA580C] dark:text-[#FB923C]'
+                        ? 'text-warning'
                         : 'text-ink-muted'
                   }`}
                 >
@@ -898,7 +919,7 @@ export function CleanerProfileView({
                       key={preset}
                       type="button"
                       onClick={() => updateDayHours(key, preset)}
-                      className={`px-2.5 py-1 text-xs font-semibold rounded-lg border transition-colors cursor-pointer whitespace-nowrap ${
+                      className={`px-2.5 py-1 text-xs font-semibold rounded-xl border transition-colors cursor-pointer whitespace-nowrap ${
                         availability[key] === preset
                           ? preset === 'Off'
                             ? 'bg-cta text-cta-ink border-cta'
@@ -916,7 +937,7 @@ export function CleanerProfileView({
                   maxLength={40}
                   value={availability[key]}
                   onChange={(e) => updateDayHours(key, e.target.value)}
-                  className="w-full sm:w-40 px-3 py-1.5 text-xs font-mono bg-surface-solid border border-line-strong rounded-lg text-ink"
+                  className="w-full sm:w-40 px-3 py-1.5 text-xs font-mono bg-surface-solid border border-line-strong rounded-xl text-ink"
                 />
               </div>
             ))}
@@ -942,7 +963,7 @@ export function CleanerProfileView({
               Verified Homeowner Reviews
             </h3>
             <p className="text-xs text-ink-muted mt-0.5">
-              Earned strictly from completed Linx jobs.
+              Earned strictly from completed LINX jobs.
             </p>
           </div>
           {ratingSummary.reviewCount > 0 && (

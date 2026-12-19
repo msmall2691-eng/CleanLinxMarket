@@ -6,45 +6,67 @@ interface ScrollRevealOptions {
   once?: boolean;
 }
 
-export function useScrollReveal<T extends HTMLElement = HTMLDivElement>(
+const ARMED_CLASS = 'reveal-armed';
+// If the observer has not reported anything by then, assume it is broken and show the content.
+const OBSERVER_FAILSAFE_MS = 1500;
+
+function canAnimateReveal(): boolean {
+  if (typeof window === 'undefined' || typeof document === 'undefined') return false;
+  if (typeof IntersectionObserver === 'undefined') return false;
+  return !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+}
+
+/**
+ * Fades an element in when it scrolls into view.
+ *
+ * Content is visible by default: the CSS only hides `.reveal-*` elements once
+ * this hook has added `reveal-armed` to <html>, which it does only when
+ * IntersectionObserver exists and motion is allowed. `ref` is a callback ref,
+ * so an element that mounts after the first render is still observed.
+ */
+export function useScrollReveal<T extends HTMLElement = HTMLElement>(
   options: ScrollRevealOptions = {},
 ) {
   const { threshold = 0.1, rootMargin = '0px 0px -20px 0px', once = true } = options;
-  const ref = useRef<T>(null);
+  const [node, setNode] = useState<T | null>(null);
   const [isVisible, setIsVisible] = useState(false);
+  const ref = useCallback((el: T | null) => setNode(el), []);
 
   useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
+    if (!node) return;
 
-    const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (prefersReduced) {
+    if (!canAnimateReveal()) {
       setIsVisible(true);
       return;
     }
 
-    // Safety net: force visible after 2.5s in case observer never fires (mobile edge cases)
-    const safetyTimer = setTimeout(() => setIsVisible(true), 2500);
+    document.documentElement.classList.add(ARMED_CLASS);
 
+    let reported = false;
     const observer = new IntersectionObserver(
       ([entry]) => {
+        reported = true;
         if (entry.isIntersecting) {
-          clearTimeout(safetyTimer);
           setIsVisible(true);
-          if (once) observer.unobserve(el);
+          if (once) observer.unobserve(node);
         } else if (!once) {
           setIsVisible(false);
         }
       },
       { threshold, rootMargin },
     );
+    observer.observe(node);
 
-    observer.observe(el);
+    // IntersectionObserver always reports once right after observe(); if it never does, show the content.
+    const failsafe = window.setTimeout(() => {
+      if (!reported) setIsVisible(true);
+    }, OBSERVER_FAILSAFE_MS);
+
     return () => {
-      clearTimeout(safetyTimer);
+      window.clearTimeout(failsafe);
       observer.disconnect();
     };
-  }, [threshold, rootMargin, once]);
+  }, [node, threshold, rootMargin, once]);
 
   return { ref, isVisible };
 }
@@ -68,7 +90,7 @@ export function useCountUp(end: number, duration = 1200) {
     const startTime = performance.now();
     const animate = (now: number) => {
       const elapsed = now - startTime;
-      const progress = Math.min(elapsed / duration, 1);
+      const progress = Math.min(Math.max(elapsed / duration, 0), 1);
       const eased = 1 - Math.pow(1 - progress, 3);
       setValue(Math.round(eased * end));
       if (progress < 1) rafRef.current = requestAnimationFrame(animate);

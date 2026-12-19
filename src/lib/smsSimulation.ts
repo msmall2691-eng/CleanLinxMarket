@@ -27,6 +27,14 @@ export interface SimulatedSmsNotification {
 
 const STORAGE_KEY = 'linx_homeowner_sms_prefs_v1';
 
+/**
+ * The simulated texts (fake number, fake "Delivered" log) are a local preview
+ * only. Real users get real Twilio / Resend alerts from the server instead.
+ */
+export const SMS_SIMULATION_ENABLED: boolean = Boolean(
+  (import.meta as unknown as { env?: { DEV?: boolean } }).env?.DEV
+);
+
 export const DEFAULT_SMS_PREFS: SmsPreferences = {
   enabled: true,
   phoneNumber: '(207) 555-0148',

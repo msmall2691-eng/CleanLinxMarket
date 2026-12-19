@@ -362,17 +362,14 @@ describe('Task 5 – one setup screen', () => {
 
 // ─── Task 6: Getting-started checklist and calmer dashboard ───
 
-const CHECKLIST_SRC = fs.readFileSync('src/components/onboarding/GettingStartedChecklist.tsx', 'utf8');
+const CHECKLIST_SRC = fs.readFileSync('src/components/onboarding/SetupStrip.tsx', 'utf8');
 
 describe('Task 6 – getting-started checklist and calmer dashboard', () => {
-  it('checklist replaces cockpit for new accounts', () => {
+  it('a thin setup strip shows until every setup step is done', () => {
+    assert.ok(WORKSPACE_SRC.includes('<SetupStrip'), 'WorkspaceShell should render SetupStrip');
     assert.ok(
-      WORKSPACE_SRC.includes('GettingStartedChecklist'),
-      'WorkspaceShell should render GettingStartedChecklist'
-    );
-    assert.ok(
-      WORKSPACE_SRC.includes("onboardingStep === 'checklist'"),
-      'WorkspaceShell should gate checklist on onboardingStep === checklist'
+      WORKSPACE_SRC.includes('setupSteps.some((step) => !step.done)'),
+      'the strip should hide once every step is done'
     );
   });
 
@@ -397,17 +394,47 @@ describe('Task 6 – getting-started checklist and calmer dashboard', () => {
   });
 
   it('simulated SMS hidden in production', () => {
+    const smsSrc = fs.readFileSync('src/lib/smsSimulation.ts', 'utf8');
     assert.ok(
-      WORKSPACE_SRC.includes('import.meta.env.DEV'),
-      'SmsSimulationToast/SmsInboxModal should be guarded by import.meta.env.DEV'
+      /SMS_SIMULATION_ENABLED[\s\S]*env\?\.DEV/.test(smsSrc),
+      'smsSimulation should export SMS_SIMULATION_ENABLED tied to the dev build'
+    );
+    assert.ok(
+      WORKSPACE_SRC.includes('if (!SMS_SIMULATION_ENABLED) return;'),
+      'simulated texts should never be created outside the dev build'
+    );
+    assert.ok(
+      WORKSPACE_SRC.includes('{SMS_SIMULATION_ENABLED && (\n        <SmsSimulationToast'),
+      'the simulated SMS toast should only render in the dev build'
+    );
+    assert.ok(
+      WORKSPACE_SRC.includes('showSimulation={SMS_SIMULATION_ENABLED}'),
+      'the alerts modal should hide the simulation tools for real users'
+    );
+    assert.strictEqual(
+      (WORKSPACE_SRC.match(/smsPrefs=\{SMS_SIMULATION_ENABLED \? smsPrefs : undefined\}/g) || []).length,
+      3,
+      'job panels should not get simulated SMS settings outside the dev build'
     );
   });
 
-  it('GettingStartedChecklist component exists with correct interface', () => {
+  it('checklist is a card inside the workspace, not a screen that hides it', () => {
     assert.ok(
-      CHECKLIST_SRC.includes("persona: 'host' | 'cleaner'"),
-      'GettingStartedChecklist should accept persona prop'
+      !/return \(\s*<SetupStrip/.test(WORKSPACE_SRC),
+      'WorkspaceShell should not return the setup steps as a full screen'
     );
+    assert.ok(
+      WORKSPACE_SRC.includes('onDismiss={hideChecklist}'),
+      'setup steps should be dismissible inside the workspace'
+    );
+    assert.ok(
+      WORKSPACE_SRC.includes('Boolean(cleanerProfile?.idVerified)') &&
+        WORKSPACE_SRC.includes('done: cleanerIdReady'),
+      'cleaner ID step should track the ID approval that gates booking'
+    );
+  });
+
+  it('SetupStrip component exists with correct interface', () => {
     assert.ok(
       CHECKLIST_SRC.includes('done: boolean'),
       'Checklist items should have done boolean'

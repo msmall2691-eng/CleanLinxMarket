@@ -20,6 +20,8 @@ import {
   type ExpirationSweepAdapter,
 } from './server/expirationService.ts';
 import { SlidingWindowRateLimiter } from './server/rateLimiter.ts';
+import { createStaticAssetMiddleware } from './server/staticAssets.ts';
+import { getFunnelSummary, parseFunnelEvent, recordFunnelEvent } from './server/funnelAnalytics.ts';
 import {
   getAdminFirestore,
   getConfiguredFirestoreDatabaseId,
@@ -34,14 +36,17 @@ import {
   AdminMarketplaceAdapter,
   cancelCustomerJobOnBackend,
   cleanerAcceptBookingOnBackend,
+  claimFixedPriceJobOnBackend,
   cleanerDeclineBookingOnBackend,
   createMarketplaceJobOnBackend,
   deleteJobPhotoOnBackend,
   getCleanerPublicAvailability,
   getOwnCleanerPrivateVerification,
+  getPropertyBackupCleanersOnBackend,
   initializeCleanerProfileOnBackend,
   migrateUserAccountRole,
   releaseJobPaymentOnBackend,
+  savePropertyBackupCleanersOnBackend,
   sendCustomerOfferOnBackend,
   sendJobTipOnBackend,
   submitCleanerReviewOnBackend,
@@ -65,6 +70,7 @@ import {
   createCustomerBillingPortalSession,
   createJobPaymentCheckoutSession,
   createJobTipCheckoutSession,
+  confirmCheckoutSessionForHost,
   createSubscriptionCheckoutSession,
   getStripeReadiness,
   processVerifiedStripeWebhook,
@@ -80,10 +86,27 @@ import {
   saveUserNotificationPreferences,
   verifyTwilioSignature,
 } from './server/notificationDeliveryService.ts';
+import { queueCleanerWorkAlert } from './server/cleanerAlerts.ts';
+import { queueHostAlert, queueNearbyCleanerAlerts } from './server/jobAlerts.ts';
 import {
   runScheduledIcalSyncSweep,
   syncPropertyIcalOnBackend,
 } from './server/icalSyncService.ts';
+import { startBackgroundSweeps } from './server/backgroundSweeps.ts';
+import { getPublicStats } from './server/publicStatsService.ts';
+import { getPublicNearby, NEARBY_RADIUS_MILES, type NearbyKind } from './server/publicNearbyService.ts';
+import {
+  lookup as lookupTownCoords,
+  search as searchTowns,
+  TOWN_QUERY_MAX_LENGTH,
+  TOWN_QUERY_MIN_LENGTH,
+  TOWN_SEARCH_MAX_RESULTS,
+} from './server/townDirectory.ts';
+import { setTownCoordsResolver } from './src/lib/bookingEligibility.ts';
+import {
+  assertCleanerPayoutReady,
+  backfillPayoutReadyFlags,
+} from './server/payoutReadiness.ts';
 import {
   assertAuthorizedAdmin,
   getAdminDashboardOverview,
@@ -108,6 +131,7 @@ import type {
   CleanerBackgroundCheckStatus,
   CleanerInsuranceStatus,
   JobPhotoDraft,
+  UserAccount,
   UserNotificationPreferences,
 } from './src/types/linx.ts';
 
@@ -168,6 +192,9 @@ export interface CreateLinxAppOptions {
 
 export function createLinxApp(options: CreateLinxAppOptions = {}) {
   const app = express();
+
+  // Booking checks run here, so give them coordinates for any US town (loaded on first use).
+  setTownCoordsResolver(lookupTownCoords);
 
   // Configure Express trust proxy for Cloud Run (single reverse proxy hop)
   app.set('trust proxy', process.env.TRUST_PROXY === 'false' ? false : 1);
@@ -300,6 +327,18 @@ export function createLinxApp(options: CreateLinxAppOptions = {}) {
     maxRequests: options.rateLimits?.authUserMax ?? 15,
     windowMs,
   });
+  const funnelIpLimiter = new SlidingWindowRateLimiter({
+    maxRequests: 20,
+    windowMs,
+  });
+  const townSearchIpLimiter = new SlidingWindowRateLimiter({
+    maxRequests: 60,
+    windowMs,
+  });
+  const nearbyIpLimiter = new SlidingWindowRateLimiter({
+    maxRequests: 30,
+    windowMs,
+  });
 
   function enforceRateLimit(
     limiter: SlidingWindowRateLimiter,
@@ -357,9 +396,23 @@ export function createLinxApp(options: CreateLinxAppOptions = {}) {
   }
 
   // Non-sensitive health endpoint (never returns secrets or container metadata)
-  app.get('/api/health', (_req: Request, res: Response) => {
+  app.get('/api/health', async (_req: Request, res: Response) => {
     const emu = isEmulatorEnvironment();
-    res.json({
+
+    // Verify Firestore connectivity with a lightweight read
+    let dbReachable = false;
+    let dbLatencyMs: number | undefined;
+    try {
+      const start = Date.now();
+      const db = getAdminFirestore();
+      await db.collection('_health_check').limit(1).get();
+      dbLatencyMs = Date.now() - start;
+      dbReachable = true;
+    } catch {
+      dbReachable = false;
+    }
+
+    res.status(200).json({
       ok: true,
       service: 'linx-api',
       brand: 'LINX',
@@ -368,6 +421,10 @@ export function createLinxApp(options: CreateLinxAppOptions = {}) {
       projectId: getConfiguredProjectId() || undefined,
       databaseId: getConfiguredFirestoreDatabaseId(),
       mode: emu.firestoreEmulator ? 'emulator' : 'admin_sdk',
+      db: {
+        reachable: dbReachable,
+        latencyMs: dbLatencyMs,
+      },
       integrations: {
         stripe: getStripeReadiness().configured,
         sms: getNotificationReadiness().smsConfigured,
@@ -375,6 +432,49 @@ export function createLinxApp(options: CreateLinxAppOptions = {}) {
         mediaStorage: getStorageReadiness().configured,
       },
     });
+  });
+
+  // Public home page numbers: real counts only, each hidden until it is big enough.
+  app.get('/api/public/stats', async (req: Request, res: Response) => {
+    if (!enforceRateLimit(validateIpLimiter, `ip:${getClientIp(req)}`, res, 'ip')) return;
+    res.set('Cache-Control', 'public, max-age=300');
+    try {
+      res.status(200).json(await getPublicStats(getAdminFirestore()));
+    } catch {
+      res.status(200).json({ turnoversDone: null, cleaners: null });
+    }
+  });
+
+  // Public town suggestions for the town pickers: {towns: ["Saco, ME", ...]}, at most 8.
+  app.get('/api/public/towns', (req: Request, res: Response) => {
+    if (!enforceRateLimit(townSearchIpLimiter, `ip:${getClientIp(req)}`, res, 'ip')) return;
+    const raw = typeof req.query.q === 'string' ? req.query.q : '';
+    const q = raw.trim().slice(0, TOWN_QUERY_MAX_LENGTH);
+    res.set('Cache-Control', 'public, max-age=3600');
+    if (q.length < TOWN_QUERY_MIN_LENGTH) {
+      res.status(200).json({ towns: [] });
+      return;
+    }
+    res.status(200).json({ towns: searchTowns(q, TOWN_SEARCH_MAX_RESULTS) });
+  });
+
+  // Public "Look near you": real open jobs or bookable cleaners within 25 miles of one town.
+  // Town-level facts only (no names, streets, notes or ids); cleaners show as initials.
+  app.get('/api/public/nearby', async (req: Request, res: Response) => {
+    if (!enforceRateLimit(nearbyIpLimiter, `ip:${getClientIp(req)}`, res, 'ip')) return;
+    const town = (typeof req.query.town === 'string' ? req.query.town : '').trim().slice(0, TOWN_QUERY_MAX_LENGTH);
+    const kind: NearbyKind = req.query.kind === 'cleaners' ? 'cleaners' : 'jobs';
+    res.set('Cache-Control', 'public, max-age=120');
+    if (town.length < TOWN_QUERY_MIN_LENGTH) {
+      res.status(200).json({ town, known: false, radiusMiles: NEARBY_RADIUS_MILES, kind, items: [] });
+      return;
+    }
+    try {
+      const today = new Date().toISOString().slice(0, 10);
+      res.status(200).json(await getPublicNearby(getAdminFirestore(), town, kind, today));
+    } catch {
+      res.status(200).json({ town, known: false, radiusMiles: NEARBY_RADIUS_MILES, kind, items: [], unavailable: true });
+    }
   });
 
   // Authenticated non-sensitive integration readiness + admin role discovery
@@ -566,7 +666,24 @@ export function createLinxApp(options: CreateLinxAppOptions = {}) {
         return;
       }
       const payload = req.body as InstantBookingRequestPayload;
+      // Authenticate before any account lookup, then make sure the cleaner can be paid.
+      await getBookingAdapter().verifyIdToken(idToken);
+      if (payload?.cleanerId) {
+        await assertCleanerPayoutReady(
+          async (uid) => {
+            const snap = await getAdminFirestore().collection('users').doc(uid).get();
+            return snap.exists ? (snap.data() as UserAccount) : null;
+          },
+          String(payload.cleanerId).slice(0, 128),
+          'host'
+        );
+      }
       const booking = await executeInstantBooking(payload, idToken, getBookingAdapter());
+      queueCleanerWorkAlert(getAdminFirestore, {
+        cleanerId: booking.assignedCleanerId,
+        jobId: booking.jobId,
+        kind: 'instant_booking',
+      });
       res.status(201).json(booking);
     } catch (err: unknown) {
       handleBookingError(err, res, 'Unable to complete instant booking right now.');
@@ -634,6 +751,16 @@ export function createLinxApp(options: CreateLinxAppOptions = {}) {
         idToken,
         getMarketplaceAdapter()
       );
+      if (result.bookingType === 'direct_request') {
+        // The job's invited cleaner gets a text/email, not just an in-app note.
+        queueCleanerWorkAlert(getAdminFirestore, {
+          jobId: result.jobId,
+          kind: 'direct_request',
+        });
+      } else if (result.status === 'open') {
+        // Ready cleaners nearby get a text so the job is seen fast.
+        queueNearbyCleanerAlerts(getAdminFirestore, result.jobId, new Date().toISOString().slice(0, 10));
+      }
       res.status(201).json(result);
     } catch (err: unknown) {
       handleBookingError(err, res, 'Unable to create cleaning job right now.');
@@ -684,6 +811,11 @@ export function createLinxApp(options: CreateLinxAppOptions = {}) {
         idToken,
         getMarketplaceAdapter()
       );
+      queueHostAlert(getAdminFirestore, {
+        jobId: paramValue(req, 'jobId'),
+        kind: 'applied',
+        cleanerName: result.cleanerName,
+      });
       res.status(201).json(result);
     } catch (err: unknown) {
       handleBookingError(err, res, 'Unable to submit job application.');
@@ -711,13 +843,21 @@ export function createLinxApp(options: CreateLinxAppOptions = {}) {
     try {
       const idToken = extractBearerToken(req);
       const bidId = String((req.body as { bidId?: string })?.bidId || '');
+      const jobId = paramValue(req, 'jobId');
       const result = await sendCustomerOfferOnBackend(
-        paramValue(req, 'jobId'),
+        jobId,
         bidId,
         idToken,
         getMarketplaceAdapter()
       );
-      res.status(200).json(result);
+      queueCleanerWorkAlert(getAdminFirestore, {
+        cleanerId: result.cleanerId,
+        jobId,
+        kind: 'offer',
+        acceptanceExpiresAt: result.acceptanceExpiresAt,
+        priceOverride: result.offerAmount,
+      });
+      res.status(200).json({ acceptanceExpiresAt: result.acceptanceExpiresAt });
     } catch (err: unknown) {
       handleBookingError(err, res, 'Unable to send offer to cleaner.');
     }
@@ -731,15 +871,47 @@ export function createLinxApp(options: CreateLinxAppOptions = {}) {
         return;
       }
       const bidId = (req.body as { bidId?: string })?.bidId;
+      const jobId = paramValue(req, 'jobId');
       const result = await cleanerAcceptBookingOnBackend(
-        paramValue(req, 'jobId'),
+        jobId,
         bidId,
         idToken,
         getMarketplaceAdapter()
       );
+      const hired = await getMarketplaceAdapter().getJob(jobId);
+      queueHostAlert(getAdminFirestore, {
+        jobId,
+        kind: 'booked',
+        cleanerName: hired?.assignedCleanerName || 'A cleaner',
+      });
       res.status(200).json(result);
     } catch (err: unknown) {
       handleBookingError(err, res, 'Unable to accept booking.');
+    }
+  });
+
+  app.post('/api/jobs/:jobId/claim', async (req: Request, res: Response) => {
+    if (!enforceRateLimit(mutateIpLimiter, `ip:${getClientIp(req)}`, res, 'ip')) return;
+    try {
+      const idToken = extractBearerToken(req);
+      if (!enforceRateLimit(mutateUserLimiter, `tok:${hashTokenKey(idToken)}`, res, 'user')) {
+        return;
+      }
+      const jobId = paramValue(req, 'jobId');
+      const result = await claimFixedPriceJobOnBackend(jobId, idToken, getMarketplaceAdapter());
+      const job = await getMarketplaceAdapter().getJob(jobId);
+      queueHostAlert(getAdminFirestore, {
+        jobId,
+        kind: 'booked',
+        cleanerName: job?.assignedCleanerName || 'A cleaner',
+      });
+      res.status(200).json({
+        status: result.status,
+        agreedPrice: result.agreedPrice,
+        slotReservationIds: result.slotReservationIds,
+      });
+    } catch (err: unknown) {
+      handleBookingError(err, res, 'Unable to book this clean.');
     }
   });
 
@@ -785,7 +957,8 @@ export function createLinxApp(options: CreateLinxAppOptions = {}) {
       );
 
       // Fire non-blocking live SMS & email lifecycle notification to customer
-      void (async () => {
+      // Skip when running with an injected test adapter (no real Firestore available)
+      if (!options.marketplaceAdapter) void (async () => {
         try {
           const db = getAdminFirestore();
           const jobSnap = await db.collection('jobs').doc(jobId).get();
@@ -1081,6 +1254,26 @@ export function createLinxApp(options: CreateLinxAppOptions = {}) {
     }
   });
 
+  // The host lands back here from Stripe. Record the payment now instead of
+  // waiting on the webhook (which may be late, retrying, or not set up).
+  app.post('/api/payments/checkout/confirm', async (req: Request, res: Response) => {
+    if (!enforceRateLimit(mutateIpLimiter, `ip:${getClientIp(req)}`, res, 'ip')) return;
+    try {
+      const idToken = extractBearerToken(req);
+      if (!enforceRateLimit(mutateUserLimiter, `tok:${hashTokenKey(idToken)}`, res, 'user')) return;
+      const identity = await getBookingAdapter().verifyIdToken(idToken);
+      const body = (req.body || {}) as { sessionId?: string };
+      const result = await confirmCheckoutSessionForHost({
+        db: getAdminFirestore(),
+        uid: identity.uid,
+        sessionId: String(body.sessionId || ''),
+      });
+      res.status(200).json(result);
+    } catch (err: unknown) {
+      handleBookingError(err, res, 'Unable to confirm this payment right now.');
+    }
+  });
+
   app.post('/api/payments/jobs/:jobId/refund', async (req: Request, res: Response) => {
     if (!enforceRateLimit(mutateIpLimiter, `ip:${getClientIp(req)}`, res, 'ip')) return;
     try {
@@ -1204,6 +1397,42 @@ export function createLinxApp(options: CreateLinxAppOptions = {}) {
     }
   });
 
+  // -------------------------------------------------------------------------
+  // Backup cleaners per property (server-only collection; host must own the property)
+  // -------------------------------------------------------------------------
+  app.get('/api/properties/:propertyId/backup-cleaners', async (req: Request, res: Response) => {
+    if (!enforceRateLimit(validateIpLimiter, `ip:${getClientIp(req)}`, res, 'ip')) return;
+    try {
+      const idToken = extractBearerToken(req);
+      if (!enforceRateLimit(validateUserLimiter, `tok:${hashTokenKey(idToken)}`, res, 'user')) return;
+      const backups = await getPropertyBackupCleanersOnBackend(
+        paramValue(req, 'propertyId'),
+        idToken,
+        getMarketplaceAdapter()
+      );
+      res.status(200).json({ backups });
+    } catch (err: unknown) {
+      handleBookingError(err, res, 'Unable to load backup cleaners.');
+    }
+  });
+
+  app.patch('/api/properties/:propertyId/backup-cleaners', async (req: Request, res: Response) => {
+    if (!enforceRateLimit(mutateIpLimiter, `ip:${getClientIp(req)}`, res, 'ip')) return;
+    try {
+      const idToken = extractBearerToken(req);
+      if (!enforceRateLimit(mutateUserLimiter, `tok:${hashTokenKey(idToken)}`, res, 'user')) return;
+      const backups = await savePropertyBackupCleanersOnBackend(
+        paramValue(req, 'propertyId'),
+        (req.body || {}) as { cleanerIds?: unknown },
+        idToken,
+        getMarketplaceAdapter()
+      );
+      res.status(200).json({ backups });
+    } catch (err: unknown) {
+      handleBookingError(err, res, 'Unable to save backup cleaners.');
+    }
+  });
+
   app.post('/api/internal/sync-ical', async (req: Request, res: Response) => {
     if (!enforceRateLimit(mutateIpLimiter, `ip:${getClientIp(req)}`, res, 'ip')) return;
     try {
@@ -1288,8 +1517,45 @@ export function createLinxApp(options: CreateLinxAppOptions = {}) {
   });
 
   // -------------------------------------------------------------------------
+  // First-party sign-up funnel counts (no cookies, no visitor IDs, no outside service)
+  // -------------------------------------------------------------------------
+  app.post('/api/analytics/event', async (req: Request, res: Response) => {
+    const decision = funnelIpLimiter.check(`ip:${getClientIp(req)}`);
+    if (!decision.allowed) {
+      // Drop quietly: a busy page should never show an error for counting
+      res.status(204).end();
+      return;
+    }
+    const event = parseFunnelEvent(req.body);
+    if (!event) {
+      res.status(400).json({ code: 'INVALID_EVENT', error: 'Unknown analytics event.' });
+      return;
+    }
+    try {
+      await recordFunnelEvent(getAdminFirestore(), event);
+    } catch (err) {
+      console.warn('[analytics] could not record funnel event', err instanceof Error ? err.message : err);
+    }
+    res.status(204).end();
+  });
+
+  // -------------------------------------------------------------------------
   // Role-Gated Platform Admin Operations Console Endpoints
   // -------------------------------------------------------------------------
+  app.get('/api/admin/analytics/funnel', async (req: Request, res: Response) => {
+    if (!enforceRateLimit(validateIpLimiter, `ip:${getClientIp(req)}`, res, 'ip')) return;
+    try {
+      const idToken = extractBearerToken(req);
+      const identity = await getBookingAdapter().verifyIdToken(idToken);
+      assertAuthorizedAdmin(identity);
+      const days = Number.parseInt(String(req.query.days ?? '30'), 10);
+      const summary = await getFunnelSummary(getAdminFirestore(), Number.isFinite(days) ? days : 30);
+      res.status(200).json(summary);
+    } catch (err: unknown) {
+      handleBookingError(err, res, 'Unable to load sign-up numbers.');
+    }
+  });
+
   app.get('/api/admin/overview', async (req: Request, res: Response) => {
     if (!enforceRateLimit(validateIpLimiter, `ip:${getClientIp(req)}`, res, 'ip')) return;
     try {
@@ -1436,8 +1702,15 @@ async function startServer() {
   } else {
     const distDir = path.join(__dirname, 'dist');
     if (fs.existsSync(path.join(distDir, 'index.html'))) {
+      app.use(createStaticAssetMiddleware(distDir));
       app.use(express.static(distDir));
+      // A file from an older deploy is gone: answer 404, not the HTML page,
+      // so the browser reports a load error and the app can reload itself.
+      app.use('/assets', (_req: Request, res: Response) => {
+        res.status(404).end();
+      });
       app.get('*', (_req: Request, res: Response) => {
+        res.setHeader('Cache-Control', 'no-cache');
         res.sendFile(path.join(distDir, 'index.html'));
       });
     }
@@ -1445,10 +1718,26 @@ async function startServer() {
 
   const httpServer = app.listen(port, '0.0.0.0', () => {
     console.log(`LINX API server listening on http://0.0.0.0:${port}`);
+    // Keep each cleaner's payoutsReady flag in step with their account and the
+    // LINX_REQUIRE_CLEANER_PAYOUTS setting (switching the check off clears blocks).
+    backfillPayoutReadyFlags(getAdminFirestore())
+      .then((n) => {
+        if (n > 0) console.log(`Payout readiness: updated ${n} cleaner profile(s).`);
+      })
+      .catch((err) => console.error('Payout readiness backfill failed:', err));
+  });
+
+  // Railway has no cron, so run expiries, backup hand-offs and calendar
+  // re-checks on timers inside the server.
+  const stopBackgroundSweeps = startBackgroundSweeps({
+    getDb: getAdminFirestore,
+    runExpiry: (db) => runExpirationSweep(new AdminExpirationAdapter(db), {}),
+    runIcal: (db) => runScheduledIcalSyncSweep(db),
   });
 
   const shutdown = (signal: string) => {
     console.log(`Received ${signal}; closing LINX API server gracefully...`);
+    stopBackgroundSweeps();
     httpServer.close(() => {
       process.exit(0);
     });

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { useDialogA11y } from '../hooks/useDialogA11y';
 import {
   ArrowRight,
   Check,
@@ -21,6 +22,7 @@ import {
 } from '../lib/authErrors';
 import { AuthFeedbackAlert } from './AuthFeedbackAlert';
 import { LegalDocumentsModal } from './LegalDocumentsModal';
+import { LinxMark } from './brand/LinxMark';
 import type { WorkspacePersona } from './WorkspaceShell';
 
 export type AuthModalMode = 'signup' | 'signin';
@@ -72,6 +74,7 @@ export function AuthModal({
   onRetrySessionVerification,
   onSignOutAndRetry,
 }: AuthModalProps) {
+  const dialogRef = useDialogA11y<HTMLDivElement>(onClose);
   const [mode, setMode] = useState<AuthModalMode>(initialMode);
   const [roleChoice, setRoleChoice] = useState<AccountRole>(
     initialRole === 'cleaner' ? 'cleaner' : 'customer'
@@ -159,28 +162,27 @@ export function AuthModal({
 
   return (
     <div
+      ref={dialogRef}
       role="dialog"
       aria-modal="true"
-      aria-label={mode === 'signup' ? 'Create your Linx account' : 'Sign in to Linx'}
-      className="fixed inset-0 z-50 bg-[#050912]/55 backdrop-blur-md flex items-center justify-center p-4"
+      aria-label={mode === 'signup' ? 'Create your LINX account' : 'Sign in to LINX'}
+      className="fixed inset-0 z-50 linx-scrim flex items-center justify-center p-3 sm:p-4"
       onClick={(e) => {
         if (e.target === e.currentTarget && !signingIn) onClose();
       }}
     >
-      <div className="glass-modal rounded-3xl w-full max-w-lg max-h-[92vh] overflow-hidden flex flex-col">
+      <div className="glass-modal rounded-3xl w-full max-w-lg max-h-[calc(100dvh-1.5rem)] sm:max-h-[92vh] overflow-hidden flex flex-col">
         {/* Top Bar */}
         <div className="px-6 pt-6 pb-4 flex items-center justify-between gap-4">
           <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl bg-cta text-cta-ink font-display font-bold text-lg flex items-center justify-center shrink-0">
-              L
-            </div>
+            <LinxMark className="w-9 h-9 rounded-xl shadow-xs shrink-0" />
             <div>
               <h2 className="font-display text-xl font-semibold tracking-tight text-ink">
-                {mode === 'signup' ? 'Create your Linx account' : 'Welcome back'}
+                {mode === 'signup' ? 'Create your LINX account' : 'Welcome back'}
               </h2>
               <p className="text-xs text-ink-muted">
                 {mode === 'signup'
-                  ? 'Choose Customer or Cleaner to keep account permissions cleanly separated.'
+                  ? 'Pick whether you need cleaning or do the cleaning.'
                   : 'Sign in with Google to open your account.'}
               </p>
             </div>
@@ -191,7 +193,7 @@ export function AuthModal({
             disabled={signingIn}
             onClick={onClose}
             aria-label="Close authentication modal"
-            className="p-2 text-ink-muted hover:text-ink rounded-xl hover:bg-surface-muted transition-colors cursor-pointer shrink-0"
+            className="w-10 h-10 inline-flex items-center justify-center text-ink-muted hover:text-ink rounded-xl hover:bg-surface-muted transition-colors cursor-pointer shrink-0"
           >
             <X className="w-4 h-4" />
           </button>
@@ -209,7 +211,7 @@ export function AuthModal({
               role="tab"
               aria-selected={mode === 'signup'}
               onClick={() => handleSwitchMode('signup')}
-              className={`py-2 text-xs font-semibold rounded-lg transition-all cursor-pointer ${
+              className={`py-2 text-xs font-semibold rounded-xl transition-all cursor-pointer ${
                 mode === 'signup'
                   ? 'bg-surface-solid text-ink shadow-xs'
                   : 'text-ink-secondary hover:text-ink'
@@ -222,7 +224,7 @@ export function AuthModal({
               role="tab"
               aria-selected={mode === 'signin'}
               onClick={() => handleSwitchMode('signin')}
-              className={`py-2 text-xs font-semibold rounded-lg transition-all cursor-pointer ${
+              className={`py-2 text-xs font-semibold rounded-xl transition-all cursor-pointer ${
                 mode === 'signin'
                   ? 'bg-surface-solid text-ink shadow-xs'
                   : 'text-ink-secondary hover:text-ink'
@@ -234,7 +236,7 @@ export function AuthModal({
         </div>
 
         {/* Body */}
-        <div className="px-6 pb-6 overflow-y-auto space-y-5">
+        <div className="px-6 pb-6 min-h-0 overflow-y-auto overscroll-contain space-y-5">
           {effectiveError && (
             <AuthFeedbackAlert
               error={effectiveError}
@@ -312,7 +314,7 @@ export function AuthModal({
                   value={displayName}
                   onChange={(e) => setDisplayName(e.target.value)}
                   placeholder="Defaults to your Google name"
-                  className="w-full px-3.5 py-2.5 text-sm bg-surface-subtle border border-line-strong rounded-xl text-ink"
+                  className="w-full px-3.5 py-2.5 text-base sm:text-sm bg-surface-subtle border border-line-strong rounded-xl text-ink"
                 />
               </div>
 
@@ -328,7 +330,7 @@ export function AuthModal({
                     className="accent-accent mt-0.5 w-4 h-4 shrink-0 cursor-pointer"
                   />
                   <span>
-                    I agree to the Linx{' '}
+                    I agree to the LINX{' '}
                     <button
                       type="button"
                       onClick={() => setLegalModalTab('terms')}
@@ -336,7 +338,7 @@ export function AuthModal({
                     >
                       Terms of Service
                     </button>
-                    ,{' '}
+                    {isCleanerRole ? ',' : ' and'}{' '}
                     <button
                       type="button"
                       onClick={() => setLegalModalTab('privacy')}
@@ -360,7 +362,7 @@ export function AuthModal({
                   </span>
                 </label>
                 {termsError && (
-                  <p className="text-xs font-medium text-[#DC2626] dark:text-red-400 pl-6">
+                  <p className="text-xs font-medium text-danger pl-6">
                     Please accept the Terms of Service and Privacy Policy to create your account.
                   </p>
                 )}
@@ -391,8 +393,7 @@ export function AuthModal({
               </button>
 
               <p className="text-xs text-ink-muted text-center leading-relaxed">
-                Uses verified Google Sign-In. Customer and Cleaner accounts are kept separate to
-                protect property access codes and marketplace permissions.
+                Signs in with Google. Host and cleaner accounts stay separate.
               </p>
             </form>
           ) : (
@@ -402,8 +403,7 @@ export function AuthModal({
                   One-tap Google Sign-In
                 </p>
                 <p className="text-xs text-ink-secondary leading-relaxed">
-                  We verify your session token and load your saved Customer or Cleaner account,
-                  active jobs, properties, and payment history automatically.
+                  Your jobs, properties and payments load right away.
                 </p>
               </div>
 

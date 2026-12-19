@@ -35,6 +35,25 @@ export const NEW_ENGLAND_TOWN_COORDS: Record<string, { lat: number; lng: number 
   'Cape Elizabeth, ME': { lat: 43.5637, lng: -70.2001 },
   'Ogunquit, ME': { lat: 43.2489, lng: -70.5995 },
   'York, ME': { lat: 43.1617, lng: -70.6483 },
+  'Biddeford, ME': { lat: 43.4926, lng: -70.4534 },
+  'Saco, ME': { lat: 43.5009, lng: -70.4428 },
+  'Old Orchard Beach, ME': { lat: 43.517, lng: -70.3776 },
+  'Scarborough, ME': { lat: 43.5781, lng: -70.3217 },
+  'South Portland, ME': { lat: 43.6415, lng: -70.2409 },
+  'Westbrook, ME': { lat: 43.677, lng: -70.3712 },
+  'Gorham, ME': { lat: 43.6795, lng: -70.4442 },
+  'Windham, ME': { lat: 43.8001, lng: -70.4062 },
+  'Falmouth, ME': { lat: 43.7295, lng: -70.242 },
+  'Yarmouth, ME': { lat: 43.8006, lng: -70.1867 },
+  'Freeport, ME': { lat: 43.857, lng: -70.1031 },
+  'Brunswick, ME': { lat: 43.9145, lng: -69.9653 },
+  'Bath, ME': { lat: 43.9109, lng: -69.8206 },
+  'Boothbay Harbor, ME': { lat: 43.8523, lng: -69.6281 },
+  'Rockland, ME': { lat: 44.1037, lng: -69.1089 },
+  'Kennebunk, ME': { lat: 43.384, lng: -70.5445 },
+  'Wells, ME': { lat: 43.3223, lng: -70.5806 },
+  'Sanford, ME': { lat: 43.4392, lng: -70.7742 },
+  'Kittery, ME': { lat: 43.0882, lng: -70.7362 },
   // New Hampshire
   'Portsmouth, NH': { lat: 43.0718, lng: -70.7626 },
   'North Conway, NH': { lat: 44.0537, lng: -71.1284 },
@@ -62,6 +81,7 @@ export const NEW_ENGLAND_TOWN_COORDS: Record<string, { lat: number; lng: number 
 export type InstantBookingErrorCode =
   | 'CLEANER_INACTIVE'
   | 'CLEANER_ID_NOT_VERIFIED'
+  | 'CLEANER_PAYOUTS_NOT_READY'
   | 'MANUAL_APPROVAL_ONLY'
   | 'INVALID_OR_PAST_DATE'
   | 'INVALID_TIME_WINDOW'
@@ -91,6 +111,7 @@ export interface InstantBookingEligibilityInput {
     | 'blockedDates'
     | 'instantBookLeadHours'
     | 'idVerified'
+    | 'payoutsReady'
   >;
   town: string;
   scheduledDate: string; // YYYY-MM-DD
@@ -137,17 +158,47 @@ export function normalizeTownName(town: string): string {
   return town.trim().toLowerCase().replace(/\s+/g, ' ');
 }
 
+export type TownCoords = { lat: number; lng: number };
+export type TownCoordsResolver = (town: string) => TownCoords | null;
+
+const BUILT_IN_TOWN_COORDS_BY_NAME = new Map<string, TownCoords>(
+  Object.entries(NEW_ENGLAND_TOWN_COORDS).map(([k, v]) => [normalizeTownName(k), v])
+);
+
+let townCoordsResolver: TownCoordsResolver | null = null;
+
+/**
+ * Plug in a lookup for towns outside the built-in New England table. The server
+ * registers its US town directory at start-up so booking checks work for any US
+ * town; the browser keeps only the built-in table (unknown towns get no distance).
+ */
+export function setTownCoordsResolver(resolver: TownCoordsResolver | null): void {
+  townCoordsResolver = resolver;
+}
+
+export function getTownCoords(town: string): TownCoords | null {
+  const norm = normalizeTownName(town);
+  if (!norm) return null;
+  const builtIn = BUILT_IN_TOWN_COORDS_BY_NAME.get(norm);
+  if (builtIn) return builtIn;
+  if (!townCoordsResolver) return null;
+  try {
+    const resolved = townCoordsResolver(town);
+    return resolved && Number.isFinite(resolved.lat) && Number.isFinite(resolved.lng)
+      ? resolved
+      : null;
+  } catch {
+    return null;
+  }
+}
+
 export function distanceMilesBetweenTowns(townA: string, townB: string): number | null {
   const normA = normalizeTownName(townA);
   const normB = normalizeTownName(townB);
   if (normA === normB) return 0;
 
-  const entryA = Object.entries(NEW_ENGLAND_TOWN_COORDS).find(
-    ([k]) => normalizeTownName(k) === normA
-  )?.[1];
-  const entryB = Object.entries(NEW_ENGLAND_TOWN_COORDS).find(
-    ([k]) => normalizeTownName(k) === normB
-  )?.[1];
+  const entryA = getTownCoords(townA);
+  const entryB = getTownCoords(townB);
   if (!entryA || !entryB) return null;
 
   const toRad = (deg: number) => (deg * Math.PI) / 180;
@@ -288,6 +339,12 @@ export function evaluateInstantBookingEligibility(
   if (cleaner.idVerified !== true) {
     errorCodes.push('CLEANER_ID_NOT_VERIFIED');
     reasons.push(`${cleaner.displayName} hasn't finished LINX ID verification yet.`);
+  }
+
+  // 1c. Cleaner can be paid by card (server sets payoutsReady; missing = not checked yet)
+  if (cleaner.payoutsReady === false) {
+    errorCodes.push('CLEANER_PAYOUTS_NOT_READY');
+    reasons.push(`${cleaner.displayName} hasn't finished setting up payouts yet.`);
   }
 
   // 2. Cleaner booking mode preference

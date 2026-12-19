@@ -8,6 +8,7 @@ import {
   type CleanerProfile,
   type CleanerSlotReservation,
   type Job,
+  type JobBackupPass,
   type JobBid,
   type Property,
   type RecurringServicePlan,
@@ -25,10 +26,17 @@ import {
   verifyAdminFirebaseIdToken,
   FirebaseAuthVerificationError,
 } from './firebaseAdmin.ts';
+import { queueCleanerWorkAlert } from './cleanerAlerts.ts';
 import type {
   ExpirationNotificationWrite,
   ExpirationSweepAdapter,
 } from './expirationService.ts';
+import {
+  AdminBackupChainLookup,
+  commitBackupReofferWithAdmin,
+  type BackupChainLookup,
+  type BackupReofferCommit,
+} from './backupCleanerService.ts';
 
 export function buildLegacyHourSlotId(
   cleanerId: string,
@@ -552,9 +560,24 @@ export class AdminBookingAdapter implements InstantBookingAdapter {
  */
 export class AdminExpirationAdapter implements ExpirationSweepAdapter {
   private readonly db: Firestore;
+  readonly backupChainLookup: BackupChainLookup;
 
   constructor(db: Firestore) {
     this.db = db;
+    this.backupChainLookup = new AdminBackupChainLookup(db);
+  }
+
+  async commitBackupReoffer(commit: BackupReofferCommit): Promise<'reoffered' | 'already_processed'> {
+    const outcome = await commitBackupReofferWithAdmin(this.db, commit);
+    if (outcome === 'reoffered') {
+      queueCleanerWorkAlert(() => this.db, {
+        cleanerId: commit.nextCleanerId,
+        jobId: commit.jobId,
+        kind: 'backup_request',
+        acceptanceExpiresAt: commit.acceptanceExpiresAt,
+      });
+    }
+    return outcome;
   }
 
   async listPendingAcceptanceJobs(scopeUid?: string): Promise<Job[]> {
@@ -593,6 +616,7 @@ export class AdminExpirationAdapter implements ExpirationSweepAdapter {
     expiredAt: string;
     slotIdsToRelease: string[];
     notifications: ExpirationNotificationWrite[];
+    backupPass?: JobBackupPass;
   }): Promise<'expired' | 'already_processed'> {
     const extraSlotsSnap = await this.db
       .collection('cleanerSlots')
@@ -604,7 +628,11 @@ export class AdminExpirationAdapter implements ExpirationSweepAdapter {
 
     return this.db.runTransaction(async (tx) => {
       const jobRef = this.db.collection('jobs').doc(params.job.id);
-      const jobSnap = await tx.get(jobRef);
+      const notifRefs = params.notifications.map((n) =>
+        this.db.collection('notifications').doc(n.notificationId)
+      );
+      // Firestore transactions need every read before the first write.
+      const [jobSnap, ...notifSnaps] = await tx.getAll(jobRef, ...notifRefs);
       if (!jobSnap.exists || jobSnap.data()?.status !== 'pending_acceptance') {
         return 'already_processed';
       }
@@ -612,6 +640,12 @@ export class AdminExpirationAdapter implements ExpirationSweepAdapter {
       tx.update(jobRef, {
         status: 'expired',
         expiredAt: params.expiredAt,
+        ...(params.backupPass
+          ? {
+              backupPasses: FieldValue.arrayUnion(params.backupPass),
+              backupChainExhausted: true,
+            }
+          : {}),
         updatedAt: FieldValue.serverTimestamp(),
       });
 
@@ -619,17 +653,14 @@ export class AdminExpirationAdapter implements ExpirationSweepAdapter {
         tx.delete(this.db.collection('cleanerSlots').doc(slotId));
       }
 
-      for (const n of params.notifications) {
-        const notifRef = this.db.collection('notifications').doc(n.notificationId);
-        const notifSnap = await tx.get(notifRef);
-        if (!notifSnap.exists) {
-          tx.set(notifRef, {
-            ...toAdminPayload(n.data as unknown as Record<string, unknown>),
-            createdAt: FieldValue.serverTimestamp(),
-            updatedAt: FieldValue.serverTimestamp(),
-          });
-        }
-      }
+      params.notifications.forEach((n, idx) => {
+        if (notifSnaps[idx]?.exists) return;
+        tx.set(notifRefs[idx], {
+          ...toAdminPayload(n.data as unknown as Record<string, unknown>),
+          createdAt: FieldValue.serverTimestamp(),
+          updatedAt: FieldValue.serverTimestamp(),
+        });
+      });
 
       return 'expired';
     });
@@ -642,7 +673,18 @@ export class AdminExpirationAdapter implements ExpirationSweepAdapter {
   }): Promise<'expired' | 'already_processed'> {
     return this.db.runTransaction(async (tx) => {
       const jobRef = this.db.collection('jobs').doc(params.job.id);
-      const jobSnap = await tx.get(jobRef);
+      const bidRef = params.bidId ? jobRef.collection('bids').doc(params.bidId) : null;
+      const notifRefs = params.notifications.map((n) =>
+        this.db.collection('notifications').doc(n.notificationId)
+      );
+      // Firestore transactions need every read before the first write.
+      const [jobSnap, ...rest] = await tx.getAll(
+        jobRef,
+        ...(bidRef ? [bidRef] : []),
+        ...notifRefs
+      );
+      const bidSnap = bidRef ? rest[0] : null;
+      const notifSnaps = bidRef ? rest.slice(1) : rest;
       if (!jobSnap.exists) return 'already_processed';
       const data = jobSnap.data() || {};
       if (data.status !== 'open' || !data.invitedCleanerId) {
@@ -657,28 +699,21 @@ export class AdminExpirationAdapter implements ExpirationSweepAdapter {
         updatedAt: FieldValue.serverTimestamp(),
       });
 
-      if (params.bidId) {
-        const bidRef = jobRef.collection('bids').doc(params.bidId);
-        const bidSnap = await tx.get(bidRef);
-        if (bidSnap.exists) {
-          tx.update(bidRef, {
-            status: 'expired',
-            updatedAt: FieldValue.serverTimestamp(),
-          });
-        }
+      if (bidRef && bidSnap?.exists) {
+        tx.update(bidRef, {
+          status: 'expired',
+          updatedAt: FieldValue.serverTimestamp(),
+        });
       }
 
-      for (const n of params.notifications) {
-        const notifRef = this.db.collection('notifications').doc(n.notificationId);
-        const notifSnap = await tx.get(notifRef);
-        if (!notifSnap.exists) {
-          tx.set(notifRef, {
-            ...toAdminPayload(n.data as unknown as Record<string, unknown>),
-            createdAt: FieldValue.serverTimestamp(),
-            updatedAt: FieldValue.serverTimestamp(),
-          });
-        }
-      }
+      params.notifications.forEach((n, idx) => {
+        if (notifSnaps[idx]?.exists) return;
+        tx.set(notifRefs[idx], {
+          ...toAdminPayload(n.data as unknown as Record<string, unknown>),
+          createdAt: FieldValue.serverTimestamp(),
+          updatedAt: FieldValue.serverTimestamp(),
+        });
+      });
 
       return 'expired';
     });

@@ -136,10 +136,10 @@ export function HostCockpitBento({
   return (
     <section
       aria-label="Host Operations"
-      className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch"
+      className="linx-rise grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch"
     >
       {/* Left Focal Action Card */}
-      <div className="lg:col-span-5 relative overflow-hidden glass-focal text-white rounded-3xl p-5 sm:p-6 flex flex-col justify-between gap-5">
+      <div className="lg:col-span-5 relative overflow-hidden glass-focal text-ink rounded-3xl p-5 sm:p-6 flex flex-col justify-between gap-5">
         <div
           aria-hidden="true"
           className="pointer-events-none absolute -top-24 -right-24 w-64 h-64 rounded-full blur-3xl"
@@ -148,15 +148,15 @@ export function HostCockpitBento({
 
         <div className="relative space-y-3">
           <div className="flex items-center justify-between gap-3">
-            <span className="text-xs font-medium text-zinc-400">
+            <span className="text-xs font-medium text-ink-muted">
               Scheduled Cleans
             </span>
-            <div className="flex items-center gap-3 text-xs font-mono tabular-nums text-zinc-300">
+            <div className="flex items-center gap-3 text-xs font-mono tabular-nums text-ink-secondary">
               <span>{paidCount} paid</span>
               {readyToPayCount > 0 && (
                 <>
                   <span aria-hidden="true">·</span>
-                  <span className="text-[#FB923C] font-semibold">
+                  <span className="text-warning font-semibold">
                     {readyToPayCount} ready to pay
                   </span>
                 </>
@@ -169,7 +169,7 @@ export function HostCockpitBento({
               <span className="linx-kpi font-semibold text-3xl leading-none">
                 {activeCount}
               </span>
-              <span className="font-sans text-sm font-normal text-zinc-300">
+              <span className="font-sans text-sm font-normal text-ink-secondary">
                 upcoming
               </span>
             </div>
@@ -177,26 +177,26 @@ export function HostCockpitBento({
             <button
               type="button"
               onClick={onPrimaryAction}
-              className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-[#09090B] bg-white hover:bg-zinc-100 rounded-full active:scale-[0.98] transition-all whitespace-nowrap shrink-0 cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-cta-ink bg-cta hover:bg-cta-hover rounded-full active:scale-[0.98] transition-all whitespace-nowrap shrink-0 cursor-pointer"
             >
               <Plus className="w-3.5 h-3.5" aria-hidden="true" />
               <span>Post Clean</span>
             </button>
           </div>
 
-          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-zinc-400">
+          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-ink-muted">
             {isStr ? (
               <>
-                <span className="font-mono tabular-nums text-[#FB923C] font-medium">
+                <span className="font-mono tabular-nums text-warning font-medium">
                   {sameDayCount} same-day
                 </span>
                 <span aria-hidden="true">·</span>
-                <span className="font-mono tabular-nums text-zinc-200">
+                <span className="font-mono tabular-nums text-ink-secondary">
                   {syncedIcalCount} iCal synced
                 </span>
               </>
             ) : (
-              <span className="text-zinc-200 truncate">
+              <span className="text-ink-secondary truncate">
                 {savedCleanerName
                   ? `Saved: ${savedCleanerName}`
                   : `$0/mo · $${FIELD_LIMITS.residentialPerJobFee}/clean`}
@@ -206,14 +206,14 @@ export function HostCockpitBento({
         </div>
 
         {/* Direct Action Toolbar */}
-        <div className="relative pt-3.5 border-t border-white/10 flex flex-wrap items-center gap-2">
+        <div className="relative pt-3.5 border-t border-line flex flex-wrap items-center gap-2">
           {isStr && onOpenAutoSchedule && (
             <button
               type="button"
               onClick={onOpenAutoSchedule}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[#7DD3FC] bg-sky-500/18 hover:bg-sky-500/28 border border-sky-400/25 rounded-full transition-colors whitespace-nowrap cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-accent bg-accent-soft hover:border-accent border border-accent-line rounded-full transition-colors whitespace-nowrap cursor-pointer"
             >
-              <Clock className="w-3.5 h-3.5 text-[#7DD3FC]" aria-hidden="true" />
+              <Clock className="w-3.5 h-3.5 text-accent" aria-hidden="true" />
               <span>Auto-Schedule Turnover</span>
             </button>
           )}
@@ -221,9 +221,9 @@ export function HostCockpitBento({
             <button
               type="button"
               onClick={onOpenIcalSync}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-white bg-white/10 hover:bg-white/18 rounded-full transition-colors whitespace-nowrap cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-ink bg-surface-solid/80 hover:bg-surface-solid border border-line rounded-full transition-colors whitespace-nowrap cursor-pointer"
             >
-              <RefreshCw className="w-3.5 h-3.5 text-[#7DD3FC]" aria-hidden="true" />
+              <RefreshCw className="w-3.5 h-3.5 text-accent" aria-hidden="true" />
               <span>Airbnb &amp; iCal</span>
             </button>
           )}
@@ -231,7 +231,7 @@ export function HostCockpitBento({
             <button
               type="button"
               onClick={onOpenProperties}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-white bg-white/10 hover:bg-white/18 rounded-full transition-colors whitespace-nowrap cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-ink bg-surface-solid/80 hover:bg-surface-solid border border-line rounded-full transition-colors whitespace-nowrap cursor-pointer"
             >
               <span>Properties &amp; Codes</span>
             </button>
@@ -240,9 +240,9 @@ export function HostCockpitBento({
             <button
               type="button"
               onClick={onOpenQuoteCalculator}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-emerald-300 bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/25 rounded-full transition-colors whitespace-nowrap cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-accent bg-accent-soft hover:border-accent border border-accent-line rounded-full transition-colors whitespace-nowrap cursor-pointer"
             >
-              <Calculator className="w-3.5 h-3.5 text-emerald-300" aria-hidden="true" />
+              <Calculator className="w-3.5 h-3.5" aria-hidden="true" />
               <span>Quote Calculator</span>
             </button>
           )}
@@ -255,11 +255,11 @@ export function HostCockpitBento({
                   ? 'Sync turnovers or share cleaning schedule with Google Calendar'
                   : 'Sync and share your home cleaning schedule with Google Calendar'
               }
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-white bg-white/10 hover:bg-white/18 rounded-full transition-colors whitespace-nowrap cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-ink bg-surface-solid/80 hover:bg-surface-solid border border-line rounded-full transition-colors whitespace-nowrap cursor-pointer"
             >
               <Calendar
                 className={`w-3.5 h-3.5 ${
-                  googleCalendarConnected ? 'text-emerald-400' : 'text-[#7DD3FC]'
+                  googleCalendarConnected ? 'text-success' : 'text-accent'
                 }`}
                 aria-hidden="true"
               />
@@ -275,7 +275,7 @@ export function HostCockpitBento({
               type="button"
               disabled={syncingGoogleNow}
               onClick={onSyncGoogleNow}
-              className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold text-emerald-300 bg-emerald-500/15 hover:bg-emerald-500/25 rounded-full disabled:opacity-60 transition-colors whitespace-nowrap cursor-pointer"
+              className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold text-success bg-success-soft border border-success-line rounded-full disabled:opacity-60 transition-colors whitespace-nowrap cursor-pointer"
             >
               <RefreshCw
                 className={`w-3 h-3 ${syncingGoogleNow ? 'animate-spin' : ''}`}
@@ -288,12 +288,12 @@ export function HostCockpitBento({
             <button
               type="button"
               onClick={onOpenSmsInbox}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-white bg-white/10 hover:bg-white/18 rounded-full transition-colors whitespace-nowrap cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-ink bg-surface-solid/80 hover:bg-surface-solid border border-line rounded-full transition-colors whitespace-nowrap cursor-pointer"
             >
-              <Smartphone className="w-3.5 h-3.5 text-[#7DD3FC]" aria-hidden="true" />
+              <Smartphone className="w-3.5 h-3.5 text-accent" aria-hidden="true" />
               <span>SMS</span>
               {unreadSmsCount > 0 && (
-                <span className="font-mono tabular-nums text-[#FB923C] font-bold">
+                <span className="font-mono tabular-nums text-warning font-bold">
                   {unreadSmsCount}
                 </span>
               )}
@@ -303,12 +303,12 @@ export function HostCockpitBento({
             <button
               type="button"
               onClick={onOpenMessagingDrawer}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-white bg-white/10 hover:bg-white/18 rounded-full transition-colors whitespace-nowrap cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-ink bg-surface-solid/80 hover:bg-surface-solid border border-line rounded-full transition-colors whitespace-nowrap cursor-pointer"
             >
-              <MessageSquare className="w-3.5 h-3.5 text-[#7DD3FC]" aria-hidden="true" />
+              <MessageSquare className="w-3.5 h-3.5 text-accent" aria-hidden="true" />
               <span>Chat</span>
               {unreadMessagesCount > 0 && (
-                <span className="font-mono tabular-nums text-[#FB923C] font-bold">
+                <span className="font-mono tabular-nums text-warning font-bold">
                   {unreadMessagesCount}
                 </span>
               )}
@@ -338,7 +338,7 @@ export function HostCockpitBento({
           )}
         </div>
 
-        <div className="grid grid-cols-7 gap-2 flex-1">
+        <div className="grid grid-cols-7 gap-1.5 sm:gap-2 flex-1">
           {nextDays.map((day) => {
             const info = dayCounts[day.iso];
             const active = selectedDateFilter === day.iso;
@@ -348,7 +348,7 @@ export function HostCockpitBento({
                 key={day.iso}
                 type="button"
                 onClick={() => onSelectDateFilter(active ? null : day.iso)}
-                className={`rounded-2xl py-3 px-1.5 flex flex-col items-center justify-between gap-2 border transition-all cursor-pointer ${
+                className={`rounded-2xl py-3 px-0.5 sm:px-1.5 min-w-0 flex flex-col items-center justify-between gap-2 border transition-all cursor-pointer ${
                   active
                     ? 'bg-cta border-cta text-cta-ink shadow-[0_0_20px_-4px_rgba(37,99,235,0.45)]'
                     : hasJobs
@@ -357,7 +357,7 @@ export function HostCockpitBento({
                 }`}
               >
                 <span
-                  className={`text-xs font-medium ${
+                  className={`text-xs font-medium tracking-tight sm:tracking-normal ${
                     active
                       ? 'opacity-80'
                       : day.isToday
@@ -375,7 +375,7 @@ export function HostCockpitBento({
                     active
                       ? 'text-cta-ink'
                       : info?.hasSameDay
-                        ? 'text-[#EA580C] dark:text-[#FB923C]'
+                        ? 'text-warning'
                         : hasJobs
                           ? 'text-accent'
                           : 'text-ink-muted opacity-50'
@@ -396,11 +396,11 @@ export function HostCockpitBento({
                 aria-hidden="true"
                 className={`w-2 h-2 rounded-full ${
                   calendarSyncError
-                    ? 'bg-red-500'
+                    ? 'bg-danger'
                     : syncingGoogleNow
-                      ? 'bg-amber-500 animate-pulse'
+                      ? 'bg-warning motion-safe:animate-pulse'
                       : hasCalendarSync
-                        ? 'bg-emerald-500'
+                        ? 'bg-success'
                         : 'bg-ink-muted/50'
                 }`}
               />
@@ -416,7 +416,7 @@ export function HostCockpitBento({
             </span>
 
             {calendarSyncError ? (
-              <span className="text-red-600 dark:text-red-400 font-medium">
+              <span className="text-danger font-medium">
                 {calendarSyncError}
               </span>
             ) : hasCalendarSync ? (
@@ -493,10 +493,10 @@ export function CleanerCockpitBento({
   return (
     <section
       aria-label="Cleaner Operations"
-      className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch"
+      className="linx-rise grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch"
     >
       {/* Left Focal Action Card */}
-      <div className="lg:col-span-5 relative overflow-hidden glass-focal text-white rounded-3xl p-5 sm:p-6 flex flex-col justify-between gap-5">
+      <div className="lg:col-span-5 relative overflow-hidden glass-focal text-ink rounded-3xl p-5 sm:p-6 flex flex-col justify-between gap-5">
         <div
           aria-hidden="true"
           className="pointer-events-none absolute -top-24 -right-24 w-64 h-64 rounded-full blur-3xl"
@@ -505,10 +505,10 @@ export function CleanerCockpitBento({
 
         <div className="relative space-y-3">
           <div className="flex items-center justify-between gap-3">
-            <span className="text-xs font-medium text-zinc-400">
+            <span className="text-xs font-medium text-ink-muted">
               Net payouts YTD
             </span>
-            <span className="font-mono tabular-nums text-xs text-zinc-300">
+            <span className="font-mono tabular-nums text-xs text-ink-secondary">
               {matchingOpenCount} open · {activeHiredCount} hired · {FIELD_LIMITS.flatCleanerFeePct}% fee
             </span>
           </div>
@@ -520,11 +520,7 @@ export function CleanerCockpitBento({
             <button
               type="button"
               onClick={hoursStale ? onOpenProfile : onOpenMyJobs}
-              className={`inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-full active:scale-[0.98] transition-all whitespace-nowrap shrink-0 cursor-pointer ${
-                hoursStale
-                  ? 'bg-accent text-white hover:bg-accent-hover'
-                  : 'bg-white text-[#09090B] hover:bg-zinc-100'
-              }`}
+              className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold bg-cta text-cta-ink hover:bg-cta-hover rounded-full active:scale-[0.98] transition-all whitespace-nowrap shrink-0 cursor-pointer"
             >
               <span>
                 {hoursStale ? 'Confirm Hours' : `My Jobs (${activeHiredCount})`}
@@ -534,16 +530,16 @@ export function CleanerCockpitBento({
         </div>
 
         {/* Direct Action Toolbar */}
-        <div className="relative pt-3.5 border-t border-white/10 flex flex-wrap items-center gap-2">
+        <div className="relative pt-3.5 border-t border-line flex flex-wrap items-center gap-2">
           {onOpenGoogleCalendar && (
             <button
               type="button"
               onClick={onOpenGoogleCalendar}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-white bg-white/10 hover:bg-white/18 rounded-full transition-colors whitespace-nowrap cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-ink bg-surface-solid/80 hover:bg-surface-solid border border-line rounded-full transition-colors whitespace-nowrap cursor-pointer"
             >
               <Calendar
                 className={`w-3.5 h-3.5 ${
-                  googleCalendarConnected ? 'text-emerald-400' : 'text-[#7DD3FC]'
+                  googleCalendarConnected ? 'text-success' : 'text-accent'
                 }`}
                 aria-hidden="true"
               />
@@ -554,12 +550,12 @@ export function CleanerCockpitBento({
             <button
               type="button"
               onClick={onOpenSmsInbox}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-white bg-white/10 hover:bg-white/18 rounded-full transition-colors whitespace-nowrap cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-ink bg-surface-solid/80 hover:bg-surface-solid border border-line rounded-full transition-colors whitespace-nowrap cursor-pointer"
             >
-              <Smartphone className="w-3.5 h-3.5 text-[#7DD3FC]" aria-hidden="true" />
+              <Smartphone className="w-3.5 h-3.5 text-accent" aria-hidden="true" />
               <span>SMS</span>
               {unreadSmsCount > 0 && (
-                <span className="font-mono tabular-nums text-[#FB923C] font-bold">
+                <span className="font-mono tabular-nums text-warning font-bold">
                   {unreadSmsCount}
                 </span>
               )}
@@ -569,16 +565,16 @@ export function CleanerCockpitBento({
             <button
               type="button"
               onClick={onOpenInsurance}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-white bg-white/10 hover:bg-white/18 rounded-full transition-colors whitespace-nowrap cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-ink bg-surface-solid/80 hover:bg-surface-solid border border-line rounded-full transition-colors whitespace-nowrap cursor-pointer"
               title="Manage liability insurance & bonding badge"
             >
               <ShieldCheck
                 className={`w-3.5 h-3.5 ${
                   insuranceStatus === 'verified'
-                    ? 'text-emerald-400'
+                    ? 'text-success'
                     : insuranceStatus === 'pending'
-                      ? 'text-amber-400'
-                      : 'text-[#7DD3FC]'
+                      ? 'text-warning'
+                      : 'text-accent'
                 }`}
                 aria-hidden="true"
               />
@@ -621,7 +617,7 @@ export function CleanerCockpitBento({
           </div>
         </div>
 
-        <div className="grid grid-cols-7 gap-2 flex-1">
+        <div className="grid grid-cols-7 gap-1.5 sm:gap-2 flex-1">
           {DAY_LABELS.map(({ key, short }) => {
             const hoursStr = availability?.[key] || '08:00 – 16:00';
             const isOff = hoursStr.toLowerCase() === 'off';
@@ -632,7 +628,7 @@ export function CleanerCockpitBento({
                 key={key}
                 type="button"
                 onClick={() => onSelectWeekdayFilter(active ? null : key)}
-                className={`rounded-2xl py-3 px-1.5 flex flex-col items-center justify-between gap-2 border transition-all cursor-pointer ${
+                className={`rounded-2xl py-3 px-0.5 sm:px-1.5 min-w-0 flex flex-col items-center justify-between gap-2 border transition-all cursor-pointer ${
                   active
                     ? 'bg-cta border-cta text-cta-ink shadow-[0_0_20px_-4px_rgba(37,99,235,0.45)]'
                     : isOff
@@ -656,7 +652,7 @@ export function CleanerCockpitBento({
                       ? 'text-cta-ink'
                       : isOff
                         ? 'text-ink-muted'
-                        : 'text-[#059669] dark:text-emerald-400'
+                        : 'text-success'
                   }`}
                 >
                   {isOff ? 'Off' : 'Open'}

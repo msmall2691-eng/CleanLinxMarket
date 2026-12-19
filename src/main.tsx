@@ -1,6 +1,12 @@
 import { createRoot } from 'react-dom/client';
 import App from './App.tsx';
 import './index.css';
+import { reloadOnceForNewVersion } from './lib/chunkReload';
+
+// Vite fires this when a file from an older deploy can't be loaded.
+window.addEventListener('vite:preloadError', (event) => {
+  if (reloadOnceForNewVersion()) event.preventDefault();
+});
 
 // Tier 1 Google Maps Platform quota & auth listener at module root before React render
 (window as unknown as { gm_authFailure?: () => void }).gm_authFailure = () => {

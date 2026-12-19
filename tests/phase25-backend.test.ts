@@ -9,6 +9,7 @@ import assert from 'node:assert/strict';
 import type { AddressInfo } from 'node:net';
 import { createLinxApp } from '../server.ts';
 import { buildAllowedCorsOrigins } from '../server/cors.ts';
+import { buildCleanerAlertMessage } from '../server/cleanerAlerts.ts';
 import {
   InstantBookingError,
   type VerifiedAuthIdentity,
@@ -17,6 +18,8 @@ import {
   addJobPhotosOnBackend,
   buildDefaultCleanerProfile,
   cleanerAcceptBookingOnBackend,
+  claimFixedPriceJobOnBackend,
+  createMarketplaceJobOnBackend,
   getCleanerPublicAvailability,
   migrateUserAccountRole,
   releaseJobPaymentOnBackend,
@@ -357,6 +360,7 @@ class InMemoryMarketplaceAdapter implements MarketplaceAdapter {
     jobId: string;
     cleanerId: string;
     cleanerName: string;
+    claim?: boolean;
     selectedBidId?: string;
     agreedPrice: number;
     confirmedAt: string;
@@ -366,6 +370,12 @@ class InMemoryMarketplaceAdapter implements MarketplaceAdapter {
       data: Omit<MarketplaceNotification, 'id' | 'createdAt' | 'updatedAt'>;
     };
   }): Promise<{ slotReservationIds: string[]; agreedPrice: number }> {
+    if (params.claim) {
+      const current = this.jobs.get(params.jobId);
+      if (!current || current.status !== 'open' || current.allowBids !== false || current.assignedCleanerId) {
+        throw new InstantBookingError(409, 'JOB_ALREADY_TAKEN', 'Someone else just booked this clean.');
+      }
+    }
     for (const s of params.slotDocs) {
       if (this.slots.has(s.slotId)) {
         throw new InstantBookingError(409, 'SCHEDULE_CONFLICT', 'Slot already taken.');
@@ -861,15 +871,58 @@ describe('Phase 2.5 End-to-End Trusted Marketplace Lifecycle', () => {
         (err: unknown) => err instanceof InstantBookingError && err.code === 'DUPLICATE_BID'
       );
 
+      // 3a. With card payments on, a cleaner who can't be paid can't be hired or accept.
+      const priorStripeKey = process.env.STRIPE_SECRET_KEY;
+      const withStripeOn = async (fn: () => Promise<void>) => {
+        process.env.STRIPE_SECRET_KEY = 'sk_test_dummy_for_payout_gate';
+        try {
+          await fn();
+        } finally {
+          if (priorStripeKey === undefined) delete process.env.STRIPE_SECRET_KEY;
+          else process.env.STRIPE_SECRET_KEY = priorStripeKey;
+        }
+      };
+      const isPayoutsNotReady = (err: unknown) =>
+        err instanceof InstantBookingError && err.statusCode === 409 && err.code === 'CLEANER_PAYOUTS_NOT_READY';
+      await withStripeOn(async () => {
+        await assert.rejects(
+          () => sendCustomerOfferOnBackend(jobId, bidOut.bidId, 'tok_cust', adapter, TEST_NOW),
+          isPayoutsNotReady
+        );
+      });
+
       // 3. Customer sends offer; Cleaner accepts with authoritative agreedPrice = 215
       await sendCustomerOfferOnBackend(jobId, bidOut.bidId, 'tok_cust', adapter, TEST_NOW);
-      const acceptOut = await cleanerAcceptBookingOnBackend(
+      await withStripeOn(async () => {
+        await assert.rejects(
+          () =>
+            cleanerAcceptBookingOnBackend(
+              jobId,
+              bidOut.bidId,
+              'tok_cleaner',
+              adapter,
+              new Date('2026-07-10T12:00:00.000Z')
+            ),
+          isPayoutsNotReady
+        );
+      });
+      // Once payouts are set up, the same accept goes through with card payments on.
+      adapter.accounts.set('cleaner_hana', {
+        ...adapter.accounts.get('cleaner_hana')!,
+        stripeConnectAccountId: 'acct_test_hana',
+        stripeConnectChargesEnabled: true,
+        stripeConnectPayoutsEnabled: true,
+      });
+      let acceptOut!: Awaited<ReturnType<typeof cleanerAcceptBookingOnBackend>>;
+      await withStripeOn(async () => {
+        acceptOut = await cleanerAcceptBookingOnBackend(
         jobId,
         bidOut.bidId,
         'tok_cleaner',
         adapter,
         new Date('2026-07-10T12:00:00.000Z')
       );
+      });
       assert.equal(acceptOut.status, 'hired');
       assert.equal(acceptOut.agreedPrice, 215);
       assert.equal(acceptOut.slotReservationIds.length, 4);
@@ -925,6 +978,22 @@ describe('Phase 2.5 End-to-End Trusted Marketplace Lifecycle', () => {
         })).status,
         200
       );
+
+      // 5a. With card payments switched on, a host cannot mark the job paid without paying.
+      const priorStripeKeyForRelease = process.env.STRIPE_SECRET_KEY;
+      process.env.STRIPE_SECRET_KEY = 'sk_test_dummy_for_manual_release_guard';
+      try {
+        await assert.rejects(
+          () => releaseJobPaymentOnBackend(jobId, 'tok_cust', adapter, TEST_NOW),
+          (err: unknown) =>
+            err instanceof InstantBookingError &&
+            err.statusCode === 409 &&
+            err.code === 'CARD_PAYMENT_REQUIRED'
+        );
+      } finally {
+        if (priorStripeKeyForRelease === undefined) delete process.env.STRIPE_SECRET_KEY;
+        else process.env.STRIPE_SECRET_KEY = priorStripeKeyForRelease;
+      }
 
       // 5. Customer releases payment (server calculates 10% platform fee = 2150c, net = 19350c)
       const payOut = await releaseJobPaymentOnBackend(jobId, 'tok_cust', adapter, TEST_NOW);
@@ -1240,5 +1309,159 @@ describe('Government ID is required before a cleaner can work; background check 
     );
     // still cannot bid while under review
     assert.equal(adapter.cleaners.get('cleaner_hana')!.idVerified === true, false);
+  });
+});
+
+describe('Cleaner text and email alerts', () => {
+  const job = {
+    propertyName: 'Keystone Cottage',
+    town: 'Kennebunk',
+    scheduledDate: '2026-12-20',
+    timeWindow: '11:00 AM - 3:00 PM',
+    hostName: 'Meg',
+    agreedPrice: 0,
+    postedPrice: 140,
+  };
+
+  test('a direct request names the host, place, time, pay and reply deadline', () => {
+    const msg = buildCleanerAlertMessage('direct_request', job, '2026-12-19T17:00:00.000Z');
+    assert.match(msg.subject, /New cleaning request: Keystone Cottage/);
+    assert.match(msg.body, /Meg asked you to clean Keystone Cottage in Kennebunk/);
+    assert.match(msg.body, /2026-12-20, 11:00 AM - 3:00 PM · \$140/);
+    assert.match(msg.body, /accept or pass by Dec 19, 12:00 PM ET/);
+  });
+
+  test('an offer uses the bid amount, not the posted price', () => {
+    const msg = buildCleanerAlertMessage('offer', job, undefined, 125);
+    assert.match(msg.body, /\$125/);
+    assert.doesNotMatch(msg.body, /\$140/);
+    assert.doesNotMatch(msg.body, /accept or pass by/);
+  });
+
+  test('instant bookings and backup turns read clearly', () => {
+    assert.match(
+      buildCleanerAlertMessage('instant_booking', job).body,
+      /booked you to clean .* It's on your schedule now/
+    );
+    assert.match(
+      buildCleanerAlertMessage('backup_request', job, '2026-12-19T17:00:00.000Z').body,
+      /You're a backup cleaner for Keystone Cottage in Kennebunk .* it's your turn/
+    );
+  });
+
+  test('alerts never include door codes or notes', () => {
+    const msg = buildCleanerAlertMessage('direct_request', {
+      ...job,
+      // extra fields on the job doc must not leak into the text
+      ...({ accessCode: '4321', notes: 'lockbox 4321' } as Record<string, string>),
+    });
+    assert.doesNotMatch(msg.body, /4321/);
+    assert.doesNotMatch(msg.smsBody, /4321/);
+  });
+
+  test('the text message keeps time, pay and deadline even with long names', () => {
+    const long = {
+      ...job,
+      hostName: 'H'.repeat(80),
+      propertyName: 'P'.repeat(100),
+      town: 'T'.repeat(60),
+      timeWindow: '11:00 AM - 3:00 PM',
+    };
+    for (const kind of ['instant_booking', 'direct_request', 'offer', 'backup_request'] as const) {
+      const sms = buildCleanerAlertMessage(kind, long, '2026-12-19T17:00:00.000Z').smsBody;
+      assert.ok(sms.length <= 280, `${kind} text is ${sms.length} characters`);
+      assert.match(sms, /2026-12-20, 11:00 AM - 3:00 PM · \$140/);
+      if (kind !== 'instant_booking') assert.match(sms, /by Dec 19, 12:00 PM ET/);
+    }
+  });
+});
+
+describe('Fixed-price jobs book in one tap', () => {
+  const fixedJob = (overrides: Record<string, unknown> = {}) => ({
+    propertyId: 'prop_harbor',
+    propertyName: 'Harbor Loft',
+    town: 'Portland, ME',
+    streetAddress: '14 Harbor Rd, Portland, ME',
+    beds: 2,
+    baths: 1,
+    sqft: 1100,
+    cleanType: 'turnover',
+    scheduledDate: '2026-07-20',
+    timeWindow: '10:00 AM - 12:00 PM',
+    postedPrice: 180,
+    allowBids: false,
+    ...overrides,
+  });
+
+  test('a ready cleaner books a fixed-price job at the posted price', async () => {
+    const adapter = seedMarketplaceAdapter();
+    const { jobId } = await createMarketplaceJobOnBackend(fixedJob() as never, 'tok_cust', adapter, TEST_NOW);
+    const out = await claimFixedPriceJobOnBackend(jobId, 'tok_cleaner', adapter, TEST_NOW);
+    assert.equal(out.status, 'hired');
+    assert.equal(out.agreedPrice, 180);
+    const job = adapter.jobs.get(jobId)!;
+    assert.equal(job.status, 'hired');
+    assert.equal(job.assignedCleanerId, 'cleaner_hana');
+    assert.ok(adapter.notifications.has(`notif_confirmed_${jobId}_host`));
+  });
+
+  test('the second tap on the same job is told someone else booked it', async () => {
+    const adapter = seedMarketplaceAdapter();
+    adapter.tokens.set('tok_cleaner2', {
+      uid: 'cleaner_two',
+      email: 'two@linx.test',
+      displayName: 'Two Cleaner',
+      emailVerified: true,
+    });
+    adapter.accounts.set('cleaner_two', makeUser('cleaner_two', 'cleaner', 'Two Cleaner'));
+    adapter.cleaners.set('cleaner_two', makeCleaner('cleaner_two'));
+    const { jobId } = await createMarketplaceJobOnBackend(fixedJob() as never, 'tok_cust', adapter, TEST_NOW);
+    await claimFixedPriceJobOnBackend(jobId, 'tok_cleaner', adapter, TEST_NOW);
+    await assert.rejects(
+      () => claimFixedPriceJobOnBackend(jobId, 'tok_cleaner2', adapter, TEST_NOW),
+      (err: unknown) => err instanceof InstantBookingError && err.code === 'JOB_ALREADY_TAKEN'
+    );
+  });
+
+  test('a job open to quotes cannot be booked in one tap', async () => {
+    const adapter = seedMarketplaceAdapter();
+    const { jobId } = await createMarketplaceJobOnBackend(
+      fixedJob({ allowBids: true }) as never,
+      'tok_cust',
+      adapter,
+      TEST_NOW
+    );
+    await assert.rejects(
+      () => claimFixedPriceJobOnBackend(jobId, 'tok_cleaner', adapter, TEST_NOW),
+      (err: unknown) => err instanceof InstantBookingError && err.code === 'CLAIM_NOT_ALLOWED'
+    );
+  });
+
+  test('hosts cannot book their own clean, and an unapproved ID cannot book', async () => {
+    const adapter = seedMarketplaceAdapter();
+    const { jobId } = await createMarketplaceJobOnBackend(fixedJob() as never, 'tok_cust', adapter, TEST_NOW);
+    await assert.rejects(
+      () => claimFixedPriceJobOnBackend(jobId, 'tok_cust', adapter, TEST_NOW),
+      (err: unknown) => err instanceof InstantBookingError && err.statusCode === 403
+    );
+    adapter.cleaners.set('cleaner_hana', makeCleaner('cleaner_hana', { idVerified: false }));
+    await assert.rejects(
+      () => claimFixedPriceJobOnBackend(jobId, 'tok_cleaner', adapter, TEST_NOW),
+      (err: unknown) => err instanceof InstantBookingError
+    );
+    assert.equal(adapter.jobs.get(jobId)!.status, 'open');
+  });
+
+  test('a job the host already offered to another cleaner cannot be claimed', async () => {
+    const adapter = seedMarketplaceAdapter();
+    const { jobId } = await createMarketplaceJobOnBackend(fixedJob() as never, 'tok_cust', adapter, TEST_NOW);
+    const job = adapter.jobs.get(jobId)!;
+    adapter.jobs.set(jobId, { ...job, invitedCleanerId: 'cleaner_other', selectedBidId: 'bid_other' });
+    await assert.rejects(
+      () => claimFixedPriceJobOnBackend(jobId, 'tok_cleaner', adapter, TEST_NOW),
+      (err: unknown) => err instanceof InstantBookingError && err.code === 'JOB_OFFER_PENDING'
+    );
+    assert.equal(adapter.jobs.get(jobId)!.status, 'open');
+    assert.equal(adapter.jobs.get(jobId)!.assignedCleanerId || '', '');
   });
 });

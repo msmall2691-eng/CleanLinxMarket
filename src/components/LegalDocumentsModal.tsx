@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useDialogA11y } from '../hooks/useDialogA11y';
 import { FileText, Shield, Users, X, RotateCcw } from 'lucide-react';
 import {
   CURRENT_LEGAL_VERSIONS,
@@ -22,23 +23,25 @@ export function LegalDocumentsModal({
   initialTab = 'terms',
   onClose,
 }: LegalDocumentsModalProps) {
+  const dialogRef = useDialogA11y<HTMLDivElement>(onClose);
   const [activeTab, setActiveTab] = useState<LegalDocumentKey>(initialTab);
 
   return (
     <div
+      ref={dialogRef}
       role="dialog"
       aria-modal="true"
-      aria-label="Linx Legal Policies and Agreements"
-      className="fixed inset-0 z-[60] bg-[#050912]/60 backdrop-blur-md flex items-center justify-center p-4"
+      aria-label="LINX Legal Policies and Agreements"
+      className="fixed inset-0 z-[60] linx-scrim flex items-center justify-center p-3 sm:p-4"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="glass-modal rounded-3xl w-full max-w-3xl max-h-[88vh] flex flex-col overflow-hidden">
+      <div className="glass-modal rounded-3xl w-full max-w-3xl max-h-[calc(100dvh-1.5rem)] sm:max-h-[88vh] flex flex-col overflow-hidden">
         <div className="px-6 pt-5 pb-4 border-b border-line flex items-center justify-between gap-4">
           <div>
             <h2 className="font-display text-lg font-bold text-ink">
-              Linx Legal &amp; Marketplace Policies
+              LINX Legal &amp; Marketplace Policies
             </h2>
             <p className="text-xs text-ink-muted mt-0.5">
               Effective version {CURRENT_LEGAL_VERSIONS.terms} · New England Cleaning Marketplace
@@ -48,7 +51,7 @@ export function LegalDocumentsModal({
             type="button"
             onClick={onClose}
             aria-label="Close legal policies modal"
-            className="p-2 text-ink-muted hover:text-ink rounded-xl hover:bg-surface-muted transition-colors cursor-pointer"
+            className="w-10 h-10 inline-flex items-center justify-center shrink-0 text-ink-muted hover:text-ink rounded-xl hover:bg-surface-muted transition-colors cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
@@ -76,14 +79,14 @@ export function LegalDocumentsModal({
           })}
         </div>
 
-        <div className="px-6 py-5 overflow-y-auto space-y-4 text-xs sm:text-sm text-ink-secondary leading-relaxed">
+        <div className="px-6 py-5 min-h-0 overflow-y-auto overscroll-contain space-y-4 text-xs sm:text-sm text-ink-secondary leading-relaxed">
           {activeTab === 'terms' && (
             <>
               <h3 className="text-sm font-bold text-ink">1. Marketplace Role &amp; Accounts</h3>
               <p>
-                Linx operates a technology marketplace connecting independent residential and
+                LINX operates a technology marketplace connecting independent residential and
                 short-term rental cleaning professionals (&ldquo;Cleaners&rdquo;) with homeowners,
-                property managers, and rental hosts (&ldquo;Customers&rdquo;). Linx does not provide
+                property managers, and rental hosts (&ldquo;Customers&rdquo;). LINX does not provide
                 cleaning services and does not employ Cleaners. Customer and Cleaner accounts are
                 kept strictly separated to protect property access codes and booking integrity.
               </p>
@@ -91,10 +94,10 @@ export function LegalDocumentsModal({
               <h3 className="text-sm font-bold text-ink">2. Transparent Platform Pricing</h3>
               <ul className="list-disc pl-5 space-y-1.5">
                 <li>
-                  <strong>Cleaners:</strong> $0/month to join. Linx deducts a flat{' '}
+                  <strong>Cleaners:</strong> $0/month to join. LINX deducts a flat{' '}
                   {FIELD_LIMITS.flatCleanerFeePct}% marketplace platform fee from the agreed base
                   clean amount upon payment capture. Cleaners retain 100% of direct customer tips
-                  (0% Linx fee).
+                  (0% LINX fee).
                 </li>
                 <li>
                   <strong>Residential Customers:</strong> $0/month subscription with a flat $
@@ -114,7 +117,7 @@ export function LegalDocumentsModal({
               <p>
                 Card payments and cleaner bank payouts are processed through Stripe and Stripe
                 Connect. Cleaners must complete Stripe Connect identity and bank onboarding to
-                receive automated direct payouts. Customers agree not to circumvent Linx payment
+                receive automated direct payouts. Customers agree not to circumvent LINX payment
                 processing for bookings originated on the platform.
               </p>
 
@@ -127,7 +130,7 @@ export function LegalDocumentsModal({
 
               <h3 className="text-sm font-bold text-ink">5. Account Enforcement &amp; Disputes</h3>
               <p>
-                Linx may suspend or terminate accounts that violate marketplace safety, submit
+                LINX may suspend or terminate accounts that violate marketplace safety, submit
                 fraudulent verification records, or abuse messaging or booking workflows. All
                 billing or service disputes must be submitted within 72 hours of scheduled completion.
               </p>
@@ -142,7 +145,7 @@ export function LegalDocumentsModal({
                 property details and access instructions, booking and messaging history, optional
                 SMS notification preferences, and cleaner verification documents (insurance
                 certificates and screening references). Payment card details are processed directly
-                by Stripe and are never stored on Linx servers.
+                by Stripe and are never stored on LINX servers.
               </p>
 
               <h3 className="text-sm font-bold text-ink">2. Isolation of Sensitive Records</h3>
@@ -157,14 +160,14 @@ export function LegalDocumentsModal({
               <p>
                 Transactional emails and optional SMS alerts (On My Way, Arrived, Completed, and
                 booking status updates) are delivered via Resend and Twilio only when enabled by
-                you. You may reply <strong>STOP</strong> to any Linx SMS message at any time to
+                you. You may reply <strong>STOP</strong> to any LINX SMS message at any time to
                 immediately opt out, or reply <strong>START</strong> to resume alerts.
               </p>
 
               <h3 className="text-sm font-bold text-ink">4. Data Retention &amp; Requests</h3>
               <p>
                 Financial ledger records and audit logs are retained to support tax reporting and
-                dispute resolution. To request account export or deletion, contact Linx support from
+                dispute resolution. To request account export or deletion, contact LINX support from
                 your verified account email.
               </p>
             </>
@@ -174,8 +177,8 @@ export function LegalDocumentsModal({
             <>
               <h3 className="text-sm font-bold text-ink">1. Independent Business Relationship</h3>
               <p>
-                Every Cleaner on Linx operates as an independent contractor and sole proprietor or
-                business entity—not an employee, agent, or joint venturer of Linx or any Customer.
+                Every Cleaner on LINX operates as an independent contractor and sole proprietor or
+                business entity—not an employee, agent, or joint venturer of LINX or any Customer.
                 Cleaners set their own rates, weekly hours, service towns, travel buffers, booking
                 mode (instant vs. manual approval), and whether to accept or decline any job.
               </p>
@@ -184,7 +187,7 @@ export function LegalDocumentsModal({
               <p>
                 Cleaners are solely responsible for federal, state, and local self-employment and
                 income taxes. Stripe Connect issues applicable 1099-K tax forms where required by
-                law, and Linx provides downloadable tax-ready CSV income summaries separating gross
+                law, and LINX provides downloadable tax-ready CSV income summaries separating gross
                 clean totals, deductible {FIELD_LIMITS.flatCleanerFeePct}% platform fees, and
                 0%-fee tips.
               </p>
@@ -192,7 +195,7 @@ export function LegalDocumentsModal({
               <h3 className="text-sm font-bold text-ink">3. Verification &amp; Insurance</h3>
               <p>
                 Cleaners may submit government ID, background screening references, and general
-                liability insurance or bonding certificates for manual review by Linx Operations.
+                liability insurance or bonding certificates for manual review by LINX Operations.
                 Verified badges are granted solely after administrative review and may be revoked if
                 coverage expires or documents cannot be validated.
               </p>
@@ -235,7 +238,7 @@ export function LegalDocumentsModal({
 
         <div className="px-6 py-4 border-t border-line-soft flex items-center justify-between gap-3 bg-surface-subtle/60">
           <p className="text-xs text-ink-muted">
-            Questions? Contact support through your verified Linx account.
+            Questions? Contact support through your verified LINX account.
           </p>
           <button
             type="button"
