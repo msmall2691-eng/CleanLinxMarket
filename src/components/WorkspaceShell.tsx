@@ -2319,7 +2319,9 @@ export function WorkspaceShell({
                 LINX
               </span>
             </button>
-
+            <span className="hidden sm:inline text-xs text-ink-muted/70 hover:text-accent transition-colors cursor-pointer select-none" onClick={onReturnHome}>
+              View site
+            </span>
 
           </div>
 
