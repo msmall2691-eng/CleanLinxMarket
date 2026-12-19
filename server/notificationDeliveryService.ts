@@ -116,7 +116,16 @@ export async function saveUserNotificationPreferences(
     );
   }
 
+  // Proof of consent: keep when and on which number the person opted in.
+  const newlyOptedIn = smsOptIn && (!current.smsOptIn || current.phoneE164 !== phoneE164);
+  const consentFields: Partial<UserNotificationPreferences> = newlyOptedIn
+    ? { smsConsentAt: new Date().toISOString(), smsConsentPhoneE164: phoneE164 }
+    : {};
+
   const updated: UserNotificationPreferences = {
+    ...(current.smsConsentAt ? { smsConsentAt: current.smsConsentAt } : {}),
+    ...(current.smsConsentPhoneE164 ? { smsConsentPhoneE164: current.smsConsentPhoneE164 } : {}),
+    ...consentFields,
     uid,
     phoneE164,
     smsOptIn,

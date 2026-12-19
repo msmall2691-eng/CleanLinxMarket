@@ -683,6 +683,11 @@ export function LandingOverview({
                   Email us
                 </a>
               </p>
+              <address className="not-italic text-ink-muted leading-relaxed">
+                LINX · 102 Keystone Dr
+                <br />
+                North Waterboro, ME 04061
+              </address>
             </div>
 
             <nav aria-label="For hosts and homeowners" className="space-y-3">
@@ -783,6 +788,11 @@ export function LandingOverview({
                   >
                     Cancellations
                   </button>
+                </li>
+                <li>
+                  <a href="/legal/sms.html" className="hover:text-ink transition-colors">
+                    Text alerts
+                  </a>
                 </li>
               </ul>
             </nav>

@@ -383,6 +383,10 @@ export interface UserNotificationPreferences {
   phoneE164: string;
   smsOptIn: boolean;
   smsOptedOutViaStop?: boolean;
+  /** When the person ticked the text alerts box (ISO time), kept as proof of consent. */
+  smsConsentAt?: string;
+  /** The number they opted in with at that time. */
+  smsConsentPhoneE164?: string;
   emailEnabled: boolean;
   notifyBookingConfirmed: boolean;
   notifyOnTheWay: boolean;
