@@ -37,7 +37,7 @@ export function HostSetupScreen({
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!isValidTownValue(town) || !streetAddress.trim()) return;
+    if (!isValidTownValue(town)) return;
     setSaving(true);
     setError(null);
     try {
@@ -45,7 +45,7 @@ export function HostSetupScreen({
       await createProperty(hostId, {
         name: name.trim() || (isStr ? 'My Rental' : propertyType === 'commercial' ? 'My Office' : 'My Home'),
         town: town.trim(),
-        streetAddress: streetAddress.trim(),
+        streetAddress: streetAddress.trim() || '',
         gateCode: '',
         accessNotes: '',
         beds,
@@ -149,11 +149,10 @@ export function HostSetupScreen({
           </div>
 
           <div>
-            <label htmlFor="setup-street" className="block text-xs font-semibold text-ink-secondary mb-1">Street address *</label>
+            <label htmlFor="setup-street" className="block text-xs font-semibold text-ink-secondary mb-1">Street address</label>
             <input
               id="setup-street"
               type="text"
-              required
               autoComplete="street-address"
               maxLength={FIELD_LIMITS.streetAddress}
               value={streetAddress}
@@ -161,6 +160,7 @@ export function HostSetupScreen({
               placeholder="12 Harbor Rd"
               className="w-full px-3.5 py-2.5 text-base sm:text-sm bg-surface-solid/90 border border-line-strong rounded-xl text-ink"
             />
+            <p className="text-xs text-ink-muted mt-1">Optional now — you can add it when you post a job.</p>
           </div>
 
           <div className="grid grid-cols-3 gap-4">
