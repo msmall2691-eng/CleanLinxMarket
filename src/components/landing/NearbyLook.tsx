@@ -174,7 +174,26 @@ export function NearbyLook({ defaultSide = 'cleaner', onStartHost, onStartCleane
         />
 
         {!town && (
-          <p className="text-sm text-ink-muted">Pick a town to see {side === 'cleaner' ? 'open jobs' : 'cleaners'} close by.</p>
+          <div className="space-y-3">
+            <p className="text-sm text-ink-muted">Type your town above, or tap a sample to preview.</p>
+            <div className="flex flex-wrap gap-2">
+              {[
+                { label: 'Saco, ME', value: 'Saco, ME' },
+                { label: 'Kennebunk, ME', value: 'Kennebunk, ME' },
+                { label: 'Old Orchard Beach, ME', value: 'Old Orchard Beach, ME' },
+              ].map((sample) => (
+                <button
+                  key={sample.value}
+                  type="button"
+                  onClick={() => pickTown(sample.value)}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-line px-3 py-1.5 text-xs font-semibold text-ink-secondary hover:border-accent hover:text-accent transition-colors cursor-pointer"
+                >
+                  <MapIcon className="w-3 h-3" aria-hidden="true" />
+                  {sample.label}
+                </button>
+              ))}
+            </div>
+          </div>
         )}
 
         {town && loading && <p className="text-sm text-ink-muted" role="status">Looking near {shortTown(town)}…</p>}
