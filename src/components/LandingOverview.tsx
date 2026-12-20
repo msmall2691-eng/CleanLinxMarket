@@ -158,8 +158,9 @@ export function LandingOverview({
   });
 
   // The pricing page shows the host and cleaner plans side by side.
-  const showHost = true;
-  const showCleaner = true;
+  const [pricingAudience, setPricingAudience] = useState<'all' | 'host' | 'cleaner'>('all');
+  const showHost = pricingAudience !== 'cleaner';
+  const showCleaner = pricingAudience !== 'host';
 
   // Shrink the sticky header once the page has scrolled a little.
   const [scrolled, setScrolled] = useState(false);
@@ -514,6 +515,22 @@ export function LandingOverview({
           <p className="text-[15px] text-ink-secondary">
             A flat fee per booking or an optional monthly plan, and no hidden agency markups.
           </p>
+          <div className="flex items-center justify-center gap-1 rounded-full bg-surface-subtle p-1 w-fit mx-auto">
+            {(['all', 'host', 'cleaner'] as const).map((v) => (
+              <button
+                key={v}
+                type="button"
+                onClick={() => setPricingAudience(v)}
+                className={`px-4 py-1.5 text-sm font-medium rounded-full transition-colors cursor-pointer ${
+                  pricingAudience === v
+                    ? 'bg-white text-ink shadow-sm'
+                    : 'text-ink-muted hover:text-ink'
+                }`}
+              >
+                {v === 'all' ? 'Everyone' : v === 'host' ? 'Hosts' : 'Cleaners'}
+              </button>
+            ))}
+          </div>
         </div>
 
         <div
@@ -631,6 +648,9 @@ export function LandingOverview({
                   {' '}platform fee
                 </span>
               </p>
+              <p className="text-xs text-ink-muted">
+                Most cleaners charge $30–$50/hr. You set your own rate and keep the rest after the platform fee.
+              </p>
               <ul className="flex flex-wrap gap-2 text-sm text-ink-secondary border-t border-line-soft pt-5">
                 <li className="inline-flex items-center gap-1.5 rounded-full bg-surface-subtle/70 px-3 py-1.5">
                   <Check className="w-4 h-4 text-accent shrink-0" aria-hidden="true" />
@@ -639,6 +659,10 @@ export function LandingOverview({
                 <li className="inline-flex items-center gap-1.5 rounded-full bg-surface-subtle/70 px-3 py-1.5">
                   <Check className="w-4 h-4 text-accent shrink-0" aria-hidden="true" />
                   <span>No lead fees</span>
+                </li>
+                <li className="inline-flex items-center gap-1.5 rounded-full bg-surface-subtle/70 px-3 py-1.5">
+                  <Check className="w-4 h-4 text-accent shrink-0" aria-hidden="true" />
+                  <span>Set your own hours</span>
                 </li>
               </ul>
             </div>
@@ -680,7 +704,7 @@ export function LandingOverview({
               <p className="text-ink-muted">
                 Questions?{' '}
                 <a
-                  href="mailto:msmall2691@gmail.com"
+                  href="mailto:linx@mlinx.studio"
                   className="text-ink font-medium hover:text-accent transition-colors"
                 >
                   Email us
