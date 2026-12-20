@@ -29,7 +29,7 @@ export default defineConfig(() => {
             fileName: 'robots.txt',
             source: `User-agent: *\nAllow: /\nDisallow: /api/\n\nSitemap: ${SITE_URL}/sitemap.xml\n`,
           });
-          const pages = ['/', '/legal/terms.html', '/legal/privacy.html', '/legal/sms.html'];
+          const pages = ['/', '/hosts', '/cleaners', '/pricing', '/legal/terms.html', '/legal/privacy.html', '/legal/sms.html'];
           this.emitFile({
             type: 'asset',
             fileName: 'sitemap.xml',
