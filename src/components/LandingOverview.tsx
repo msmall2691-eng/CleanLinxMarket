@@ -86,10 +86,10 @@ const TRUST_POINTS = [
 
 // Home page feature tiles. Each one is a working part of the app today.
 const FEATURE_TILES = [
-  { icon: LayoutGrid, title: 'Ready board', line: 'Every place and its clean, at a glance.' },
-  { icon: CalendarSync, title: 'Calendar sync', line: 'Airbnb checkouts turn into cleans in a tap.' },
-  { icon: MessageSquareText, title: 'Text alerts', line: 'On the way, arrived, done. Sent to your phone.' },
-  { icon: CreditCard, title: 'Paid in the app', line: 'Card checkout and cleaner payouts with Stripe.' },
+  { icon: LayoutGrid, title: 'Ready board', line: 'Every place and its clean, at a glance.', pill: 'Airbnb calendar' },
+  { icon: CalendarSync, title: 'Calendar sync', line: 'Airbnb checkouts and Google Calendar events turn into cleans in a tap.', pill: 'Google Calendar' },
+  { icon: MessageSquareText, title: 'Text alerts', line: 'On the way, arrived, done. Sent to your phone.', pill: 'SMS alerts' },
+  { icon: CreditCard, title: 'Paid in the app', line: 'Card checkout and cleaner payouts with Stripe.', pill: 'Stripe payments' },
 ] as const;
 
 interface LandingOverviewProps {
@@ -122,7 +122,7 @@ function WorkspacePreview({ onAskLinx }: { onAskLinx: () => void }) {
   const rows = role === 'host' ? HOST_ROWS : CLEANER_ROWS;
   return (
     <section aria-label="Your workspace" className="max-w-[860px] mx-auto px-6 py-6">
-      <div className="rounded-3xl bg-glass backdrop-blur-2xl border border-white/90 dark:border-white/10 shadow-[0_30px_60px_-36px_rgba(15,23,32,0.4)] overflow-hidden">
+      <div className="rounded-3xl bg-glass backdrop-blur-2xl border border-amber-200/50 dark:border-white/10 shadow-[0_30px_60px_-36px_rgba(15,23,32,0.4)] overflow-hidden">
         <div className="flex items-center justify-between px-5 py-3 border-b border-line">
           <h2 className="font-display text-base font-bold text-ink">Your LINX workspace</h2>
           <div className="inline-flex rounded-full bg-surface-muted p-0.5 text-xs font-semibold">
@@ -152,7 +152,7 @@ function WorkspacePreview({ onAskLinx }: { onAskLinx: () => void }) {
               <div className="flex items-center gap-3 min-w-0">
                 <span className="font-semibold text-sm text-ink truncate">{row.name}</span>
                 <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold ${
-                  row.accent ? 'bg-accent-soft text-accent' : 'bg-surface-muted text-ink-secondary'
+                  row.accent ? 'bg-accent-soft text-accent' : 'bg-slate-100 text-slate-600 dark:bg-slate-700 dark:text-slate-300'
                 }`}>
                   {row.tag}
                 </span>
@@ -165,8 +165,10 @@ function WorkspacePreview({ onAskLinx }: { onAskLinx: () => void }) {
                     : row.status === 'Claim it'
                       ? 'text-accent'
                       : row.status === 'Open'
-                        ? 'text-amber-600 dark:text-amber-400'
-                        : 'text-ink-secondary'
+                        ? 'text-amber-700 dark:text-amber-300'
+                        : row.status === 'Backup queued'
+                          ? 'text-slate-600 dark:text-slate-300'
+                          : 'text-ink-secondary'
                 }`}>
                   {row.status}
                 </span>
@@ -249,6 +251,7 @@ export function LandingOverview({
 
   // The pricing page shows the host and cleaner plans side by side.
   const [pricingAudience, setPricingAudience] = useState<'all' | 'host' | 'cleaner'>('all');
+  const [homePassMode, setHomePassMode] = useState<'per_booking' | 'home_pass'>('per_booking');
   const showHost = pricingAudience !== 'cleaner';
   const showCleaner = pricingAudience !== 'host';
 
@@ -578,21 +581,14 @@ export function LandingOverview({
           <section aria-label="What LINX does" className="max-w-[1100px] mx-auto px-6 pb-8 space-y-4">
             <ul className="grid grid-cols-2 lg:grid-cols-4 gap-3">
               {FEATURE_TILES.map((tile) => (
-                <li key={tile.title} className="rounded-[22px] p-4 sm:p-5 bg-glass backdrop-blur-2xl border border-white/90 dark:border-white/10">
+                <li key={tile.title} className="rounded-[22px] p-4 sm:p-5 bg-glass backdrop-blur-2xl border border-amber-200/40 dark:border-white/10 shadow-[0_2px_8px_-2px_rgba(180,140,80,0.08)]">
                   <tile.icon className="w-5 h-5 text-accent" aria-hidden="true" />
                   <b className="mt-2 block font-display text-lg font-extrabold tracking-tight text-ink">{tile.title}</b>
                   <span className="block text-sm text-ink-secondary leading-snug">{tile.line}</span>
+                  <span className="mt-2 inline-block rounded-full border border-line bg-surface-solid/60 px-2.5 py-0.5 text-[11px] font-medium text-ink-muted">{tile.pill}</span>
                 </li>
               ))}
             </ul>
-            <p className="flex flex-wrap items-center justify-center gap-2 text-xs text-ink-muted">
-              <span className="font-semibold">Works with</span>
-              {['Airbnb calendar', 'Google Calendar', 'Stripe payments', 'Text alerts'].map((name) => (
-                <span key={name} className="rounded-full border border-line bg-surface-solid/60 px-3 py-1 font-medium text-ink-secondary">
-                  {name}
-                </span>
-              ))}
-            </p>
           </section>
 
           {/* Unified workspace preview — interactive toggle */}
@@ -689,24 +685,76 @@ export function LandingOverview({
             <div className="space-y-5">
               <div className="space-y-2">
                 <p className="inline-flex rounded-full bg-accent-soft px-3 py-1 text-xs font-semibold text-accent">Homeowners</p>
-                <p className="text-sm text-ink-muted">Pay per booking, no subscription.</p>
+                <div className="flex rounded-full border border-line bg-surface-muted p-0.5 text-xs font-semibold">
+                  <button
+                    type="button"
+                    onClick={() => setHomePassMode('per_booking')}
+                    className={`flex-1 rounded-full px-3 py-1.5 transition-colors cursor-pointer ${
+                      homePassMode === 'per_booking'
+                        ? 'bg-surface-solid text-ink shadow-sm'
+                        : 'text-ink-muted hover:text-ink'
+                    }`}
+                  >
+                    Pay per clean
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setHomePassMode('home_pass')}
+                    className={`flex-1 rounded-full px-3 py-1.5 transition-colors cursor-pointer ${
+                      homePassMode === 'home_pass'
+                        ? 'bg-accent text-white shadow-sm'
+                        : 'text-ink-muted hover:text-ink'
+                    }`}
+                  >
+                    Home Pass
+                  </button>
+                </div>
               </div>
-              <p className="linx-kpi text-5xl font-semibold text-ink">
-                ${FIELD_LIMITS.residentialPerJobFee}
-                <span className="font-sans text-sm font-medium tracking-normal text-ink-muted">
-                  {' '}flat / booking
-                </span>
-              </p>
-              <ul className="flex flex-wrap gap-2 text-sm text-ink-secondary border-t border-line-soft pt-5">
-                <li className="inline-flex items-center gap-1.5 rounded-full bg-surface-subtle/70 px-3 py-1.5">
-                  <Check className="w-4 h-4 text-accent shrink-0" aria-hidden="true" />
-                  <span>Any size clean</span>
-                </li>
-                <li className="inline-flex items-center gap-1.5 rounded-full bg-surface-subtle/70 px-3 py-1.5">
-                  <Check className="w-4 h-4 text-accent shrink-0" aria-hidden="true" />
-                  <span>${FIELD_LIMITS.residentialHomePassMonthly}/mo Home Pass option</span>
-                </li>
-              </ul>
+              {homePassMode === 'per_booking' ? (
+                <>
+                  <p className="text-sm text-ink-muted">Pay per booking, no subscription.</p>
+                  <p className="linx-kpi text-5xl font-semibold text-ink">
+                    ${FIELD_LIMITS.residentialPerJobFee}
+                    <span className="font-sans text-sm font-medium tracking-normal text-ink-muted">
+                      {' '}flat / booking
+                    </span>
+                  </p>
+                  <ul className="flex flex-wrap gap-2 text-sm text-ink-secondary border-t border-line-soft pt-5">
+                    <li className="inline-flex items-center gap-1.5 rounded-full bg-surface-subtle/70 px-3 py-1.5">
+                      <Check className="w-4 h-4 text-accent shrink-0" aria-hidden="true" />
+                      <span>Any size clean</span>
+                    </li>
+                    <li className="inline-flex items-center gap-1.5 rounded-full bg-surface-subtle/70 px-3 py-1.5">
+                      <Check className="w-4 h-4 text-accent shrink-0" aria-hidden="true" />
+                      <span>No commitment</span>
+                    </li>
+                  </ul>
+                </>
+              ) : (
+                <>
+                  <p className="text-sm text-ink-muted">Unlimited $0-fee bookings, one monthly price.</p>
+                  <p className="linx-kpi text-5xl font-semibold text-ink">
+                    ${FIELD_LIMITS.residentialHomePassMonthly}
+                    <span className="font-sans text-sm font-medium tracking-normal text-ink-muted">
+                      {' '}/ month
+                    </span>
+                  </p>
+                  <ul className="flex flex-wrap gap-2 text-sm text-ink-secondary border-t border-line-soft pt-5">
+                    <li className="inline-flex items-center gap-1.5 rounded-full bg-surface-subtle/70 px-3 py-1.5">
+                      <Check className="w-4 h-4 text-accent shrink-0" aria-hidden="true" />
+                      <span>$0 booking fees</span>
+                    </li>
+                    <li className="inline-flex items-center gap-1.5 rounded-full bg-surface-subtle/70 px-3 py-1.5">
+                      <Check className="w-4 h-4 text-accent shrink-0" aria-hidden="true" />
+                      <span>Best for weekly or biweekly</span>
+                    </li>
+                    <li className="inline-flex items-center gap-1.5 rounded-full bg-surface-subtle/70 px-3 py-1.5">
+                      <Check className="w-4 h-4 text-accent shrink-0" aria-hidden="true" />
+                      <span>Cancel anytime</span>
+                    </li>
+                  </ul>
+                </>
+              )}
             </div>
             <button
               type="button"
@@ -842,6 +890,39 @@ export function LandingOverview({
             <p className="text-ink-secondary">
               Cleaners keep {100 - FIELD_LIMITS.flatCleanerFeePct}% of every job. Stripe pays out within 2 business days after the clean is marked done — no invoicing, no chasing payments.
             </p>
+          </div>
+        </div>
+
+        {/* How LINX compares */}
+        <div className="max-w-[860px] mx-auto mt-6 rounded-3xl bg-glass backdrop-blur-2xl border border-white/90 dark:border-white/10 p-6 sm:p-8 space-y-5">
+          <h3 className="font-display text-lg font-extrabold text-ink">How LINX compares</h3>
+          <div className="overflow-x-auto -mx-2">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="border-b border-line-soft">
+                  <th className="text-left py-2 px-2 font-medium text-ink-muted">&nbsp;</th>
+                  <th className="text-center py-2 px-2 font-bold text-accent">LINX</th>
+                  <th className="text-center py-2 px-2 font-medium text-ink-muted">Traditional agencies</th>
+                  <th className="text-center py-2 px-2 font-medium text-ink-muted">Other platforms</th>
+                </tr>
+              </thead>
+              <tbody className="text-ink-secondary">
+                {[
+                  ['Home booking fee', `$${FIELD_LIMITS.residentialPerJobFee} flat`, '20–30% markup', '$15–25/booking'],
+                  ['STR subscription', `$${FIELD_LIMITS.strMonthlyFeePerProperty}/property/mo`, '$200+/month', '$29–49/property'],
+                  ['Cleaner fee', `${FIELD_LIMITS.flatCleanerFeePct}%`, '40–50% taken', '20–30%'],
+                  ['Calendar sync', 'Included', 'Usually extra', 'Some plans'],
+                  ['ID verification', 'Included', 'Varies', 'Varies'],
+                ].map(([label, linx, trad, other]) => (
+                  <tr key={label} className="border-b border-line-soft/50">
+                    <td className="py-2.5 px-2 font-medium text-ink">{label}</td>
+                    <td className="py-2.5 px-2 text-center font-semibold text-accent">{linx}</td>
+                    <td className="py-2.5 px-2 text-center">{trad}</td>
+                    <td className="py-2.5 px-2 text-center">{other}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
         </div>
 
