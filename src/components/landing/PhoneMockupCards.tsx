@@ -11,21 +11,27 @@ const WORKFLOWS: { label: string; who: string; screens: AppScreenKey[]; interval
 function PhoneCard({ screens, interval, label, who }: (typeof WORKFLOWS)[number]) {
   const [idx, setIdx] = useState(0);
   const [paused, setPaused] = useState(false);
+  const prefersReducedMotion =
+    typeof window !== 'undefined' &&
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   useEffect(() => {
-    if (paused) return;
+    if (paused || prefersReducedMotion) return;
     const t = setTimeout(() => setIdx((i) => (i + 1) % screens.length), interval);
     return () => clearTimeout(t);
-  }, [idx, paused, screens.length, interval]);
+  }, [idx, paused, prefersReducedMotion, screens.length, interval]);
 
   return (
     <div
       className="flex flex-col items-center gap-3"
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
+      onFocus={() => setPaused(true)}
+      onBlur={() => setPaused(false)}
+      aria-label={`${label} — ${who}`}
     >
       <div className="linx-phone relative w-[220px] sm:w-[240px] rounded-[36px] p-2 shadow-[0_30px_60px_-24px_rgba(15,23,32,0.35)]">
-        <div className="absolute left-1/2 top-[14px] z-10 h-4 w-[60px] -translate-x-1/2 rounded-full bg-[#0F1720]" />
+        <div className="absolute left-1/2 top-[14px] z-10 h-4 w-[60px] -translate-x-1/2 rounded-full bg-[#0F1720]" aria-hidden="true" />
         <div className="linx-phone-screen min-h-[380px] sm:min-h-[400px] rounded-[28px] px-3 pb-3 pt-10 overflow-hidden relative">
           {screens.map((screen, i) => (
             <div
@@ -33,6 +39,7 @@ function PhoneCard({ screens, interval, label, who }: (typeof WORKFLOWS)[number]
               className={`transition-opacity duration-500 motion-reduce:transition-none ${
                 i === idx ? 'opacity-100' : 'opacity-0 pointer-events-none absolute inset-0 px-3 pb-3 pt-10'
               }`}
+              aria-hidden={i !== idx}
             >
               <div className="pointer-events-none select-none">
                 <AppScreen screen={screen} />
@@ -45,11 +52,13 @@ function PhoneCard({ screens, interval, label, who }: (typeof WORKFLOWS)[number]
         <span className="block text-sm font-bold text-ink">{label}</span>
         <span className="text-xs text-ink-muted">{who}</span>
       </div>
-      <div className="flex gap-1">
+      <div className="flex gap-1" role="tablist" aria-label={`${label} screens`}>
         {screens.map((_, i) => (
           <button
             key={i}
             type="button"
+            role="tab"
+            aria-selected={i === idx}
             aria-label={`Screen ${i + 1}`}
             onClick={() => setIdx(i)}
             className={`h-1.5 rounded-full transition-all cursor-pointer ${

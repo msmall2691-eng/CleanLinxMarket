@@ -263,7 +263,7 @@ export function AuthModal({
                 <p className="text-xs font-semibold text-ink">
                   Select your account type
                 </p>
-                <div className="space-y-2">
+                <div role="radiogroup" aria-label="Account type" className="space-y-2">
                   {ROLE_OPTIONS.map((opt) => {
                     const Icon = opt.icon;
                     const active = roleChoice === opt.key;
@@ -271,6 +271,8 @@ export function AuthModal({
                       <button
                         key={opt.key}
                         type="button"
+                        role="radio"
+                        aria-checked={active}
                         onClick={() => setRoleChoice(opt.key)}
                         className={`w-full text-left p-3.5 rounded-2xl border transition-all cursor-pointer flex items-start justify-between gap-3 ${
                           active
@@ -362,7 +364,7 @@ export function AuthModal({
                   </span>
                 </label>
                 {termsError && (
-                  <p className="text-xs font-medium text-danger pl-6">
+                  <p role="alert" className="text-xs font-medium text-danger pl-6">
                     Please accept the Terms of Service and Privacy Policy to create your account.
                   </p>
                 )}

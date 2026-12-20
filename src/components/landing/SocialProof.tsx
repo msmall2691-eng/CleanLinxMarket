@@ -57,7 +57,7 @@ export function SocialProof() {
               transitionDelay: `${i * 120}ms`,
             }}
           >
-            <div className="flex gap-0.5 mb-3">
+            <div className="flex gap-0.5 mb-3" role="img" aria-label={`${t.stars} out of 5 stars`}>
               {Array.from({ length: t.stars }, (_, j) => (
                 <Star key={j} className="w-4 h-4 fill-amber-400 text-amber-400" aria-hidden="true" />
               ))}
@@ -74,7 +74,7 @@ export function SocialProof() {
       </ul>
       </div>
 
-      <ul className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+      <ul aria-label="Key stats" className="grid grid-cols-2 sm:grid-cols-4 gap-3">
         {STATS.map((s) => (
           <li key={s.label} className="text-center rounded-2xl p-4 bg-surface-subtle/60 border border-line">
             <span className="block font-display text-2xl sm:text-3xl font-extrabold tracking-tight text-accent">{s.value}</span>

@@ -134,8 +134,8 @@ export function AudiencePage({ kind, startLabel, onStart, onOpenOther }: Audienc
         ))}
       </div>
 
-      <section className="flex flex-col items-center gap-4 px-6 pt-8 pb-6 text-center">
-        <h2 className="font-display text-[clamp(1.6rem,3.6vw,2.4rem)] font-extrabold tracking-tight text-ink">
+      <section aria-labelledby={`${kind}-cta-title`} className="flex flex-col items-center gap-4 px-6 pt-8 pb-6 text-center">
+        <h2 id={`${kind}-cta-title`} className="font-display text-[clamp(1.6rem,3.6vw,2.4rem)] font-extrabold tracking-tight text-ink">
           {isHosts ? 'Cleaning instead?' : 'Need a cleaner instead?'}
         </h2>
         <a
