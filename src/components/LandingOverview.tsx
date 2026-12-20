@@ -815,6 +815,27 @@ export function LandingOverview({
           )}
         </div>
 
+        {/* Fee comparison + payout timing */}
+        <div className="max-w-[860px] mx-auto mt-6 rounded-3xl bg-glass backdrop-blur-2xl border border-white/90 dark:border-white/10 p-6 sm:p-8 space-y-5">
+          <h3 className="font-display text-lg font-extrabold text-ink">How fees work</h3>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
+            <div className="space-y-2">
+              <p className="font-semibold text-ink">Short-term rental turnovers</p>
+              <p className="text-ink-secondary">Subscribe at ${FIELD_LIMITS.strMonthlyFeePerProperty}/property/month — then every turnover booking is $0 in fees. Best if you have recurring checkouts.</p>
+            </div>
+            <div className="space-y-2">
+              <p className="font-semibold text-ink">Home cleans (one-time)</p>
+              <p className="text-ink-secondary">No subscription required. Pay a flat ${FIELD_LIMITS.residentialPerJobFee} per booking, or save with the ${FIELD_LIMITS.residentialHomePassMonthly}/month Home Pass for unlimited bookings.</p>
+            </div>
+          </div>
+          <div className="border-t border-line-soft pt-4 space-y-2 text-sm">
+            <p className="font-semibold text-ink">Cleaner payouts</p>
+            <p className="text-ink-secondary">
+              Cleaners keep {100 - FIELD_LIMITS.flatCleanerFeePct}% of every job. Stripe pays out within 2 business days after the clean is marked done — no invoicing, no chasing payments.
+            </p>
+          </div>
+        </div>
+
         <QuickQuote role="host" onStart={() => startAs('host')} />
       </section>
 
@@ -951,15 +972,6 @@ export function LandingOverview({
 
           <div className="mt-10 pt-6 border-t border-line flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs text-ink-muted">
             <p>© {new Date().getFullYear()} LINX. Made in Maine.</p>
-            {!isSignedIn && (
-              <button
-                type="button"
-                onClick={() => onOpenAuthModal('signup')}
-                className="text-ink font-semibold hover:text-accent transition-colors cursor-pointer"
-              >
-                Create an account
-              </button>
-            )}
           </div>
         </div>
       </footer>
