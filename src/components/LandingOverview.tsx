@@ -16,6 +16,7 @@ import { AppLoop } from './landing/AppLoop';
 import { AudiencePage } from './landing/AudiencePage';
 import { NearbyLook } from './landing/NearbyLook';
 import { PhoneMockupCards } from './landing/PhoneMockupCards';
+import { SocialProof } from './landing/SocialProof';
 import { LiveNumbersRow } from './landing/LiveNumbersRow';
 import { QuickQuote } from './landing/QuickQuote';
 import {
@@ -457,6 +458,8 @@ export function LandingOverview({
           </section>
 
           <PhoneMockupCards />
+
+          <SocialProof />
 
           {/* Two doors: everything else lives on its own page */}
           <section aria-label="Learn more" className="max-w-[860px] mx-auto px-6 pt-2 pb-10 grid grid-cols-1 sm:grid-cols-2 gap-4">
