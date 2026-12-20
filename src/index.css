@@ -799,24 +799,6 @@
   background: radial-gradient(circle, rgba(94, 234, 212, 0.08), transparent 70%);
 }
 
-/* AppLoop phone glow effect */
-.app-loop-glow {
-  position: relative;
-}
-.app-loop-glow::before {
-  content: "";
-  position: absolute;
-  inset: -20px;
-  border-radius: 42px;
-  background: radial-gradient(ellipse at 50% 40%, rgba(56, 189, 248, 0.15), transparent 70%);
-  z-index: -1;
-  animation: glow-pulse 4s ease-in-out infinite;
-  pointer-events: none;
-}
-.dark .app-loop-glow::before {
-  background: radial-gradient(ellipse at 50% 40%, rgba(56, 189, 248, 0.1), transparent 70%);
-}
-
 /* Hero cottage background image */
 .hero-bg-image {
   position: absolute;
@@ -836,7 +818,7 @@
   .hero-mesh-bg,
   .hero-orb,
   .hero-bg-image,
-  .app-loop-glow::before { animation: none; }
+  .hero-word { animation: none !important; }
 }
 
 /* Shimmer line accent */
