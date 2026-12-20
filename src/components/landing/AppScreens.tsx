@@ -100,20 +100,26 @@ export function HouseTile({ variant = 0, className = '' }: { variant?: number; c
 
 function FindScreen() {
   const rows = [
-    ['S.M.', '4.9', 'Biddeford', 170],
-    ['J.R.', '5.0', 'Saco', 180],
-    ['A.L.', '4.8', 'Wells', 165],
+    ['S.M.', '4.9', 'Biddeford', 170, '12 cleans'],
+    ['J.R.', '5.0', 'Saco', 180, '34 cleans'],
+    ['A.L.', '4.8', 'Wells', 165, '8 cleans'],
+    ['K.T.', '4.7', 'Kennebunk', 155, '5 cleans'],
   ] as const;
   return (
     <>
       <Bar title="Cleaners near you" />
-      {rows.map(([who, rating, town, price], i) => (
+      <div className="flex gap-1.5 text-[10px] font-semibold">
+        <span className="rounded-full bg-accent px-2.5 py-1 text-white">All</span>
+        <span className="rounded-full border border-line bg-surface-solid px-2.5 py-1 text-ink-muted">Top rated</span>
+        <span className="rounded-full border border-line bg-surface-solid px-2.5 py-1 text-ink-muted">Available today</span>
+      </div>
+      {rows.map(([who, rating, town, price, exp], i) => (
         <Row key={who}>
           <Initials text={who.replace(/\./g, '')} verified />
           <div className="min-w-0 flex-1">
             <b className="block text-[13px] text-ink">Cleaner {who}</b>
             <small className="text-[11px] text-ink-muted">
-              ★ {rating} · {town}
+              ★ {rating} · {town} · {exp}
             </small>
           </div>
           <div className="flex flex-col items-end gap-0.5 text-right">
@@ -131,10 +137,11 @@ function FindScreen() {
 }
 
 function ReadyScreen() {
-  const rows: [string, string, Tone][] = [
-    ['Harbor Loft', 'Ready', 'ok'],
-    ['Pine Street Cottage', 'Done in 40 min', 'live'],
-    ['Beach Road Suite', 'Needs a clean', 'warn'],
+  const rows: [string, string, string, Tone][] = [
+    ['Harbor Loft', '2:00 PM check-in', 'Ready', 'ok'],
+    ['Pine Street Cottage', '3:00 PM check-in', 'Done in 40 min', 'live'],
+    ['Beach Road Suite', '4:00 PM check-in', 'Needs a clean', 'warn'],
+    ['Dune Cottage', 'Tomorrow', 'Scheduled', 'mute'],
   ];
   return (
     <>
@@ -143,7 +150,7 @@ function ReadyScreen() {
         {[
           ['2', 'Ready'],
           ['1', 'Cleaning'],
-          ['1', 'Up next'],
+          ['2', 'Up next'],
         ].map(([n, label]) => (
           <div key={label} className="rounded-xl border border-line bg-surface-solid p-1.5 text-center">
             <b className="block font-display text-lg text-ink">{n}</b>
@@ -151,9 +158,12 @@ function ReadyScreen() {
           </div>
         ))}
       </div>
-      {rows.map(([name, status, tone]) => (
+      {rows.map(([name, time, status, tone]) => (
         <Row key={name} slim>
-          <b className="min-w-0 flex-1 truncate text-ink">{name}</b>
+          <div className="min-w-0 flex-1">
+            <b className="block truncate text-ink">{name}</b>
+            <small className="text-[10px] text-ink-muted">{time}</small>
+          </div>
           <Chip tone={tone}>{status}</Chip>
         </Row>
       ))}
@@ -252,19 +262,26 @@ function AskScreen() {
 
 function JobsScreen() {
   const rows = [
-    ['Harbor Loft', 'Sat 10:30 · Kennebunk', 152],
-    ['Pine Street Cottage', 'Sun 11:00 · Wells', 138],
-    ['Beach Road Suite', 'Mon 9:00 · Ogunquit', 164],
+    ['Harbor Loft', 'Sat 10:30 · Kennebunk', 152, '3 bed · turnover'],
+    ['Pine Street Cottage', 'Sun 11:00 · Wells', 138, '2 bed · deep clean'],
+    ['Beach Road Suite', 'Mon 9:00 · Ogunquit', 164, '4 bed · turnover'],
+    ['Maple House', 'Tue 2:00 · York', 125, '2 bed · weekly'],
   ] as const;
   return (
     <>
       <Bar title="Job board" />
-      {rows.map(([name, when, pay], i) => (
+      <div className="flex items-center gap-2 text-[10px] font-semibold">
+        <span className="rounded-full bg-accent px-2.5 py-1 text-white">Near me</span>
+        <span className="rounded-full border border-line bg-surface-solid px-2.5 py-1 text-ink-muted">This week</span>
+        <span className="ml-auto text-ink-muted">4 open</span>
+      </div>
+      {rows.map(([name, when, pay, detail], i) => (
         <Row key={name}>
           <HouseTile variant={i} className="h-11 w-14 shrink-0" />
           <div className="min-w-0 flex-1">
             <b className="block truncate text-[13px] text-ink">{name}</b>
             <small className="text-[11px] text-ink-muted">{when}</small>
+            <small className="block text-[10px] text-ink-muted">{detail}</small>
           </div>
           <div className="flex flex-col items-end gap-0.5 text-right">
             <b className="text-[13.5px] text-ink">${pay}</b>
@@ -276,7 +293,6 @@ function JobsScreen() {
           </div>
         </Row>
       ))}
-      <Note>3 open near you</Note>
     </>
   );
 }
@@ -317,14 +333,26 @@ function PayScreen() {
       <div className="rounded-2xl border border-line bg-surface-solid p-3 text-center">
         <small className="text-[11px] text-ink-muted">Paid this week</small>
         <b className="block font-display text-3xl tracking-tight text-ink">$454</b>
+        <small className="text-[10px] text-success">+12% vs last week</small>
+      </div>
+      <div className="grid grid-cols-2 gap-1.5">
+        <div className="rounded-xl border border-line bg-surface-solid p-2 text-center">
+          <small className="text-[10px] text-ink-muted">This month</small>
+          <b className="block text-sm text-ink">$1,820</b>
+        </div>
+        <div className="rounded-xl border border-line bg-surface-solid p-2 text-center">
+          <small className="text-[10px] text-ink-muted">Jobs done</small>
+          <b className="block text-sm text-ink">12</b>
+        </div>
       </div>
       {[
-        ['Harbor Loft', 152],
-        ['Pine Street Cottage', 138],
-        ['Beach Road Suite', 164],
-      ].map(([name, pay]) => (
+        ['Harbor Loft', 152, 'Paid'],
+        ['Pine Street Cottage', 138, 'Paid'],
+        ['Beach Road Suite', 164, 'Pending'],
+      ].map(([name, pay, status]) => (
         <Row key={name} slim>
           <span className="flex-1 text-ink">{name}</span>
+          <small className={`text-[10px] mr-1 ${status === 'Paid' ? 'text-success' : 'text-ink-muted'}`}>{status}</small>
           <b className="text-ink">${pay}</b>
         </Row>
       ))}
@@ -337,20 +365,24 @@ function VerifyScreen() {
     <>
       <Bar title="Verification" tag="ID check" />
       <div className="rounded-2xl border border-line bg-surface-solid p-3 text-center space-y-1">
-        <span className="inline-grid place-items-center w-10 h-10 rounded-full bg-success-soft text-success text-lg">✓</span>
+        <span className="inline-grid place-items-center w-10 h-10 rounded-full bg-success-soft text-success text-lg">
+          <ShieldCheck className="h-5 w-5" aria-hidden="true" />
+        </span>
         <b className="block text-sm text-ink">Identity verified</b>
-        <small className="text-[11px] text-ink-muted">Government ID confirmed</small>
+        <small className="text-[11px] text-ink-muted">Government ID confirmed Dec 15</small>
       </div>
-      {[
-        ['Photo ID', 'Approved'],
-        ['Background', 'Clear'],
-        ['Trust badge', 'Active'],
-      ].map(([label, status]) => (
+      {([
+        ['Photo ID', 'Approved', 'ok'],
+        ['Background check', 'Clear', 'ok'],
+        ['Trust badge', 'Active', 'ok'],
+        ['Proof of insurance', 'Optional', 'mute'],
+      ] as [string, string, Tone][]).map(([label, status, tone]) => (
         <Row key={label} slim>
           <span className="flex-1 text-ink">{label}</span>
-          <Chip tone="ok">{status}</Chip>
+          <Chip tone={tone}>{status}</Chip>
         </Row>
       ))}
+      <Note>Verified cleaners get 2× more bookings</Note>
     </>
   );
 }

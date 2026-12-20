@@ -249,6 +249,7 @@ export function LandingOverview({
 
   // The pricing page shows the host and cleaner plans side by side.
   const [pricingAudience, setPricingAudience] = useState<'all' | 'host' | 'cleaner'>('all');
+  const [homePassMode, setHomePassMode] = useState<'per_booking' | 'home_pass'>('per_booking');
   const showHost = pricingAudience !== 'cleaner';
   const showCleaner = pricingAudience !== 'host';
 
@@ -689,24 +690,76 @@ export function LandingOverview({
             <div className="space-y-5">
               <div className="space-y-2">
                 <p className="inline-flex rounded-full bg-accent-soft px-3 py-1 text-xs font-semibold text-accent">Homeowners</p>
-                <p className="text-sm text-ink-muted">Pay per booking, no subscription.</p>
+                <div className="flex rounded-full border border-line bg-surface-muted p-0.5 text-xs font-semibold">
+                  <button
+                    type="button"
+                    onClick={() => setHomePassMode('per_booking')}
+                    className={`flex-1 rounded-full px-3 py-1.5 transition-colors cursor-pointer ${
+                      homePassMode === 'per_booking'
+                        ? 'bg-surface-solid text-ink shadow-sm'
+                        : 'text-ink-muted hover:text-ink'
+                    }`}
+                  >
+                    Pay per clean
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setHomePassMode('home_pass')}
+                    className={`flex-1 rounded-full px-3 py-1.5 transition-colors cursor-pointer ${
+                      homePassMode === 'home_pass'
+                        ? 'bg-accent text-white shadow-sm'
+                        : 'text-ink-muted hover:text-ink'
+                    }`}
+                  >
+                    Home Pass
+                  </button>
+                </div>
               </div>
-              <p className="linx-kpi text-5xl font-semibold text-ink">
-                ${FIELD_LIMITS.residentialPerJobFee}
-                <span className="font-sans text-sm font-medium tracking-normal text-ink-muted">
-                  {' '}flat / booking
-                </span>
-              </p>
-              <ul className="flex flex-wrap gap-2 text-sm text-ink-secondary border-t border-line-soft pt-5">
-                <li className="inline-flex items-center gap-1.5 rounded-full bg-surface-subtle/70 px-3 py-1.5">
-                  <Check className="w-4 h-4 text-accent shrink-0" aria-hidden="true" />
-                  <span>Any size clean</span>
-                </li>
-                <li className="inline-flex items-center gap-1.5 rounded-full bg-surface-subtle/70 px-3 py-1.5">
-                  <Check className="w-4 h-4 text-accent shrink-0" aria-hidden="true" />
-                  <span>${FIELD_LIMITS.residentialHomePassMonthly}/mo Home Pass option</span>
-                </li>
-              </ul>
+              {homePassMode === 'per_booking' ? (
+                <>
+                  <p className="text-sm text-ink-muted">Pay per booking, no subscription.</p>
+                  <p className="linx-kpi text-5xl font-semibold text-ink">
+                    ${FIELD_LIMITS.residentialPerJobFee}
+                    <span className="font-sans text-sm font-medium tracking-normal text-ink-muted">
+                      {' '}flat / booking
+                    </span>
+                  </p>
+                  <ul className="flex flex-wrap gap-2 text-sm text-ink-secondary border-t border-line-soft pt-5">
+                    <li className="inline-flex items-center gap-1.5 rounded-full bg-surface-subtle/70 px-3 py-1.5">
+                      <Check className="w-4 h-4 text-accent shrink-0" aria-hidden="true" />
+                      <span>Any size clean</span>
+                    </li>
+                    <li className="inline-flex items-center gap-1.5 rounded-full bg-surface-subtle/70 px-3 py-1.5">
+                      <Check className="w-4 h-4 text-accent shrink-0" aria-hidden="true" />
+                      <span>No commitment</span>
+                    </li>
+                  </ul>
+                </>
+              ) : (
+                <>
+                  <p className="text-sm text-ink-muted">Unlimited $0-fee bookings, one monthly price.</p>
+                  <p className="linx-kpi text-5xl font-semibold text-ink">
+                    ${FIELD_LIMITS.residentialHomePassMonthly}
+                    <span className="font-sans text-sm font-medium tracking-normal text-ink-muted">
+                      {' '}/ month
+                    </span>
+                  </p>
+                  <ul className="flex flex-wrap gap-2 text-sm text-ink-secondary border-t border-line-soft pt-5">
+                    <li className="inline-flex items-center gap-1.5 rounded-full bg-surface-subtle/70 px-3 py-1.5">
+                      <Check className="w-4 h-4 text-accent shrink-0" aria-hidden="true" />
+                      <span>$0 booking fees</span>
+                    </li>
+                    <li className="inline-flex items-center gap-1.5 rounded-full bg-surface-subtle/70 px-3 py-1.5">
+                      <Check className="w-4 h-4 text-accent shrink-0" aria-hidden="true" />
+                      <span>Best for weekly or biweekly</span>
+                    </li>
+                    <li className="inline-flex items-center gap-1.5 rounded-full bg-surface-subtle/70 px-3 py-1.5">
+                      <Check className="w-4 h-4 text-accent shrink-0" aria-hidden="true" />
+                      <span>Cancel anytime</span>
+                    </li>
+                  </ul>
+                </>
+              )}
             </div>
             <button
               type="button"
@@ -842,6 +895,39 @@ export function LandingOverview({
             <p className="text-ink-secondary">
               Cleaners keep {100 - FIELD_LIMITS.flatCleanerFeePct}% of every job. Stripe pays out within 2 business days after the clean is marked done — no invoicing, no chasing payments.
             </p>
+          </div>
+        </div>
+
+        {/* How LINX compares */}
+        <div className="max-w-[860px] mx-auto mt-6 rounded-3xl bg-glass backdrop-blur-2xl border border-white/90 dark:border-white/10 p-6 sm:p-8 space-y-5">
+          <h3 className="font-display text-lg font-extrabold text-ink">How LINX compares</h3>
+          <div className="overflow-x-auto -mx-2">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="border-b border-line-soft">
+                  <th className="text-left py-2 px-2 font-medium text-ink-muted">&nbsp;</th>
+                  <th className="text-center py-2 px-2 font-bold text-accent">LINX</th>
+                  <th className="text-center py-2 px-2 font-medium text-ink-muted">Traditional agencies</th>
+                  <th className="text-center py-2 px-2 font-medium text-ink-muted">Other platforms</th>
+                </tr>
+              </thead>
+              <tbody className="text-ink-secondary">
+                {[
+                  ['Home booking fee', `$${FIELD_LIMITS.residentialPerJobFee} flat`, '20–30% markup', '$15–25/booking'],
+                  ['STR subscription', `$${FIELD_LIMITS.strMonthlyFeePerProperty}/property/mo`, '$200+/month', '$29–49/property'],
+                  ['Cleaner fee', `${FIELD_LIMITS.flatCleanerFeePct}%`, '40–50% taken', '20–30%'],
+                  ['Calendar sync', 'Included', 'Usually extra', 'Some plans'],
+                  ['ID verification', 'Included', 'Varies', 'Varies'],
+                ].map(([label, linx, trad, other]) => (
+                  <tr key={label} className="border-b border-line-soft/50">
+                    <td className="py-2.5 px-2 font-medium text-ink">{label}</td>
+                    <td className="py-2.5 px-2 text-center font-semibold text-accent">{linx}</td>
+                    <td className="py-2.5 px-2 text-center">{trad}</td>
+                    <td className="py-2.5 px-2 text-center">{other}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
         </div>
 
