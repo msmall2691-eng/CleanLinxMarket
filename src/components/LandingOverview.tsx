@@ -81,7 +81,7 @@ const TRUST_POINTS = [
   { icon: IdShieldIcon, title: 'ID checked before booking', detail: 'Cleaners need an approved government ID' },
   { icon: CardPayoutIcon, title: 'Payments through Stripe', detail: 'Card checkout and cleaner payouts' },
   { icon: DoorKeyIcon, title: 'Door codes stay private', detail: 'Shared only with the cleaner you hire' },
-  { icon: TownPinIcon, title: 'Any US town', detail: 'See who is close to you' },
+  { icon: TownPinIcon, title: 'Across New England', detail: 'See who cleans near you' },
 ] as const;
 
 // Home page feature tiles. Each one is a working part of the app today.
@@ -139,6 +139,13 @@ function WorkspacePreview({ onAskLinx }: { onAskLinx: () => void }) {
             ))}
           </div>
         </div>
+        <div className="hidden sm:flex items-center justify-between px-5 py-2 text-[11px] font-semibold uppercase tracking-wider text-ink-muted border-b border-line-soft">
+          <span>Property</span>
+          <div className="flex items-center gap-4">
+            <span className="w-16 text-right">Date</span>
+            <span className="w-28 text-right">{role === 'host' ? 'Status' : 'Payout'}</span>
+          </div>
+        </div>
         <ul className="divide-y divide-line">
           {rows.map((row) => (
             <li key={row.name} className="flex items-center justify-between px-5 py-3.5">
@@ -151,8 +158,8 @@ function WorkspacePreview({ onAskLinx }: { onAskLinx: () => void }) {
                 </span>
               </div>
               <div className="flex items-center gap-4 text-sm">
-                <span className="text-ink-secondary hidden sm:inline">{row.date}</span>
-                <span className={`font-semibold ${
+                <span className="text-ink-secondary hidden sm:inline w-16 text-right">{row.date}</span>
+                <span className={`font-semibold w-28 text-right ${
                   row.status === 'Claimed' || row.status.includes('take-home')
                     ? 'text-green-600 dark:text-green-400'
                     : row.status === 'Claim it'
@@ -167,10 +174,12 @@ function WorkspacePreview({ onAskLinx }: { onAskLinx: () => void }) {
             </li>
           ))}
         </ul>
-        <button type="button" onClick={onAskLinx} className="w-full px-5 py-3 border-t border-line flex items-center gap-2 text-sm text-accent font-semibold hover:bg-accent-soft/30 transition-colors cursor-pointer">
-          <MessageCircle className="w-4 h-4" />
-          Ask LINX — &ldquo;{role === 'host' ? 'Find me a backup cleaner' : 'Show jobs within 10 miles'}&rdquo;
-        </button>
+        <div className="px-5 py-3 border-t border-line flex items-center gap-2">
+          <button type="button" onClick={onAskLinx} className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-accent-soft text-accent text-sm font-semibold hover:bg-accent-soft/60 transition-colors cursor-pointer">
+            <MessageCircle className="w-4 h-4" />
+            {role === 'host' ? 'Find me a backup cleaner' : 'Show jobs within 10 miles'}
+          </button>
+        </div>
       </div>
     </section>
   );
