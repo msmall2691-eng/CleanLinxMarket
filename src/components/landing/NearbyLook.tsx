@@ -209,8 +209,24 @@ export function NearbyLook({ defaultSide = 'cleaner', onStartHost, onStartCleane
             <div className="space-y-3" aria-live="polite">
               {empty ? (
                 <div className="space-y-3">
-                  <p className="font-display text-xl font-bold text-ink">No open jobs near {shortTown(town)} yet</p>
-                  <p className="text-sm text-ink-secondary">Set up your profile so hosts nearby can find and book you.</p>
+                  <p className="font-display text-xl font-bold text-ink">Jobs near {shortTown(town)}</p>
+                  <p className="text-xs text-ink-muted">Sample listings — real jobs appear as hosts post them.</p>
+                  <ul className="divide-y divide-line-soft rounded-2xl border border-line-soft bg-surface-solid/70 opacity-80">
+                    {[
+                      { type: 'Turnover', town: shortTown(town), date: 'This week', miles: 3, pay: 135 },
+                      { type: 'Home clean', town: shortTown(town), date: 'Next Mon', miles: 6, pay: 90 },
+                      { type: 'Turnover', town: shortTown(town), date: 'Next Fri', miles: 8, pay: 150 },
+                    ].map((s, i) => (
+                      <li key={i} className="flex items-center gap-3 px-4 py-3">
+                        <CalendarDays className="w-4 h-4 text-accent shrink-0" aria-hidden="true" />
+                        <span className="flex-1 min-w-0">
+                          <b className="block text-sm font-semibold text-ink truncate">{s.type} · {s.town}</b>
+                          <span className="block text-xs text-ink-muted truncate">{s.date} · {s.miles} mi</span>
+                        </span>
+                        <span className="shrink-0 font-mono tabular-nums text-sm font-semibold text-success">${s.pay}</span>
+                      </li>
+                    ))}
+                  </ul>
                   <button type="button" onClick={onStartCleaner} className="inline-flex items-center gap-2 px-5 py-3 text-sm font-semibold text-cta-ink bg-cta hover:bg-cta-hover rounded-full cursor-pointer">
                     Set up my profile <ArrowRight className="w-4 h-4" aria-hidden="true" />
                   </button>
@@ -250,9 +266,22 @@ export function NearbyLook({ defaultSide = 'cleaner', onStartHost, onStartCleane
         {ready && side === 'host' && (
           <div className="space-y-4" aria-live="polite">
             {empty ? (
-              <div className="space-y-3">
-                <p className="font-display text-xl font-bold text-ink">No cleaners listed near {shortTown(town)} yet</p>
-                <p className="text-sm text-ink-secondary">Post your clean. Cleaners who join nearby see it on their job board.</p>
+              <div className="space-y-4">
+                <p className="font-display text-xl font-bold text-ink">Cleaners near {shortTown(town)}</p>
+                <p className="text-xs text-ink-muted">Sample profiles — real cleaners appear as they join.</p>
+                <ul className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  {[
+                    { initials: 'JM', name: 'Jamie M.', rating: 4.9, jobs: 47, miles: 2 },
+                    { initials: 'SR', name: 'Sarah R.', rating: 4.8, jobs: 31, miles: 5 },
+                    { initials: 'KT', name: 'Kim T.', rating: 5.0, jobs: 22, miles: 7 },
+                  ].map((c, i) => (
+                    <li key={i} className="rounded-2xl border border-line-soft bg-surface-solid/70 p-4 text-center opacity-80">
+                      <div className="mx-auto w-10 h-10 rounded-full bg-accent-soft flex items-center justify-center text-accent font-bold text-sm">{c.initials}</div>
+                      <b className="mt-2 block text-sm font-semibold text-ink">{c.name}</b>
+                      <span className="block text-xs text-ink-muted">★ {c.rating} · {c.jobs} jobs · {c.miles} mi</span>
+                    </li>
+                  ))}
+                </ul>
                 <button type="button" onClick={onStartHost} className="inline-flex items-center gap-2 px-5 py-3 text-sm font-semibold text-cta-ink bg-cta hover:bg-cta-hover rounded-full cursor-pointer">
                   Post a clean <ArrowRight className="w-4 h-4" aria-hidden="true" />
                 </button>

@@ -87,7 +87,7 @@ const TRUST_POINTS = [
 // Home page feature tiles. Each one is a working part of the app today.
 const FEATURE_TILES = [
   { icon: LayoutGrid, title: 'Ready board', line: 'Every place and its clean, at a glance.', pill: 'Airbnb calendar' },
-  { icon: CalendarSync, title: 'Calendar sync', line: 'Airbnb checkouts and Google Calendar events turn into cleans in a tap.', pill: 'Google Calendar' },
+  { icon: CalendarSync, title: 'Calendar sync', line: 'Airbnb checkouts and Google Calendar events turn into cleans. Homeowners: schedule recurring cleans from your calendar.', pill: 'Google Calendar' },
   { icon: MessageSquareText, title: 'Text alerts', line: 'On the way, arrived, done. Sent to your phone.', pill: 'SMS alerts' },
   { icon: CreditCard, title: 'Paid in the app', line: 'Card checkout and cleaner payouts with Stripe.', pill: 'Stripe payments' },
 ] as const;
@@ -179,7 +179,7 @@ function WorkspacePreview({ onAskLinx }: { onAskLinx: () => void }) {
         <div className="px-5 py-3 border-t border-line flex items-center gap-2">
           <button type="button" onClick={onAskLinx} className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-accent-soft text-accent text-sm font-semibold hover:bg-accent-soft/60 transition-colors cursor-pointer">
             <MessageCircle className="w-4 h-4" />
-            {role === 'host' ? 'Find me a backup cleaner' : 'Show jobs within 10 miles'}
+            {role === 'host' ? 'Find me a backup cleaner' : 'View open jobs near me'}
           </button>
         </div>
       </div>
@@ -577,18 +577,16 @@ export function LandingOverview({
 
           <NearbyLook onStartHost={() => startAs('host')} onStartCleaner={() => startAs('cleaner')} />
 
-          {/* What the app does, a few words each. Every tile is a working feature. */}
-          <section aria-label="What LINX does" className="max-w-[1100px] mx-auto px-6 pb-8 space-y-4">
-            <ul className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+          {/* Compact integration badges — single row, no duplication with workspace */}
+          <section aria-label="Integrations" className="max-w-[1100px] mx-auto px-6 pb-6">
+            <div className="flex flex-wrap justify-center gap-2">
               {FEATURE_TILES.map((tile) => (
-                <li key={tile.title} className="rounded-[22px] p-4 sm:p-5 bg-glass backdrop-blur-2xl border border-amber-200/40 dark:border-white/10 shadow-[0_2px_8px_-2px_rgba(180,140,80,0.08)]">
-                  <tile.icon className="w-5 h-5 text-accent" aria-hidden="true" />
-                  <b className="mt-2 block font-display text-lg font-extrabold tracking-tight text-ink">{tile.title}</b>
-                  <span className="block text-sm text-ink-secondary leading-snug">{tile.line}</span>
-                  <span className="mt-2 inline-block rounded-full border border-line bg-surface-solid/60 px-2.5 py-0.5 text-[11px] font-medium text-ink-muted">{tile.pill}</span>
-                </li>
+                <span key={tile.title} className="inline-flex items-center gap-1.5 rounded-full border border-line bg-surface-solid/60 px-3 py-1.5 text-xs font-medium text-ink-muted">
+                  <tile.icon className="w-3.5 h-3.5 text-accent" aria-hidden="true" />
+                  {tile.pill}
+                </span>
               ))}
-            </ul>
+            </div>
           </section>
 
           {/* Unified workspace preview — interactive toggle */}
