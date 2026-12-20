@@ -74,7 +74,8 @@ export function NearbyLook({ defaultSide = 'cleaner', onStartHost, onStartCleane
   const [side, setSide] = useState<Side>(() =>
     stored === 'host' || stored === 'all' || stored === 'home' ? stored : defaultSide,
   );
-  const [town, setTown] = useState<string>(() => readStored(TOWN_KEY));
+  const defaultTown = readStored(TOWN_KEY) || 'Saco, ME';
+  const [town, setTown] = useState<string>(defaultTown);
   const [data, setData] = useState<NearbyResponse | null>(null);
   const [loading, setLoading] = useState(false);
   const [showHostMap, setShowHostMap] = useState(false);

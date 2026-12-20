@@ -86,10 +86,10 @@ const TRUST_POINTS = [
 
 // Home page feature tiles. Each one is a working part of the app today.
 const FEATURE_TILES = [
-  { icon: LayoutGrid, title: 'Ready board', line: 'Every place and its clean, at a glance.' },
-  { icon: CalendarSync, title: 'Calendar sync', line: 'Airbnb checkouts turn into cleans in a tap.' },
-  { icon: MessageSquareText, title: 'Text alerts', line: 'On the way, arrived, done. Sent to your phone.' },
-  { icon: CreditCard, title: 'Paid in the app', line: 'Card checkout and cleaner payouts with Stripe.' },
+  { icon: LayoutGrid, title: 'Ready board', line: 'Every place and its clean, at a glance.', pill: 'Airbnb calendar' },
+  { icon: CalendarSync, title: 'Calendar sync', line: 'Airbnb checkouts and Google Calendar events turn into cleans in a tap.', pill: 'Google Calendar' },
+  { icon: MessageSquareText, title: 'Text alerts', line: 'On the way, arrived, done. Sent to your phone.', pill: 'SMS alerts' },
+  { icon: CreditCard, title: 'Paid in the app', line: 'Card checkout and cleaner payouts with Stripe.', pill: 'Stripe payments' },
 ] as const;
 
 interface LandingOverviewProps {
@@ -122,7 +122,7 @@ function WorkspacePreview({ onAskLinx }: { onAskLinx: () => void }) {
   const rows = role === 'host' ? HOST_ROWS : CLEANER_ROWS;
   return (
     <section aria-label="Your workspace" className="max-w-[860px] mx-auto px-6 py-6">
-      <div className="rounded-3xl bg-glass backdrop-blur-2xl border border-white/90 dark:border-white/10 shadow-[0_30px_60px_-36px_rgba(15,23,32,0.4)] overflow-hidden">
+      <div className="rounded-3xl bg-glass backdrop-blur-2xl border border-amber-200/50 dark:border-white/10 shadow-[0_30px_60px_-36px_rgba(15,23,32,0.4)] overflow-hidden">
         <div className="flex items-center justify-between px-5 py-3 border-b border-line">
           <h2 className="font-display text-base font-bold text-ink">Your LINX workspace</h2>
           <div className="inline-flex rounded-full bg-surface-muted p-0.5 text-xs font-semibold">
@@ -152,7 +152,7 @@ function WorkspacePreview({ onAskLinx }: { onAskLinx: () => void }) {
               <div className="flex items-center gap-3 min-w-0">
                 <span className="font-semibold text-sm text-ink truncate">{row.name}</span>
                 <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold ${
-                  row.accent ? 'bg-accent-soft text-accent' : 'bg-surface-muted text-ink-secondary'
+                  row.accent ? 'bg-accent-soft text-accent' : 'bg-slate-100 text-slate-600 dark:bg-slate-700 dark:text-slate-300'
                 }`}>
                   {row.tag}
                 </span>
@@ -165,8 +165,10 @@ function WorkspacePreview({ onAskLinx }: { onAskLinx: () => void }) {
                     : row.status === 'Claim it'
                       ? 'text-accent'
                       : row.status === 'Open'
-                        ? 'text-amber-600 dark:text-amber-400'
-                        : 'text-ink-secondary'
+                        ? 'text-amber-700 dark:text-amber-300'
+                        : row.status === 'Backup queued'
+                          ? 'text-slate-600 dark:text-slate-300'
+                          : 'text-ink-secondary'
                 }`}>
                   {row.status}
                 </span>
@@ -579,21 +581,14 @@ export function LandingOverview({
           <section aria-label="What LINX does" className="max-w-[1100px] mx-auto px-6 pb-8 space-y-4">
             <ul className="grid grid-cols-2 lg:grid-cols-4 gap-3">
               {FEATURE_TILES.map((tile) => (
-                <li key={tile.title} className="rounded-[22px] p-4 sm:p-5 bg-glass backdrop-blur-2xl border border-white/90 dark:border-white/10">
+                <li key={tile.title} className="rounded-[22px] p-4 sm:p-5 bg-glass backdrop-blur-2xl border border-amber-200/40 dark:border-white/10 shadow-[0_2px_8px_-2px_rgba(180,140,80,0.08)]">
                   <tile.icon className="w-5 h-5 text-accent" aria-hidden="true" />
                   <b className="mt-2 block font-display text-lg font-extrabold tracking-tight text-ink">{tile.title}</b>
                   <span className="block text-sm text-ink-secondary leading-snug">{tile.line}</span>
+                  <span className="mt-2 inline-block rounded-full border border-line bg-surface-solid/60 px-2.5 py-0.5 text-[11px] font-medium text-ink-muted">{tile.pill}</span>
                 </li>
               ))}
             </ul>
-            <p className="flex flex-wrap items-center justify-center gap-2 text-xs text-ink-muted">
-              <span className="font-semibold">Works with</span>
-              {['Airbnb calendar', 'Google Calendar', 'Stripe payments', 'Text alerts'].map((name) => (
-                <span key={name} className="rounded-full border border-line bg-surface-solid/60 px-3 py-1 font-medium text-ink-secondary">
-                  {name}
-                </span>
-              ))}
-            </p>
           </section>
 
           {/* Unified workspace preview — interactive toggle */}
