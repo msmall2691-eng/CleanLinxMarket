@@ -527,11 +527,12 @@ export function LandingOverview({
           <p className="text-[15px] text-ink-secondary">
             A flat fee per booking or an optional monthly plan, and no hidden agency markups.
           </p>
-          <div className="flex items-center justify-center gap-1 rounded-full bg-surface-subtle p-1 w-fit mx-auto">
+          <div role="group" aria-label="Filter pricing by audience" className="flex items-center justify-center gap-1 rounded-full bg-surface-subtle p-1 w-fit mx-auto">
             {(['all', 'host', 'cleaner'] as const).map((v) => (
               <button
                 key={v}
                 type="button"
+                aria-pressed={pricingAudience === v}
                 onClick={() => setPricingAudience(v)}
                 className={`px-4 py-1.5 text-sm font-medium rounded-full transition-colors cursor-pointer ${
                   pricingAudience === v
