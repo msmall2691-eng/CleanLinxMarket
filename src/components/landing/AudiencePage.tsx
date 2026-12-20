@@ -31,11 +31,11 @@ interface Feature {
 
 const HOST_FEATURES: Feature[] = [
   { key: 'find', icon: Search, chip: 'Find cleaners', title: 'Find a cleaner nearby.', tags: ['ID-checked', 'Ratings', 'Book in a tap'] },
-  { key: 'ready', icon: LayoutGrid, chip: 'Ready board', title: 'Every rental, at a glance.', tags: ['Ready', 'Cleaning', 'Up next'] },
+  { key: 'ready', icon: LayoutGrid, chip: 'Ready board', title: 'Every job, at a glance.', tags: ['Ready', 'Cleaning', 'Up next'] },
   { key: 'report', icon: ClipboardCheck, chip: 'Report card', title: 'Proof of every clean.', tags: ['Photos', 'Rooms', 'Running low'] },
-  { key: 'backup', icon: Users, chip: 'Backups', title: 'Never left without a cleaner.', tags: ['Declines pass on', 'Automatic'] },
+  { key: 'backup', icon: Users, chip: 'Backups', title: 'Never left without a cleaner.', tags: ['Declines pass on', 'Automatic', 'Door codes after hire'] },
   { key: 'sync', icon: CalendarDays, chip: 'Calendar sync', title: 'Checkouts book the clean.', tags: ['Airbnb', 'VRBO', 'iCal'] },
-  { key: 'ask', icon: MessageCircle, chip: 'Quick ask', title: 'Just ask.', tags: ['Ready times', 'Supplies', 'Any rental'] },
+  { key: 'ask', icon: MessageCircle, chip: 'Quick ask', title: 'Just ask.', tags: ['Ready times', 'Supplies', 'Any job'] },
 ];
 
 const CLEANER_FEATURES: Feature[] = [
@@ -77,7 +77,7 @@ export function AudiencePage({ kind, startLabel, onStart, onOpenOther }: Audienc
         </h1>
         <p className="mx-auto mt-4 max-w-[30rem] text-base sm:text-lg text-ink-secondary">
           {isHosts
-            ? 'Book a cleaner and watch every rental from your phone.'
+            ? 'Book a cleaner for your rental turnover or your home — manage every job from your phone.'
             : 'Open jobs come first. Claim one, see the house, get paid in the app.'}
         </p>
         <button
@@ -195,27 +195,27 @@ export function AudiencePage({ kind, startLabel, onStart, onOpenOther }: Audienc
         aria-label={isHosts ? 'Host features' : 'Cleaner features'}
         className="sticky top-14 z-20 border-y border-line-soft bg-glass backdrop-blur-2xl"
       >
-        <div className="max-w-[1160px] mx-auto flex gap-2.5 overflow-x-auto px-6 py-3 sm:justify-center [scrollbar-width:none]">
+        <div className="max-w-[960px] mx-auto flex gap-2 overflow-x-auto px-6 py-2 sm:justify-center [scrollbar-width:none]">
           {features.map((f) => (
             <a
               key={f.key}
               href={`#${f.key}`}
-              className="inline-flex shrink-0 items-center gap-2 rounded-full border border-line bg-surface-solid/80 px-4 py-2 text-sm font-semibold text-ink transition-colors hover:border-accent hover:text-accent"
+              className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-line bg-surface-solid/80 px-3 py-1.5 text-xs font-semibold text-ink transition-colors hover:border-accent hover:text-accent"
             >
-              <f.icon className="h-4 w-4 text-accent" aria-hidden="true" />
+              <f.icon className="h-3.5 w-3.5 text-accent" aria-hidden="true" />
               {f.chip}
             </a>
           ))}
         </div>
       </nav>
 
-      <div className="max-w-[1060px] mx-auto px-6">
+      <div className="max-w-[960px] mx-auto px-6">
         {features.map((f, i) => (
           <section
             key={f.key}
             id={f.key}
             aria-labelledby={`${f.key}-title`}
-            className="grid grid-cols-1 items-center gap-8 py-12 text-center sm:py-16 md:grid-cols-2 md:gap-12 md:text-left scroll-mt-32"
+            className="grid grid-cols-1 items-center gap-6 py-10 text-center sm:py-12 md:grid-cols-[1fr_auto] md:gap-10 md:text-left scroll-mt-32"
           >
             <div className={i % 2 === 1 ? 'md:order-2' : ''}>
               <span className="mb-4 inline-grid h-12 w-12 place-items-center rounded-2xl bg-accent-soft text-accent">
@@ -223,7 +223,7 @@ export function AudiencePage({ kind, startLabel, onStart, onOpenOther }: Audienc
               </span>
               <h2
                 id={`${f.key}-title`}
-                className="font-display text-[clamp(2rem,4.4vw,3.2rem)] font-extrabold leading-none tracking-tight text-ink"
+                className="font-display text-[clamp(1.8rem,4vw,2.8rem)] font-extrabold leading-none tracking-tight text-ink"
               >
                 {f.title}
               </h2>
@@ -238,7 +238,7 @@ export function AudiencePage({ kind, startLabel, onStart, onOpenOther }: Audienc
                 ))}
               </ul>
             </div>
-            <div className="flex justify-center">
+            <div className="flex justify-center md:w-[260px] shrink-0">
               <PhoneFrame screen={f.key} floating />
             </div>
           </section>
