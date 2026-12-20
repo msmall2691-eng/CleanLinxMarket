@@ -15,6 +15,7 @@ import {
   Sparkles,
   Users,
   Wallet,
+  Calculator,
 } from 'lucide-react';
 import { PhoneFrame, type AppScreenKey } from './AppScreens';
 import { FIELD_LIMITS } from '../../types/linx';
@@ -40,7 +41,10 @@ const HOST_FEATURES: Feature[] = [
 
 const CLEANER_FEATURES: Feature[] = [
   { key: 'jobs', icon: Home, chip: 'Job board', title: 'Open jobs, first thing you see.', tags: ['House photo', 'Take-home pay', 'Claim in a tap'] },
+  { key: 'verify', icon: Shield, chip: 'Verified profile', title: 'Verify once, work anywhere.', tags: ['Government ID', 'One-time check', 'Trust badge'] },
+  { key: 'ask', icon: MessageCircle, chip: 'Messaging', title: 'Coordinate with one tap.', tags: ['Ready times', 'Door codes', 'Quick prompts'] },
   { key: 'sched', icon: CalendarDays, chip: 'My schedule', title: 'Your week, lined up.', tags: ['Times', 'Towns', 'Next guest in'] },
+  { key: 'report', icon: ClipboardCheck, chip: 'Clean report', title: 'Show your work.', tags: ['Room photos', 'Before & after', 'Build your rep'] },
   { key: 'pay', icon: Wallet, chip: 'Payouts', title: 'Paid through Stripe.', tags: ['Direct deposit', 'No invoices'] },
 ];
 
@@ -60,6 +64,11 @@ export function AudiencePage({ kind, startLabel, onStart, onOpenOther }: Audienc
   const StartIcon = isHosts ? Search : Sparkles;
   const [hostCleanType, setHostCleanType] = useState<HostCleanType>('turnover');
   const cleanerKeepPct = 100 - FIELD_LIMITS.flatCleanerFeePct;
+  const [cleanRate, setCleanRate] = useState(150);
+  const [jobsPerWeek, setJobsPerWeek] = useState(5);
+  const weeklyGross = cleanRate * jobsPerWeek;
+  const weeklyTakeHome = Math.round(weeklyGross * (cleanerKeepPct / 100));
+  const monthlyTakeHome = weeklyTakeHome * 4;
 
   return (
     <>
@@ -185,6 +194,66 @@ export function AudiencePage({ kind, startLabel, onStart, onOpenOther }: Audienc
               <div className="flex items-start gap-2 text-ink-secondary">
                 <Check className="w-4 h-4 text-accent shrink-0 mt-0.5" aria-hidden="true" />
                 <span>All tips are yours — 100%</span>
+              </div>
+            </div>
+          </div>
+        </section>
+      )}
+
+      {/* Cleaners: Earnings calculator */}
+      {!isHosts && (
+        <section className="max-w-[860px] mx-auto px-6 pb-8">
+          <div className="rounded-3xl bg-glass backdrop-blur-2xl border border-white/90 dark:border-white/10 p-6 sm:p-8">
+            <div className="flex items-center gap-3 mb-6">
+              <Calculator className="w-5 h-5 text-accent" aria-hidden="true" />
+              <h2 className="font-display text-lg font-extrabold text-ink">See what you'd earn</h2>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
+              <div className="space-y-4">
+                <label className="block">
+                  <span className="text-sm font-semibold text-ink">Average clean rate</span>
+                  <div className="mt-1 flex items-center gap-3">
+                    <span className="text-sm text-ink-muted">$100</span>
+                    <input
+                      type="range"
+                      min={100}
+                      max={500}
+                      step={10}
+                      value={cleanRate}
+                      onChange={(e) => setCleanRate(Number(e.target.value))}
+                      className="flex-1 accent-accent"
+                    />
+                    <span className="text-sm text-ink-muted">$500</span>
+                  </div>
+                  <span className="block mt-1 text-center text-2xl font-display font-extrabold text-ink">${cleanRate}</span>
+                </label>
+                <label className="block">
+                  <span className="text-sm font-semibold text-ink">Jobs per week</span>
+                  <div className="mt-1 flex items-center gap-3">
+                    <span className="text-sm text-ink-muted">1</span>
+                    <input
+                      type="range"
+                      min={1}
+                      max={20}
+                      step={1}
+                      value={jobsPerWeek}
+                      onChange={(e) => setJobsPerWeek(Number(e.target.value))}
+                      className="flex-1 accent-accent"
+                    />
+                    <span className="text-sm text-ink-muted">20</span>
+                  </div>
+                  <span className="block mt-1 text-center text-2xl font-display font-extrabold text-ink">{jobsPerWeek}</span>
+                </label>
+              </div>
+              <div className="flex flex-col items-center justify-center rounded-2xl bg-surface-muted p-6 text-center">
+                <small className="text-xs text-ink-muted uppercase tracking-wide">Your take-home</small>
+                <b className="block mt-2 font-display text-4xl tracking-tight text-ink">${weeklyTakeHome.toLocaleString()}</b>
+                <span className="text-sm text-ink-secondary">per week</span>
+                <div className="mt-3 pt-3 border-t border-line-soft w-full">
+                  <b className="font-display text-2xl text-ink">${monthlyTakeHome.toLocaleString()}</b>
+                  <span className="text-sm text-ink-secondary"> / month</span>
+                </div>
+                <p className="mt-3 text-xs text-ink-muted">You keep {cleanerKeepPct}% — LINX takes just {FIELD_LIMITS.flatCleanerFeePct}%</p>
               </div>
             </div>
           </div>

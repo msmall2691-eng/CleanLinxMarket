@@ -16,7 +16,8 @@ export type AppScreenKey =
   | 'ask'
   | 'jobs'
   | 'sched'
-  | 'pay';
+  | 'pay'
+  | 'verify';
 
 type Tone = 'ok' | 'live' | 'warn' | 'mute';
 
@@ -331,6 +332,29 @@ function PayScreen() {
   );
 }
 
+function VerifyScreen() {
+  return (
+    <>
+      <Bar title="Verification" tag="ID check" />
+      <div className="rounded-2xl border border-line bg-surface-solid p-3 text-center space-y-1">
+        <span className="inline-grid place-items-center w-10 h-10 rounded-full bg-success-soft text-success text-lg">✓</span>
+        <b className="block text-sm text-ink">Identity verified</b>
+        <small className="text-[11px] text-ink-muted">Government ID confirmed</small>
+      </div>
+      {[
+        ['Photo ID', 'Approved'],
+        ['Background', 'Clear'],
+        ['Trust badge', 'Active'],
+      ].map(([label, status]) => (
+        <Row key={label} slim>
+          <span className="flex-1 text-ink">{label}</span>
+          <Chip tone="ok">{status}</Chip>
+        </Row>
+      ))}
+    </>
+  );
+}
+
 const SCREENS: Record<AppScreenKey, () => ReactNode> = {
   find: FindScreen,
   ready: ReadyScreen,
@@ -341,6 +365,7 @@ const SCREENS: Record<AppScreenKey, () => ReactNode> = {
   jobs: JobsScreen,
   sched: SchedScreen,
   pay: PayScreen,
+  verify: VerifyScreen,
 };
 
 /** The inside of one screen: a short column of sample rows. */
