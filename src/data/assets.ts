@@ -1,4 +1,5 @@
-import heroCottageImg from '../assets/images/hero_maine_cottage_1796825714085.jpg';
+import heroCottage800 from '../assets/images/web/hero-cottage-800.webp';
+import heroCottage1200 from '../assets/images/web/hero-cottage-1200.webp';
 import lighthouse800 from '../assets/images/web/coastal-lighthouse-800.webp';
 import lighthouse1200 from '../assets/images/web/coastal-lighthouse-1200.webp';
 import kitchen800 from '../assets/images/web/room-kitchen-800.webp';
@@ -24,6 +25,7 @@ function photo(small: string, large: string): ResponsivePhoto {
 
 /** Compressed landing page photos (WebP, 800px and 1200px wide). */
 export const PHOTOS = {
+  heroCottage: photo(heroCottage800, heroCottage1200),
   coastalLighthouse: photo(lighthouse800, lighthouse1200),
   roomKitchen: photo(kitchen800, kitchen1200),
   roomLiving: photo(living800, living1200),
@@ -32,7 +34,7 @@ export const PHOTOS = {
 } as const;
 
 export const ASSETS = {
-  heroCottage: heroCottageImg,
+  heroCottage: heroCottage1200,
   coastalLighthouse: lighthouse1200,
   // Portraits keep their original paths: cleaner profiles may have saved these URLs.
   marenPortrait: '/src/assets/images/cleaner_maren_portrait_1796825715236.jpg',
