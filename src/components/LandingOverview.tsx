@@ -985,7 +985,7 @@ export function LandingOverview({
         </div>
       </footer>
 
-      {/* Phones only: one Get started button that stays at the bottom after the hero */}
+      {/* Phones only: dual CTA bar for both audiences */}
       <div
         className={`sm:hidden fixed inset-x-0 bottom-0 z-30 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] bg-glass backdrop-blur-2xl border-t border-line-soft transition-transform duration-300 motion-reduce:transition-none ${
           showPhoneBar && !mobileMenuOpen ? 'translate-y-0' : 'translate-y-full'
@@ -993,14 +993,22 @@ export function LandingOverview({
         aria-hidden={!showPhoneBar || mobileMenuOpen}
         inert={!showPhoneBar || mobileMenuOpen ? true : undefined}
       >
-        <button
-          type="button"
-          onClick={() => startAs('host')}
-          className="w-full inline-flex items-center justify-center gap-2 min-h-12 rounded-full bg-cta text-cta-ink text-sm font-semibold linx-cta-glow active:scale-[0.98] transition-transform cursor-pointer"
-        >
-          {isSignedIn ? 'Find a cleaner' : 'I need a cleaner'}
-          <ArrowRight className="w-4 h-4" aria-hidden="true" />
-        </button>
+        <div className="flex gap-2">
+          <button
+            type="button"
+            onClick={() => startAs('host')}
+            className="flex-1 inline-flex items-center justify-center gap-1.5 min-h-12 rounded-full bg-cta text-cta-ink text-sm font-semibold linx-cta-glow active:scale-[0.98] transition-transform cursor-pointer"
+          >
+            Post a clean
+          </button>
+          <button
+            type="button"
+            onClick={() => startAs('cleaner')}
+            className="flex-1 inline-flex items-center justify-center gap-1.5 min-h-12 rounded-full bg-surface-solid text-ink text-sm font-semibold border border-line hover:border-accent active:scale-[0.98] transition-all cursor-pointer"
+          >
+            Claim a job
+          </button>
+        </div>
       </div>
 
       {legalModalTab && (
