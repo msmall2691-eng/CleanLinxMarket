@@ -71,7 +71,7 @@ const PAGE_DESCRIPTIONS: Record<LandingPage, string> = {
   home: 'LINX connects New England hosts and homeowners with ID-verified cleaners. Payments through Stripe, no hidden fees.',
   hosts: 'Find reliable, ID-verified cleaners for your rental or home. Post a job, compare rates, and book — all through LINX.',
   cleaners: 'Join LINX to find cleaning jobs near you. Set your own rates, get paid through Stripe, and build your client base.',
-  pricing: 'Transparent pricing for hosts and cleaners. No subscriptions, no hidden fees — just a simple service fee per booking.',
+  pricing: 'Transparent pricing for hosts and cleaners. Pay per booking or choose an optional monthly plan — no hidden fees.',
 };
 
 // Each claim here is backed by the app: ID approval is enforced before booking
@@ -139,7 +139,7 @@ function WorkspacePreview({ onAskLinx }: { onAskLinx: () => void }) {
             ))}
           </div>
         </div>
-        <div className="hidden sm:flex items-center justify-between px-5 py-2 text-[11px] font-semibold uppercase tracking-wider text-ink-muted border-b border-line-soft">
+        <div className="hidden sm:flex items-center justify-between px-5 py-2 text-xs font-semibold uppercase tracking-wider text-ink-muted border-b border-line-soft">
           <span>Property</span>
           <div className="flex items-center gap-4">
             <span className="w-16 text-right">Date</span>
@@ -151,7 +151,7 @@ function WorkspacePreview({ onAskLinx }: { onAskLinx: () => void }) {
             <li key={row.name} className="flex items-center justify-between px-5 py-3.5">
               <div className="flex items-center gap-3 min-w-0">
                 <span className="font-semibold text-sm text-ink truncate">{row.name}</span>
-                <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+                <span className={`shrink-0 rounded-full px-2.5 py-0.5 text-xs font-semibold ${
                   row.accent ? 'bg-accent-soft text-accent' : 'bg-slate-100 text-slate-600 dark:bg-slate-700 dark:text-slate-300'
                 }`}>
                   {row.tag}
@@ -651,6 +651,11 @@ export function LandingOverview({
           <p className="text-[15px] text-ink-secondary">
             A flat fee per booking or an optional monthly plan, and no hidden agency markups.
           </p>
+          <div className="text-sm text-ink-secondary space-y-1 mx-auto max-w-md">
+            <p><strong className="text-ink">Homeowners:</strong> ${FIELD_LIMITS.residentialPerJobFee}/booking, or ${FIELD_LIMITS.residentialHomePassMonthly}/mo for unlimited</p>
+            <p><strong className="text-ink">STR hosts:</strong> ${FIELD_LIMITS.strMonthlyFeePerProperty}/property/mo, $0 per booking</p>
+            <p><strong className="text-ink">Cleaners:</strong> Keep {100 - FIELD_LIMITS.flatCleanerFeePct}% of every job. 100% of tips.</p>
+          </div>
           <div role="group" aria-label="Filter pricing by audience" className="flex items-center justify-center gap-1 rounded-full bg-surface-subtle p-1 w-fit mx-auto">
             {(['all', 'host', 'cleaner'] as const).map((v) => (
               <button
@@ -763,7 +768,7 @@ export function LandingOverview({
               }
               className="w-full py-3 text-sm font-semibold text-ink bg-surface-solid border border-line hover:bg-cta hover:border-cta hover:text-cta-ink rounded-full transition-colors cursor-pointer"
             >
-              {isSignedIn ? 'Book a Home Clean' : 'Get Started'}
+              {isSignedIn ? 'Book a Home Clean' : 'Find a Cleaner'}
             </button>
           </div>
           )}
@@ -813,7 +818,7 @@ export function LandingOverview({
               }
               className="relative w-full py-3 text-sm font-semibold text-cta-ink bg-cta hover:bg-cta-hover rounded-full transition-colors cursor-pointer"
             >
-              {isSignedIn ? 'Set Up Rental Sync' : 'Get Started'}
+              {isSignedIn ? 'Set Up Rental Sync' : 'List Your Rental'}
             </button>
           </div>
           )}
@@ -864,7 +869,7 @@ export function LandingOverview({
               }
               className="w-full py-3 text-sm font-semibold text-ink bg-surface-solid border border-line hover:bg-cta hover:border-cta hover:text-cta-ink rounded-full transition-colors cursor-pointer"
             >
-              {isSignedIn ? 'Browse Open Jobs' : 'Get Started'}
+              {isSignedIn ? 'Browse Open Jobs' : 'Join as a Cleaner'}
             </button>
           </div>
           )}
@@ -906,9 +911,9 @@ export function LandingOverview({
               </thead>
               <tbody className="text-ink-secondary">
                 {[
-                  ['Home booking fee', `$${FIELD_LIMITS.residentialPerJobFee} flat`, '20–30% markup', '$15–25/booking'],
-                  ['STR subscription', `$${FIELD_LIMITS.strMonthlyFeePerProperty}/property/mo`, '$200+/month', '$29–49/property'],
-                  ['Cleaner fee', `${FIELD_LIMITS.flatCleanerFeePct}%`, '40–50% taken', '20–30%'],
+                  ['Home booking fee', `$${FIELD_LIMITS.residentialPerJobFee} flat`, 'Typically 20–30% markup', 'Typically $15–25/booking'],
+                  ['STR subscription', `$${FIELD_LIMITS.strMonthlyFeePerProperty}/property/mo`, 'Often $100+/month', 'Typically $29–49/property'],
+                  ['Cleaner fee', `${FIELD_LIMITS.flatCleanerFeePct}%`, 'Often 40–50%', 'Typically 20–30%'],
                   ['Calendar sync', 'Included', 'Usually extra', 'Some plans'],
                   ['ID verification', 'Included', 'Varies', 'Varies'],
                 ].map(([label, linx, trad, other]) => (
