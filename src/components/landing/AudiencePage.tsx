@@ -1,17 +1,23 @@
-import type { ComponentType } from 'react';
+import { useState, type ComponentType } from 'react';
 import {
   ArrowRight,
   CalendarDays,
+  Check,
   ClipboardCheck,
+  Clock,
+  DollarSign,
   Home,
   LayoutGrid,
+  MapPin,
   MessageCircle,
   Search,
+  Shield,
   Sparkles,
   Users,
   Wallet,
 } from 'lucide-react';
 import { PhoneFrame, type AppScreenKey } from './AppScreens';
+import { FIELD_LIMITS } from '../../types/linx';
 
 export type AudiencePageKind = 'hosts' | 'cleaners';
 
@@ -38,6 +44,8 @@ const CLEANER_FEATURES: Feature[] = [
   { key: 'pay', icon: Wallet, chip: 'Payouts', title: 'Paid through Stripe.', tags: ['Direct deposit', 'No invoices'] },
 ];
 
+type HostCleanType = 'turnover' | 'home';
+
 interface AudiencePageProps {
   kind: AudiencePageKind;
   startLabel: string;
@@ -50,6 +58,8 @@ export function AudiencePage({ kind, startLabel, onStart, onOpenOther }: Audienc
   const isHosts = kind === 'hosts';
   const features = isHosts ? HOST_FEATURES : CLEANER_FEATURES;
   const StartIcon = isHosts ? Search : Sparkles;
+  const [hostCleanType, setHostCleanType] = useState<HostCleanType>('turnover');
+  const cleanerKeepPct = 100 - FIELD_LIMITS.flatCleanerFeePct;
 
   return (
     <>
@@ -79,6 +89,107 @@ export function AudiencePage({ kind, startLabel, onStart, onOpenOther }: Audienc
           {startLabel}
         </button>
       </section>
+
+      {/* Hosts: Turnover vs Home clean selector */}
+      {isHosts && (
+        <section className="max-w-[860px] mx-auto px-6 pb-8">
+          <div className="rounded-3xl bg-glass backdrop-blur-2xl border border-white/90 dark:border-white/10 p-6 sm:p-8">
+            <div className="flex items-center justify-between mb-6">
+              <h2 className="font-display text-lg font-extrabold text-ink">What kind of clean?</h2>
+              <div className="inline-flex rounded-full bg-surface-muted p-0.5 text-xs font-semibold">
+                {([['turnover', 'Turnover'], ['home', 'Home clean']] as const).map(([value, label]) => (
+                  <button
+                    key={value}
+                    type="button"
+                    onClick={() => setHostCleanType(value)}
+                    aria-pressed={hostCleanType === value}
+                    className={`px-4 py-1.5 rounded-full transition-colors cursor-pointer ${
+                      hostCleanType === value ? 'bg-surface-solid text-ink shadow-2xs' : 'text-ink-muted hover:text-ink'
+                    }`}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </div>
+            {hostCleanType === 'turnover' ? (
+              <div className="space-y-4">
+                <p className="text-sm text-ink-secondary">Guest checking out? A turnover clean gets the place ready for the next arrival.</p>
+                <ul className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  {[
+                    'Airbnb & VRBO calendar sync',
+                    '$0 booking fees with subscription',
+                    `$${FIELD_LIMITS.strMonthlyFeePerProperty}/property/month`,
+                    'Backup cleaner queue included',
+                  ].map((item) => (
+                    <li key={item} className="flex items-start gap-2 text-sm text-ink-secondary">
+                      <Check className="w-4 h-4 text-accent shrink-0 mt-0.5" aria-hidden="true" />
+                      <span>{item}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ) : (
+              <div className="space-y-4">
+                <p className="text-sm text-ink-secondary">Need a one-time or recurring home clean? No subscription needed.</p>
+                <ul className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  {[
+                    `$${FIELD_LIMITS.residentialPerJobFee} flat fee per booking`,
+                    `Or $${FIELD_LIMITS.residentialHomePassMonthly}/month Home Pass — unlimited`,
+                    'Same ID-verified cleaners',
+                    'No calendar sync needed',
+                  ].map((item) => (
+                    <li key={item} className="flex items-start gap-2 text-sm text-ink-secondary">
+                      <Check className="w-4 h-4 text-accent shrink-0 mt-0.5" aria-hidden="true" />
+                      <span>{item}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </div>
+        </section>
+      )}
+
+      {/* Cleaners: Claim-to-payout loop */}
+      {!isHosts && (
+        <section className="max-w-[860px] mx-auto px-6 pb-8">
+          <div className="rounded-3xl bg-glass backdrop-blur-2xl border border-white/90 dark:border-white/10 p-6 sm:p-8">
+            <h2 className="font-display text-lg font-extrabold text-ink mb-6">From claim to payout</h2>
+            <div className="grid grid-cols-1 sm:grid-cols-4 gap-4 relative">
+              <div className="hidden sm:block absolute top-6 left-[12.5%] right-[12.5%] h-px bg-line-strong" aria-hidden="true" />
+              {[
+                { icon: MapPin, num: 1, title: 'Browse', detail: 'Filter jobs by distance — see the take-home pay upfront.' },
+                { icon: Shield, num: 2, title: 'Verify', detail: 'Upload your government ID once. It stays approved for every job.' },
+                { icon: Clock, num: 3, title: 'Clean', detail: 'Door code unlocks after hire. Mark done when finished.' },
+                { icon: DollarSign, num: 4, title: 'Get paid', detail: `Keep ${cleanerKeepPct}% — Stripe pays out within 2 business days.` },
+              ].map((step) => (
+                <div key={step.num} className="relative text-center space-y-2">
+                  <span className="relative z-10 inline-grid place-items-center w-10 h-10 rounded-full bg-accent text-white text-sm font-bold shadow-md">
+                    {step.num}
+                  </span>
+                  <b className="block font-display text-base font-extrabold text-ink">{step.title}</b>
+                  <p className="text-xs text-ink-secondary leading-snug max-w-[200px] mx-auto">{step.detail}</p>
+                </div>
+              ))}
+            </div>
+            <div className="mt-6 pt-5 border-t border-line-soft grid grid-cols-1 sm:grid-cols-3 gap-3 text-sm">
+              <div className="flex items-start gap-2 text-ink-secondary">
+                <Check className="w-4 h-4 text-accent shrink-0 mt-0.5" aria-hidden="true" />
+                <span>Free to join — no lead fees</span>
+              </div>
+              <div className="flex items-start gap-2 text-ink-secondary">
+                <Check className="w-4 h-4 text-accent shrink-0 mt-0.5" aria-hidden="true" />
+                <span>Cancellation protection — no-shows are covered</span>
+              </div>
+              <div className="flex items-start gap-2 text-ink-secondary">
+                <Check className="w-4 h-4 text-accent shrink-0 mt-0.5" aria-hidden="true" />
+                <span>All tips are yours — 100%</span>
+              </div>
+            </div>
+          </div>
+        </section>
+      )}
 
       <nav
         aria-label={isHosts ? 'Host features' : 'Cleaner features'}
