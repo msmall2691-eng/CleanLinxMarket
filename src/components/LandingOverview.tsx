@@ -494,7 +494,7 @@ export function LandingOverview({
               </h1>
 
               <p className="hero-word mt-5 text-lg sm:text-xl text-ink-secondary leading-relaxed max-w-[36rem] mx-auto" style={{ animationDelay: '0.55s' }}>
-                Airbnb hosts, homeowners, and ID-verified cleaners in one thread. Post a turnover or a one-time clean, lock in a pro, pay through Stripe.
+                Airbnb hosts, homeowners, and ID-verified cleaners in one place. Post a turnover or a home clean, hire a pro, message and pay — all in the app.
               </p>
 
               <div ref={heroCtaRef} className="hero-word flex flex-wrap items-center justify-center gap-3 mt-8" style={{ animationDelay: '0.65s' }}>
