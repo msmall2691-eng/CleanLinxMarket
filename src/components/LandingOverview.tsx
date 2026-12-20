@@ -104,6 +104,78 @@ interface LandingOverviewProps {
   onOpenAuthModal: (mode: AuthModalMode, role?: WorkspacePersona) => void;
 }
 
+const HOST_ROWS = [
+  { name: 'Harbor Loft', tag: 'Turnover', date: 'Dec 22', status: 'Claimed', accent: true },
+  { name: 'Oak Lane', tag: 'Home clean', date: 'Dec 23', status: 'Open', accent: false },
+  { name: 'Pine Cottage', tag: 'Turnover', date: 'Dec 24', status: 'Backup queued', accent: true },
+  { name: 'Elm Street', tag: 'Home clean', date: 'Dec 26', status: 'Open', accent: false },
+];
+const CLEANER_ROWS = [
+  { name: 'Harbor Loft', tag: 'Turnover', date: 'Dec 22', status: '$135 take-home', accent: true },
+  { name: 'Oak Lane', tag: 'Home clean', date: 'Dec 23', status: '$90 take-home', accent: false },
+  { name: 'Pine Cottage', tag: 'Turnover', date: 'Dec 24', status: 'Payout Dec 26', accent: true },
+  { name: 'Elm Street', tag: 'Home clean', date: 'Dec 26', status: 'Claim it', accent: false },
+];
+
+function WorkspacePreview({ onAskLinx }: { onAskLinx: () => void }) {
+  const [role, setRole] = useState<'host' | 'cleaner'>('host');
+  const rows = role === 'host' ? HOST_ROWS : CLEANER_ROWS;
+  return (
+    <section aria-label="Your workspace" className="max-w-[860px] mx-auto px-6 py-6">
+      <div className="rounded-3xl bg-glass backdrop-blur-2xl border border-white/90 dark:border-white/10 shadow-[0_30px_60px_-36px_rgba(15,23,32,0.4)] overflow-hidden">
+        <div className="flex items-center justify-between px-5 py-3 border-b border-line">
+          <h2 className="font-display text-base font-bold text-ink">Your LINX workspace</h2>
+          <div className="inline-flex rounded-full bg-surface-muted p-0.5 text-xs font-semibold">
+            {(['host', 'cleaner'] as const).map((r) => (
+              <button
+                key={r}
+                type="button"
+                onClick={() => setRole(r)}
+                aria-pressed={role === r}
+                className={`px-3 py-1 rounded-full transition-colors cursor-pointer ${role === r ? 'bg-surface-solid text-ink shadow-2xs' : 'text-ink-muted hover:text-ink'}`}
+              >
+                {r === 'host' ? 'Owner / Host' : 'Cleaner'}
+              </button>
+            ))}
+          </div>
+        </div>
+        <ul className="divide-y divide-line">
+          {rows.map((row) => (
+            <li key={row.name} className="flex items-center justify-between px-5 py-3.5">
+              <div className="flex items-center gap-3 min-w-0">
+                <span className="font-semibold text-sm text-ink truncate">{row.name}</span>
+                <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+                  row.accent ? 'bg-accent-soft text-accent' : 'bg-surface-muted text-ink-secondary'
+                }`}>
+                  {row.tag}
+                </span>
+              </div>
+              <div className="flex items-center gap-4 text-sm">
+                <span className="text-ink-secondary hidden sm:inline">{row.date}</span>
+                <span className={`font-semibold ${
+                  row.status === 'Claimed' || row.status.includes('take-home')
+                    ? 'text-green-600 dark:text-green-400'
+                    : row.status === 'Claim it'
+                      ? 'text-accent'
+                      : row.status === 'Open'
+                        ? 'text-amber-600 dark:text-amber-400'
+                        : 'text-ink-secondary'
+                }`}>
+                  {row.status}
+                </span>
+              </div>
+            </li>
+          ))}
+        </ul>
+        <button type="button" onClick={onAskLinx} className="w-full px-5 py-3 border-t border-line flex items-center gap-2 text-sm text-accent font-semibold hover:bg-accent-soft/30 transition-colors cursor-pointer">
+          <MessageCircle className="w-4 h-4" />
+          Ask LINX — &ldquo;{role === 'host' ? 'Find me a backup cleaner' : 'Show jobs within 10 miles'}&rdquo;
+        </button>
+      </div>
+    </section>
+  );
+}
+
 export function LandingOverview({
   isSignedIn,
   userDisplayName,
@@ -514,47 +586,8 @@ export function LandingOverview({
             </p>
           </section>
 
-          {/* Unified workspace preview */}
-          <section aria-label="Your workspace" className="max-w-[860px] mx-auto px-6 py-6">
-            <div className="rounded-3xl bg-glass backdrop-blur-2xl border border-white/90 dark:border-white/10 shadow-[0_30px_60px_-36px_rgba(15,23,32,0.4)] overflow-hidden">
-              <div className="flex items-center justify-between px-5 py-3 border-b border-line">
-                <h2 className="font-display text-base font-bold text-ink">Your LINX workspace</h2>
-                <div className="inline-flex rounded-full bg-surface-muted p-0.5 text-xs font-semibold">
-                  <span className="px-3 py-1 rounded-full bg-surface-solid text-ink shadow-2xs">Owner / Host</span>
-                  <span className="px-3 py-1 rounded-full text-ink-muted">Cleaner</span>
-                </div>
-              </div>
-              <ul className="divide-y divide-line">
-                {[
-                  { name: 'Harbor Loft', tag: 'Turnover', date: 'Dec 22', status: 'Claimed', accent: true },
-                  { name: 'Oak Lane', tag: 'Home clean', date: 'Dec 23', status: 'Open', accent: false },
-                  { name: 'Pine Cottage', tag: 'Turnover', date: 'Dec 24', status: 'Claimed', accent: true },
-                  { name: 'Elm Street', tag: 'Home clean', date: 'Dec 26', status: 'Open', accent: false },
-                ].map((row) => (
-                  <li key={row.name} className="flex items-center justify-between px-5 py-3.5">
-                    <div className="flex items-center gap-3 min-w-0">
-                      <span className="font-semibold text-sm text-ink truncate">{row.name}</span>
-                      <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold ${
-                        row.accent ? 'bg-accent-soft text-accent' : 'bg-surface-muted text-ink-secondary'
-                      }`}>
-                        {row.tag}
-                      </span>
-                    </div>
-                    <div className="flex items-center gap-4 text-sm">
-                      <span className="text-ink-secondary hidden sm:inline">{row.date}</span>
-                      <span className={`font-semibold ${row.status === 'Claimed' ? 'text-green-600 dark:text-green-400' : 'text-amber-600 dark:text-amber-400'}`}>
-                        {row.status}
-                      </span>
-                    </div>
-                  </li>
-                ))}
-              </ul>
-              <div className="px-5 py-3 border-t border-line flex items-center gap-2 text-sm text-accent font-semibold">
-                <MessageCircle className="w-4 h-4" />
-                Ask LINX
-              </div>
-            </div>
-          </section>
+          {/* Unified workspace preview — interactive toggle */}
+          <WorkspacePreview onAskLinx={() => startAs('host')} />
 
           <SocialProof />
 
@@ -800,7 +833,7 @@ export function LandingOverview({
                 <span className="linx-wordmark text-lg font-semibold text-ink">LINX</span>
               </a>
               <p className="text-ink-muted max-w-xs leading-relaxed">
-                The cleaning marketplace for homes and short-term rentals, in any US town.
+                The cleaning marketplace for homes and short-term rentals across New England.
               </p>
               <p className="text-ink-muted">
                 Questions?{' '}
