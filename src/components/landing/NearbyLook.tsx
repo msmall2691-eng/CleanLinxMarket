@@ -12,7 +12,7 @@ import { AreaMap, pinsFor, shortTown } from '../AreaMap';
  * Everything comes from /api/public/nearby: real data only, town level only.
  */
 
-type Side = 'host' | 'cleaner';
+type Side = 'all' | 'host' | 'cleaner' | 'home';
 
 interface NearbyJob {
   town: string;
@@ -70,11 +70,17 @@ interface NearbyLookProps {
 }
 
 export function NearbyLook({ defaultSide = 'cleaner', onStartHost, onStartCleaner }: NearbyLookProps) {
-  const [side, setSide] = useState<Side>(() => (readStored(SIDE_KEY) === 'host' ? 'host' : defaultSide));
+  const stored = readStored(SIDE_KEY);
+  const [side, setSide] = useState<Side>(() =>
+    stored === 'host' || stored === 'all' || stored === 'home' ? stored : defaultSide,
+  );
   const [town, setTown] = useState<string>(() => readStored(TOWN_KEY));
   const [data, setData] = useState<NearbyResponse | null>(null);
   const [loading, setLoading] = useState(false);
   const [showHostMap, setShowHostMap] = useState(false);
+
+  // Map filter chips to API kind param
+  const apiKind = side === 'host' ? 'cleaners' : 'jobs';
 
   useEffect(() => {
     if (!town) {
@@ -83,8 +89,7 @@ export function NearbyLook({ defaultSide = 'cleaner', onStartHost, onStartCleane
     }
     const ctrl = new AbortController();
     setLoading(true);
-    const kind = side === 'cleaner' ? 'jobs' : 'cleaners';
-    fetch(`/api/public/nearby?kind=${kind}&town=${encodeURIComponent(town)}`, { signal: ctrl.signal })
+    fetch(`/api/public/nearby?kind=${apiKind}&town=${encodeURIComponent(town)}`, { signal: ctrl.signal })
       .then((r) => (r.ok ? r.json() : null))
       .then((json: NearbyResponse | null) => setData(json))
       .catch(() => {
@@ -94,7 +99,7 @@ export function NearbyLook({ defaultSide = 'cleaner', onStartHost, onStartCleane
         if (!ctrl.signal.aborted) setLoading(false);
       });
     return () => ctrl.abort();
-  }, [town, side]);
+  }, [town, apiKind]);
 
   const pickTown = (t: string) => {
     setTown(t);
@@ -106,7 +111,15 @@ export function NearbyLook({ defaultSide = 'cleaner', onStartHost, onStartCleane
   };
 
   const radius = data?.radiusMiles ?? 25;
-  const jobs = side === 'cleaner' ? ((data?.items as NearbyJob[] | undefined) ?? []) : [];
+  const isJobView = side !== 'host';
+  const allJobs = isJobView ? ((data?.items as NearbyJob[] | undefined) ?? []) : [];
+  const jobs = side === 'all'
+    ? allJobs
+    : side === 'cleaner'
+      ? allJobs.filter((j) => j.cleanType === 'turnover' || j.cleanType === 'checkout')
+      : side === 'home'
+        ? allJobs.filter((j) => j.cleanType !== 'turnover' && j.cleanType !== 'checkout')
+        : [];
   const cleaners = side === 'host' ? ((data?.items as NearbyCleaner[] | undefined) ?? []) : [];
 
   const pins = useMemo(
@@ -130,17 +143,19 @@ export function NearbyLook({ defaultSide = 'cleaner', onStartHost, onStartCleane
             </h2>
             <p className="text-sm text-ink-secondary">Real listings within 25 miles. Town only, never an address.</p>
           </div>
-          <div role="group" aria-label="Show" className="inline-flex rounded-full bg-surface-muted p-1">
+          <div role="group" aria-label="Filter" className="inline-flex flex-wrap rounded-full bg-surface-muted p-1 gap-0.5">
             {([
-              ['cleaner', 'Open jobs'],
+              ['all', 'All'],
+              ['cleaner', 'STR turnovers'],
+              ['home', 'Home cleans'],
               ['host', 'Cleaners'],
             ] as const).map(([value, label]) => (
               <button
                 key={value}
                 type="button"
                 aria-pressed={side === value}
-                onClick={() => pickSide(value)}
-                className={`px-4 py-2 rounded-full text-sm font-semibold transition-colors cursor-pointer ${
+                onClick={() => pickSide(value as typeof side)}
+                className={`px-3 py-1.5 rounded-full text-xs sm:text-sm font-semibold transition-colors cursor-pointer ${
                   side === value ? 'bg-surface-solid text-ink shadow-2xs' : 'text-ink-muted hover:text-ink'
                 }`}
               >

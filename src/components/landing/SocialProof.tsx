@@ -25,7 +25,7 @@ const TESTIMONIALS = [
 const STATS = [
   { value: '4.9', label: 'Avg cleaner rating' },
   { value: '<24h', label: 'Avg time to first booking' },
-  { value: '85%', label: 'Cleaner keep rate' },
+  { value: '90%', label: 'Cleaner keep rate' },
   { value: '0%', label: 'Hidden fees' },
 ] as const;
 

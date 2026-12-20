@@ -5,17 +5,16 @@ import {
   Check,
   CreditCard,
   LayoutGrid,
+  MessageCircle,
   MessageSquareText,
   Home,
   Menu,
-  Search,
   Sparkles,
   X,
 } from 'lucide-react';
 import { PHOTOS } from '../data/assets';
 import { AudiencePage } from './landing/AudiencePage';
 import { NearbyLook } from './landing/NearbyLook';
-import { PhoneMockupCards } from './landing/PhoneMockupCards';
 import { SocialProof } from './landing/SocialProof';
 import { LiveNumbersRow } from './landing/LiveNumbersRow';
 import { QuickQuote } from './landing/QuickQuote';
@@ -408,13 +407,13 @@ export function LandingOverview({
               </p>
 
               <h1 className="linx-hero-title text-[clamp(2.6rem,6vw,4.8rem)] leading-[1] font-extrabold text-ink">
-                <span className="hero-word inline-block" style={{ animationDelay: '0.15s' }}>Find your cleaner.</span>
+                <span className="hero-word inline-block" style={{ animationDelay: '0.15s' }}>Every clean,</span>
                 <br />
-                <span className="hero-word inline-block linx-grad-text" style={{ animationDelay: '0.4s' }}>Find your next job.</span>
+                <span className="hero-word inline-block linx-grad-text" style={{ animationDelay: '0.4s' }}>matched locally.</span>
               </h1>
 
-              <p className="hero-word mt-5 text-lg sm:text-xl text-ink-secondary leading-relaxed max-w-[34rem] mx-auto" style={{ animationDelay: '0.55s' }}>
-                LINX connects homeowners and rental hosts with ID-verified local cleaners. Post a job, claim a clean, get paid — all in one place.
+              <p className="hero-word mt-5 text-lg sm:text-xl text-ink-secondary leading-relaxed max-w-[36rem] mx-auto" style={{ animationDelay: '0.55s' }}>
+                Airbnb hosts, homeowners, and ID-verified cleaners in one thread. Post a turnover or a one-time clean, lock in a pro, pay through Stripe.
               </p>
 
               <div ref={heroCtaRef} className="hero-word flex flex-wrap items-center justify-center gap-3 mt-8" style={{ animationDelay: '0.65s' }}>
@@ -423,16 +422,14 @@ export function LandingOverview({
                   onClick={() => startAs('host')}
                   className="inline-flex items-center gap-2.5 px-7 py-4 text-base font-semibold text-cta-ink bg-cta hover:bg-cta-hover rounded-full linx-cta-glow active:scale-[0.98] transition-all whitespace-nowrap cursor-pointer"
                 >
-                  <Search className="w-4.5 h-4.5" aria-hidden="true" />
-                  Find a cleaner
+                  Post a clean
                 </button>
                 <button
                   type="button"
                   onClick={() => startAs('cleaner')}
                   className="inline-flex items-center gap-2.5 px-7 py-4 text-base font-semibold text-ink bg-glass backdrop-blur-xl hover:bg-surface-subtle border border-line rounded-full shadow-2xs transition-colors whitespace-nowrap cursor-pointer"
                 >
-                  <Sparkles className="w-4.5 h-4.5 text-accent" aria-hidden="true" />
-                  Join as a cleaner
+                  Claim a job
                 </button>
               </div>
 
@@ -455,61 +452,38 @@ export function LandingOverview({
               </ul>
             </div>
 
-            {/* How it works – two-track */}
-            <div className="relative z-10 max-w-[1000px] mx-auto px-6 pb-10">
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {/* Host track */}
-                <div className="rounded-3xl bg-glass backdrop-blur-2xl border border-white/90 dark:border-white/10 p-6 space-y-4">
-                  <div className="flex items-center gap-2">
-                    <span className="grid place-items-center w-8 h-8 rounded-xl bg-accent-soft text-accent">
-                      <Home className="w-4 h-4" aria-hidden="true" />
-                    </span>
-                    <h2 className="font-display text-lg font-bold text-ink">For hosts &amp; homeowners</h2>
-                  </div>
-                  <ol className="space-y-3">
-                    {[
-                      ['Post a job', 'Date, address, your rate — 30 seconds.'],
-                      ['A cleaner claims it', 'ID-verified, rated, local.'],
-                      ['Pay through the app', 'Stripe handles everything.'],
-                    ].map(([step, detail], i) => (
-                      <li key={i} className="flex items-start gap-3">
-                        <span className="grid place-items-center w-6 h-6 shrink-0 rounded-full bg-accent text-white text-xs font-bold mt-0.5">
-                          {i + 1}
-                        </span>
-                        <span>
-                          <b className="block text-sm font-semibold text-ink">{step}</b>
-                          <span className="text-sm text-ink-secondary">{detail}</span>
-                        </span>
-                      </li>
-                    ))}
-                  </ol>
-                </div>
-
-                {/* Cleaner track */}
-                <div className="rounded-3xl bg-glass backdrop-blur-2xl border border-white/90 dark:border-white/10 p-6 space-y-4">
-                  <div className="flex items-center gap-2">
-                    <span className="grid place-items-center w-8 h-8 rounded-xl bg-accent-soft text-accent">
-                      <Sparkles className="w-4 h-4" aria-hidden="true" />
-                    </span>
-                    <h2 className="font-display text-lg font-bold text-ink">For cleaners</h2>
-                  </div>
-                  <ol className="space-y-3">
-                    {[
-                      ['Sign up & verify', 'Google sign-in + a quick ID check.'],
-                      ['Browse the board', 'Jobs near you, with pay shown upfront.'],
-                      ['Clean & get paid', `Keep ${cleanerKeepPct}% — Stripe deposits in days.`],
-                    ].map(([step, detail], i) => (
-                      <li key={i} className="flex items-start gap-3">
-                        <span className="grid place-items-center w-6 h-6 shrink-0 rounded-full bg-accent text-white text-xs font-bold mt-0.5">
-                          {i + 1}
-                        </span>
-                        <span>
-                          <b className="block text-sm font-semibold text-ink">{step}</b>
-                          <span className="text-sm text-ink-secondary">{detail}</span>
-                        </span>
-                      </li>
-                    ))}
-                  </ol>
+            {/* How it works – one connected handoff, not two walls */}
+            <div className="relative z-10 max-w-[900px] mx-auto px-6 pb-10">
+              <div className="rounded-3xl bg-glass backdrop-blur-2xl border border-white/90 dark:border-white/10 p-6 sm:p-8">
+                <h2 className="font-display text-xl sm:text-2xl font-extrabold tracking-tight text-ink text-center mb-8">One loop, three steps</h2>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-6 sm:gap-4 relative">
+                  {/* Connecting line (desktop) */}
+                  <div className="hidden sm:block absolute top-8 left-[16.7%] right-[16.7%] h-px bg-line-strong" aria-hidden="true" />
+                  {[
+                    {
+                      num: 1,
+                      title: 'Post',
+                      detail: 'Checkout sync or home clean request — date, town, your rate.',
+                    },
+                    {
+                      num: 2,
+                      title: 'Match',
+                      detail: 'A local cleaner claims it with upfront pay. Backup queue if needed.',
+                    },
+                    {
+                      num: 3,
+                      title: 'Finish',
+                      detail: `Door code unlocks after hire. Stripe pays out — cleaners keep ${cleanerKeepPct}%.`,
+                    },
+                  ].map((step) => (
+                    <div key={step.num} className="relative text-center space-y-3">
+                      <span className="relative z-10 inline-grid place-items-center w-10 h-10 rounded-full bg-accent text-white text-base font-bold shadow-md">
+                        {step.num}
+                      </span>
+                      <b className="block font-display text-lg font-extrabold text-ink">{step.title}</b>
+                      <p className="text-sm text-ink-secondary leading-snug max-w-[260px] mx-auto">{step.detail}</p>
+                    </div>
+                  ))}
                 </div>
               </div>
             </div>
@@ -540,7 +514,47 @@ export function LandingOverview({
             </p>
           </section>
 
-          <PhoneMockupCards />
+          {/* Unified workspace preview */}
+          <section aria-label="Your workspace" className="max-w-[860px] mx-auto px-6 py-6">
+            <div className="rounded-3xl bg-glass backdrop-blur-2xl border border-white/90 dark:border-white/10 shadow-[0_30px_60px_-36px_rgba(15,23,32,0.4)] overflow-hidden">
+              <div className="flex items-center justify-between px-5 py-3 border-b border-line">
+                <h2 className="font-display text-base font-bold text-ink">Your LINX workspace</h2>
+                <div className="inline-flex rounded-full bg-surface-muted p-0.5 text-xs font-semibold">
+                  <span className="px-3 py-1 rounded-full bg-surface-solid text-ink shadow-2xs">Owner / Host</span>
+                  <span className="px-3 py-1 rounded-full text-ink-muted">Cleaner</span>
+                </div>
+              </div>
+              <ul className="divide-y divide-line">
+                {[
+                  { name: 'Harbor Loft', tag: 'Turnover', date: 'Dec 22', status: 'Claimed', accent: true },
+                  { name: 'Oak Lane', tag: 'Home clean', date: 'Dec 23', status: 'Open', accent: false },
+                  { name: 'Pine Cottage', tag: 'Turnover', date: 'Dec 24', status: 'Claimed', accent: true },
+                  { name: 'Elm Street', tag: 'Home clean', date: 'Dec 26', status: 'Open', accent: false },
+                ].map((row) => (
+                  <li key={row.name} className="flex items-center justify-between px-5 py-3.5">
+                    <div className="flex items-center gap-3 min-w-0">
+                      <span className="font-semibold text-sm text-ink truncate">{row.name}</span>
+                      <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+                        row.accent ? 'bg-accent-soft text-accent' : 'bg-surface-muted text-ink-secondary'
+                      }`}>
+                        {row.tag}
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-4 text-sm">
+                      <span className="text-ink-secondary hidden sm:inline">{row.date}</span>
+                      <span className={`font-semibold ${row.status === 'Claimed' ? 'text-green-600 dark:text-green-400' : 'text-amber-600 dark:text-amber-400'}`}>
+                        {row.status}
+                      </span>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+              <div className="px-5 py-3 border-t border-line flex items-center gap-2 text-sm text-accent font-semibold">
+                <MessageCircle className="w-4 h-4" />
+                Ask LINX
+              </div>
+            </div>
+          </section>
 
           <SocialProof />
 
