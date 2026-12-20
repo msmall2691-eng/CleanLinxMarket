@@ -63,7 +63,7 @@ function pageFromPath(pathname: string): LandingPage {
 
 const PAGE_TITLES: Record<LandingPage, string> = {
   home: 'LINX · Cleaning, connected',
-  hosts: 'LINX for hosts and homeowners',
+  hosts: 'LINX for hosts & homeowners',
   cleaners: 'LINX for cleaners',
   pricing: 'LINX pricing',
 };
@@ -414,7 +414,7 @@ export function LandingOverview({
               </h1>
 
               <p className="hero-word mt-5 text-lg sm:text-xl text-ink-secondary leading-relaxed max-w-[34rem] mx-auto" style={{ animationDelay: '0.55s' }}>
-                LINX connects vacation rental hosts with ID-verified local cleaners. Post a turnover, claim a job, get paid — all in one place.
+                LINX connects homeowners and rental hosts with ID-verified local cleaners. Post a job, claim a clean, get paid — all in one place.
               </p>
 
               <div ref={heroCtaRef} className="hero-word flex flex-wrap items-center justify-center gap-3 mt-8" style={{ animationDelay: '0.65s' }}>
@@ -464,11 +464,11 @@ export function LandingOverview({
                     <span className="grid place-items-center w-8 h-8 rounded-xl bg-accent-soft text-accent">
                       <Home className="w-4 h-4" aria-hidden="true" />
                     </span>
-                    <h2 className="font-display text-lg font-bold text-ink">For hosts</h2>
+                    <h2 className="font-display text-lg font-bold text-ink">For hosts &amp; homeowners</h2>
                   </div>
                   <ol className="space-y-3">
                     {[
-                      ['Post a turnover', 'Date, property, your rate — 30 seconds.'],
+                      ['Post a job', 'Date, address, your rate — 30 seconds.'],
                       ['A cleaner claims it', 'ID-verified, rated, local.'],
                       ['Pay through the app', 'Stripe handles everything.'],
                     ].map(([step, detail], i) => (
