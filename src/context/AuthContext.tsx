@@ -3,6 +3,8 @@ import {
   GoogleAuthProvider,
   onAuthStateChanged,
   signInWithPopup,
+  signInWithRedirect,
+  getRedirectResult,
   signOut,
   type User,
 } from 'firebase/auth';
@@ -109,6 +111,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const interactiveAuthInFlightRef = useRef(false);
   const pendingAuthIntentRef = useRef<PendingAuthIntent | null>(null);
+  const redirectHandledRef = useRef(false);
 
   const applyNormalizedAuthError = (
     err: unknown,
@@ -235,6 +238,40 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
+  // Handle redirect result on mount (for browsers where popup was blocked)
+  useEffect(() => {
+    if (redirectHandledRef.current) return;
+    redirectHandledRef.current = true;
+
+    (async () => {
+      try {
+        const result = await getRedirectResult(auth);
+        if (result?.user) {
+          interactiveAuthInFlightRef.current = true;
+          setSigningIn(true);
+          setUser(result.user);
+          try {
+            const verified = await verifyAuthenticatedSession(result.user, true);
+            if (verified) {
+              const intent = pendingAuthIntentRef.current;
+              await loadUserRecords(result.user, {
+                signup: intent?.signup,
+                preferredHostType: intent?.preferredHostType,
+              });
+              pendingAuthIntentRef.current = null;
+              setAuthErrorDetails(null);
+            }
+          } finally {
+            interactiveAuthInFlightRef.current = false;
+            setSigningIn(false);
+          }
+        }
+      } catch (err) {
+        applyNormalizedAuthError(err, 'signin');
+      }
+    })();
+  }, []);
+
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (firebaseUser) => {
       setUser(firebaseUser);
@@ -288,7 +325,24 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         }
       }
       return false;
-    } catch (err) {
+    } catch (err: unknown) {
+      const code = typeof err === 'object' && err !== null && 'code' in err
+        ? String((err as { code?: unknown }).code)
+        : '';
+      // Fallback to redirect for browsers that block popups or third-party cookies
+      if (
+        code === 'auth/popup-blocked' ||
+        code === 'auth/popup-closed-by-user' ||
+        code === 'auth/unauthorized-domain' ||
+        code === 'auth/internal-error'
+      ) {
+        try {
+          await signInWithRedirect(auth, googleProvider);
+          return false; // page will reload
+        } catch {
+          // redirect itself failed, show original error
+        }
+      }
       applyNormalizedAuthError(err, 'signup');
       return false;
     } finally {
@@ -329,7 +383,23 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         }
       }
       return false;
-    } catch (err) {
+    } catch (err: unknown) {
+      const code = typeof err === 'object' && err !== null && 'code' in err
+        ? String((err as { code?: unknown }).code)
+        : '';
+      if (
+        code === 'auth/popup-blocked' ||
+        code === 'auth/popup-closed-by-user' ||
+        code === 'auth/unauthorized-domain' ||
+        code === 'auth/internal-error'
+      ) {
+        try {
+          await signInWithRedirect(auth, googleProvider);
+          return false;
+        } catch {
+          // redirect itself failed, show original error
+        }
+      }
       applyNormalizedAuthError(err, 'signin');
       return false;
     } finally {
