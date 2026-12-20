@@ -12,7 +12,6 @@ import {
   Sparkles,
   X,
 } from 'lucide-react';
-import { AppLoop } from './landing/AppLoop';
 import { PHOTOS } from '../data/assets';
 import { AudiencePage } from './landing/AudiencePage';
 import { NearbyLook } from './landing/NearbyLook';
@@ -388,7 +387,7 @@ export function LandingOverview({
       <main id="main" tabIndex={-1} className="focus:outline-none">
       {page === 'home' && (
         <>
-          {/* Hero: what LINX is, two ways in, and a few floating app screens */}
+          {/* Hero: centered, value-first — no fake demo */}
           <section id="top" className="relative scroll-mt-20 overflow-x-clip">
             {/* Animated gradient mesh */}
             <div className="hero-mesh-bg absolute inset-0 motion-reduce:hidden" aria-hidden="true" />
@@ -401,56 +400,117 @@ export function LandingOverview({
             {/* Floating orbs */}
             <div className="hero-orb hero-orb-1 -top-32 -left-24 motion-reduce:hidden" aria-hidden="true" />
             <div className="hero-orb hero-orb-2 top-20 -right-16 motion-reduce:hidden" aria-hidden="true" />
-            <div className="max-w-[1160px] mx-auto px-6 pt-10 pb-8 sm:pt-14 grid grid-cols-1 lg:grid-cols-2 gap-8 lg:gap-12 items-center lg:min-h-[600px] relative z-10">
-              <div className="space-y-6 text-center lg:text-left">
-                <h1 className="linx-hero-title text-[clamp(3rem,6.6vw,5.4rem)] leading-[0.95] font-extrabold text-ink">
-                  <span className="hero-word inline-block" style={{ animationDelay: '0.15s' }}>Cleaning,</span>
-                  <br />
-                  <span className="hero-word inline-block linx-grad-text" style={{ animationDelay: '0.45s' }}>connected.</span>
-                </h1>
 
-                <p className="text-lg sm:text-xl text-ink-secondary leading-relaxed max-w-[26rem] mx-auto lg:mx-0">
-                  Hosts find local cleaners. Cleaners find work nearby. Any town.
-                </p>
+            <div className="relative z-10 max-w-[860px] mx-auto px-6 pt-16 pb-10 sm:pt-24 sm:pb-14 text-center">
+              <p className="hero-word inline-flex items-center gap-2 rounded-full bg-accent-soft/60 backdrop-blur-sm px-4 py-1.5 text-xs font-semibold uppercase tracking-[0.14em] text-accent mb-6 w-fit mx-auto" style={{ animationDelay: '0.1s' }}>
+                <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
+                New England&apos;s cleaning marketplace
+              </p>
 
-                <div ref={heroCtaRef} className="flex flex-wrap items-center justify-center lg:justify-start gap-3">
-                  <button
-                    type="button"
-                    onClick={() => startAs('host')}
-                    className="inline-flex items-center gap-2.5 px-6 py-3.5 text-[15px] font-semibold text-cta-ink bg-cta hover:bg-cta-hover rounded-full linx-cta-glow active:scale-[0.98] transition-all whitespace-nowrap cursor-pointer"
-                  >
-                    <Search className="w-4 h-4" aria-hidden="true" />
-                    I need a cleaner
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => startAs('cleaner')}
-                    className="inline-flex items-center gap-2.5 px-6 py-3.5 text-[15px] font-semibold text-ink bg-glass backdrop-blur-xl hover:bg-surface-subtle border border-line rounded-full shadow-2xs transition-colors whitespace-nowrap cursor-pointer"
-                  >
-                    <Sparkles className="w-4 h-4 text-accent" aria-hidden="true" />
-                    I&apos;m a cleaner
-                  </button>
-                </div>
+              <h1 className="linx-hero-title text-[clamp(2.6rem,6vw,4.8rem)] leading-[1] font-extrabold text-ink">
+                <span className="hero-word inline-block" style={{ animationDelay: '0.15s' }}>Find your cleaner.</span>
+                <br />
+                <span className="hero-word inline-block linx-grad-text" style={{ animationDelay: '0.4s' }}>Find your next job.</span>
+              </h1>
 
-                {isSignedIn && (
-                  <p className="text-xs text-ink-muted">
-                    Signed in as{' '}
-                    <strong className="font-semibold text-ink">{userDisplayName || 'Member'}</strong>
-                  </p>
-                )}
+              <p className="hero-word mt-5 text-lg sm:text-xl text-ink-secondary leading-relaxed max-w-[34rem] mx-auto" style={{ animationDelay: '0.55s' }}>
+                LINX connects vacation rental hosts with ID-verified local cleaners. Post a turnover, claim a job, get paid — all in one place.
+              </p>
 
-                <ul className="flex flex-wrap justify-center lg:justify-start gap-x-4 gap-y-2 text-xs font-medium text-ink-secondary">
-                  {TRUST_POINTS.slice(0, 3).map((point) => (
-                    <li key={point.title} className="inline-flex items-center gap-1.5">
-                      <point.icon className="w-4 h-4 text-accent" aria-hidden="true" />
-                      {point.title}
-                    </li>
-                  ))}
-                </ul>
+              <div ref={heroCtaRef} className="hero-word flex flex-wrap items-center justify-center gap-3 mt-8" style={{ animationDelay: '0.65s' }}>
+                <button
+                  type="button"
+                  onClick={() => startAs('host')}
+                  className="inline-flex items-center gap-2.5 px-7 py-4 text-base font-semibold text-cta-ink bg-cta hover:bg-cta-hover rounded-full linx-cta-glow active:scale-[0.98] transition-all whitespace-nowrap cursor-pointer"
+                >
+                  <Search className="w-4.5 h-4.5" aria-hidden="true" />
+                  Find a cleaner
+                </button>
+                <button
+                  type="button"
+                  onClick={() => startAs('cleaner')}
+                  className="inline-flex items-center gap-2.5 px-7 py-4 text-base font-semibold text-ink bg-glass backdrop-blur-xl hover:bg-surface-subtle border border-line rounded-full shadow-2xs transition-colors whitespace-nowrap cursor-pointer"
+                >
+                  <Sparkles className="w-4.5 h-4.5 text-accent" aria-hidden="true" />
+                  Join as a cleaner
+                </button>
               </div>
 
-              <div className="app-loop-glow app-loop-tilt lg:scale-105">
-                <AppLoop />
+              {isSignedIn && (
+                <p className="mt-3 text-xs text-ink-muted">
+                  Signed in as{' '}
+                  <strong className="font-semibold text-ink">{userDisplayName || 'Member'}</strong>
+                </p>
+              )}
+
+              <ul className="flex flex-wrap justify-center gap-x-5 gap-y-2 mt-8 text-sm font-medium text-ink-secondary">
+                {TRUST_POINTS.slice(0, 3).map((point) => (
+                  <li key={point.title} className="inline-flex items-center gap-2">
+                    <span className="grid place-items-center w-6 h-6 rounded-full bg-accent-soft">
+                      <point.icon className="w-3.5 h-3.5 text-accent" aria-hidden="true" />
+                    </span>
+                    {point.title}
+                  </li>
+                ))}
+              </ul>
+            </div>
+
+            {/* How it works – two-track */}
+            <div className="relative z-10 max-w-[1000px] mx-auto px-6 pb-10">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {/* Host track */}
+                <div className="rounded-3xl bg-glass backdrop-blur-2xl border border-white/90 dark:border-white/10 p-6 space-y-4">
+                  <div className="flex items-center gap-2">
+                    <span className="grid place-items-center w-8 h-8 rounded-xl bg-accent-soft text-accent">
+                      <Home className="w-4 h-4" aria-hidden="true" />
+                    </span>
+                    <h2 className="font-display text-lg font-bold text-ink">For hosts</h2>
+                  </div>
+                  <ol className="space-y-3">
+                    {[
+                      ['Post a turnover', 'Date, property, your rate — 30 seconds.'],
+                      ['A cleaner claims it', 'ID-verified, rated, local.'],
+                      ['Pay through the app', 'Stripe handles everything.'],
+                    ].map(([step, detail], i) => (
+                      <li key={i} className="flex items-start gap-3">
+                        <span className="grid place-items-center w-6 h-6 shrink-0 rounded-full bg-accent text-white text-xs font-bold mt-0.5">
+                          {i + 1}
+                        </span>
+                        <span>
+                          <b className="block text-sm font-semibold text-ink">{step}</b>
+                          <span className="text-sm text-ink-secondary">{detail}</span>
+                        </span>
+                      </li>
+                    ))}
+                  </ol>
+                </div>
+
+                {/* Cleaner track */}
+                <div className="rounded-3xl bg-glass backdrop-blur-2xl border border-white/90 dark:border-white/10 p-6 space-y-4">
+                  <div className="flex items-center gap-2">
+                    <span className="grid place-items-center w-8 h-8 rounded-xl bg-accent-soft text-accent">
+                      <Sparkles className="w-4 h-4" aria-hidden="true" />
+                    </span>
+                    <h2 className="font-display text-lg font-bold text-ink">For cleaners</h2>
+                  </div>
+                  <ol className="space-y-3">
+                    {[
+                      ['Sign up & verify', 'Google sign-in + a quick ID check.'],
+                      ['Browse the board', 'Jobs near you, with pay shown upfront.'],
+                      ['Clean & get paid', `Keep ${cleanerKeepPct}% — Stripe deposits in days.`],
+                    ].map(([step, detail], i) => (
+                      <li key={i} className="flex items-start gap-3">
+                        <span className="grid place-items-center w-6 h-6 shrink-0 rounded-full bg-accent text-white text-xs font-bold mt-0.5">
+                          {i + 1}
+                        </span>
+                        <span>
+                          <b className="block text-sm font-semibold text-ink">{step}</b>
+                          <span className="text-sm text-ink-secondary">{detail}</span>
+                        </span>
+                      </li>
+                    ))}
+                  </ol>
+                </div>
               </div>
             </div>
           </section>
