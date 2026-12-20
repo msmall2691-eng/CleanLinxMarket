@@ -336,6 +336,7 @@ export function InstantQuoteCalculatorWidget({
               {/* Range Slider */}
               <div className="pt-1">
                 <input
+                  aria-label="Adjust square footage"
                   type="range"
                   min={350}
                   max={5000}

@@ -10,6 +10,10 @@ import living800 from '../assets/images/web/room-living-800.webp';
 import living1200 from '../assets/images/web/room-living-1200.webp';
 import mudroom800 from '../assets/images/web/room-mudroom-800.webp';
 import mudroom1200 from '../assets/images/web/room-mudroom-1200.webp';
+import marenPortrait from '../assets/images/cleaner_maren_portrait_1796825715236.jpg';
+import devonPortrait from '../assets/images/cleaner_devon_portrait_1796825715229.jpg';
+import sofiaPortrait from '../assets/images/cleaner_sofia_portrait_1796825715311.jpg';
+import turnoverBedroom from '../assets/images/turnover_coastal_bedroom_1796825715997.jpg';
 
 /** A photo with a small and a large WebP version, so phones download the small one. */
 export interface ResponsivePhoto {
@@ -37,10 +41,10 @@ export const ASSETS = {
   heroCottage: heroCottage1200,
   coastalLighthouse: lighthouse1200,
   // Portraits keep their original paths: cleaner profiles may have saved these URLs.
-  marenPortrait: '/src/assets/images/cleaner_maren_portrait_1796825715236.jpg',
-  devonPortrait: '/src/assets/images/cleaner_devon_portrait_1796825715229.jpg',
-  sofiaPortrait: '/src/assets/images/cleaner_sofia_portrait_1796825715311.jpg',
-  turnoverBedroom: '/src/assets/images/turnover_coastal_bedroom_1796825715997.jpg',
+  marenPortrait,
+  devonPortrait,
+  sofiaPortrait,
+  turnoverBedroom,
   roomKitchen: kitchen1200,
   roomBathroom: bathroom1200,
   roomLiving: living1200,

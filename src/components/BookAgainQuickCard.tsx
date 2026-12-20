@@ -575,6 +575,7 @@ export function BookAgainQuickCard({
               </div>
               <input
                 id="quick-book-date"
+                aria-label="Select booking date"
                 type="date"
                 value={scheduledDate}
                 min={todayIsoDate(0)}

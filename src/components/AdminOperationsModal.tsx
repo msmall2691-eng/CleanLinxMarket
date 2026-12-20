@@ -591,6 +591,7 @@ export function AdminOperationsModal({ onClose }: AdminOperationsModalProps) {
 
                           <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
                             <input
+                              aria-label="Review notes for cleaner"
                               type="text"
                               maxLength={240}
                               value={reviewNotesByCleaner[item.cleanerId] || ''}
