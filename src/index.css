@@ -704,21 +704,139 @@
   animation: reveal-safety-net 3s forwards;
 }
 
-/* Hero text stagger entrance */
+/* Hero text stagger entrance — slide up with spring overshoot */
 @keyframes hero-word-rise {
-  from {
+  0% {
     opacity: 0;
-    transform: translateY(12px);
+    transform: translateY(40px) scale(0.96);
+    filter: blur(6px);
   }
-  to {
+  60% {
     opacity: 1;
-    transform: translateY(0);
+    filter: blur(0);
+  }
+  80% {
+    transform: translateY(-4px) scale(1.01);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    filter: blur(0);
   }
 }
 
 .hero-word {
   display: inline-block;
-  animation: hero-word-rise 0.6s ease-out both;
+  animation: hero-word-rise 0.8s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+/* Animated gradient mesh background for hero */
+@keyframes hero-mesh-shift {
+  0%   { background-position: 0% 50%; }
+  50%  { background-position: 100% 50%; }
+  100% { background-position: 0% 50%; }
+}
+
+.hero-mesh-bg {
+  background: linear-gradient(
+    135deg,
+    rgba(56, 189, 248, 0.08) 0%,
+    rgba(94, 234, 212, 0.06) 25%,
+    rgba(99, 102, 241, 0.05) 50%,
+    rgba(56, 189, 248, 0.08) 75%,
+    rgba(94, 234, 212, 0.06) 100%
+  );
+  background-size: 300% 300%;
+  animation: hero-mesh-shift 12s ease-in-out infinite;
+}
+
+.dark .hero-mesh-bg {
+  background: linear-gradient(
+    135deg,
+    rgba(56, 189, 248, 0.04) 0%,
+    rgba(94, 234, 212, 0.03) 25%,
+    rgba(99, 102, 241, 0.04) 50%,
+    rgba(56, 189, 248, 0.04) 75%,
+    rgba(94, 234, 212, 0.03) 100%
+  );
+  background-size: 300% 300%;
+  animation: hero-mesh-shift 12s ease-in-out infinite;
+}
+
+/* Orb blobs that float behind the hero */
+@keyframes hero-orb-1 {
+  0%, 100% { transform: translate(0, 0) scale(1); }
+  33%      { transform: translate(30px, -40px) scale(1.1); }
+  66%      { transform: translate(-20px, 20px) scale(0.95); }
+}
+@keyframes hero-orb-2 {
+  0%, 100% { transform: translate(0, 0) scale(1); }
+  33%      { transform: translate(-25px, 30px) scale(0.92); }
+  66%      { transform: translate(20px, -25px) scale(1.08); }
+}
+
+.hero-orb {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(80px);
+  pointer-events: none;
+  will-change: transform;
+}
+.hero-orb-1 {
+  width: 400px; height: 400px;
+  background: radial-gradient(circle, rgba(56, 189, 248, 0.18), transparent 70%);
+  animation: hero-orb-1 16s ease-in-out infinite;
+}
+.hero-orb-2 {
+  width: 350px; height: 350px;
+  background: radial-gradient(circle, rgba(94, 234, 212, 0.14), transparent 70%);
+  animation: hero-orb-2 20s ease-in-out infinite;
+}
+.dark .hero-orb-1 {
+  background: radial-gradient(circle, rgba(56, 189, 248, 0.1), transparent 70%);
+}
+.dark .hero-orb-2 {
+  background: radial-gradient(circle, rgba(94, 234, 212, 0.08), transparent 70%);
+}
+
+/* AppLoop phone glow effect */
+.app-loop-glow {
+  position: relative;
+}
+.app-loop-glow::before {
+  content: "";
+  position: absolute;
+  inset: -20px;
+  border-radius: 42px;
+  background: radial-gradient(ellipse at 50% 40%, rgba(56, 189, 248, 0.15), transparent 70%);
+  z-index: -1;
+  animation: glow-pulse 4s ease-in-out infinite;
+  pointer-events: none;
+}
+.dark .app-loop-glow::before {
+  background: radial-gradient(ellipse at 50% 40%, rgba(56, 189, 248, 0.1), transparent 70%);
+}
+
+/* Hero cottage background image */
+.hero-bg-image {
+  position: absolute;
+  inset: 0;
+  background-size: cover;
+  background-position: center 30%;
+  opacity: 0.06;
+  mask-image: linear-gradient(to bottom, black 40%, transparent 100%);
+  -webkit-mask-image: linear-gradient(to bottom, black 40%, transparent 100%);
+  pointer-events: none;
+}
+.dark .hero-bg-image {
+  opacity: 0.04;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero-mesh-bg,
+  .hero-orb,
+  .hero-bg-image,
+  .app-loop-glow::before { animation: none; }
 }
 
 /* Shimmer line accent */

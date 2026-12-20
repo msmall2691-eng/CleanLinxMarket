@@ -13,6 +13,7 @@ import {
   X,
 } from 'lucide-react';
 import { AppLoop } from './landing/AppLoop';
+import { PHOTOS } from '../data/assets';
 import { AudiencePage } from './landing/AudiencePage';
 import { NearbyLook } from './landing/NearbyLook';
 import { PhoneMockupCards } from './landing/PhoneMockupCards';
@@ -389,12 +390,23 @@ export function LandingOverview({
         <>
           {/* Hero: what LINX is, two ways in, and a few floating app screens */}
           <section id="top" className="relative scroll-mt-20 overflow-x-clip">
-            <div className="max-w-[1160px] mx-auto px-6 pt-8 pb-6 sm:pt-12 grid grid-cols-1 lg:grid-cols-2 gap-8 lg:gap-10 items-center lg:min-h-[560px]">
+            {/* Animated gradient mesh */}
+            <div className="hero-mesh-bg absolute inset-0 motion-reduce:hidden" aria-hidden="true" />
+            {/* Cottage background image */}
+            <div
+              className="hero-bg-image motion-reduce:hidden"
+              style={{ backgroundImage: `url(${PHOTOS.heroCottage.src})` }}
+              aria-hidden="true"
+            />
+            {/* Floating orbs */}
+            <div className="hero-orb hero-orb-1 -top-32 -left-24 motion-reduce:hidden" aria-hidden="true" />
+            <div className="hero-orb hero-orb-2 top-20 -right-16 motion-reduce:hidden" aria-hidden="true" />
+            <div className="max-w-[1160px] mx-auto px-6 pt-10 pb-8 sm:pt-14 grid grid-cols-1 lg:grid-cols-2 gap-8 lg:gap-12 items-center lg:min-h-[600px] relative z-10">
               <div className="space-y-6 text-center lg:text-left">
                 <h1 className="linx-hero-title text-[clamp(3rem,6.6vw,5.4rem)] leading-[0.95] font-extrabold text-ink">
-                  <span className="hero-word inline-block" style={{ animationDelay: '0.1s' }}>Cleaning,</span>
+                  <span className="hero-word inline-block" style={{ animationDelay: '0.15s' }}>Cleaning,</span>
                   <br />
-                  <span className="hero-word inline-block linx-grad-text" style={{ animationDelay: '0.2s' }}>connected.</span>
+                  <span className="hero-word inline-block linx-grad-text" style={{ animationDelay: '0.45s' }}>connected.</span>
                 </h1>
 
                 <p className="text-lg sm:text-xl text-ink-secondary leading-relaxed max-w-[26rem] mx-auto lg:mx-0">
@@ -437,7 +449,9 @@ export function LandingOverview({
                 </ul>
               </div>
 
-              <AppLoop />
+              <div className="app-loop-glow app-loop-tilt lg:scale-105">
+                <AppLoop />
+              </div>
             </div>
           </section>
 
