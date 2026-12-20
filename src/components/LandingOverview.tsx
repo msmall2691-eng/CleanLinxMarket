@@ -68,6 +68,13 @@ const PAGE_TITLES: Record<LandingPage, string> = {
   pricing: 'LINX pricing',
 };
 
+const PAGE_DESCRIPTIONS: Record<LandingPage, string> = {
+  home: 'LINX connects New England hosts and homeowners with ID-verified cleaners. Payments through Stripe, no hidden fees.',
+  hosts: 'Find reliable, ID-verified cleaners for your rental or home. Post a job, compare rates, and book — all through LINX.',
+  cleaners: 'Join LINX to find cleaning jobs near you. Set your own rates, get paid through Stripe, and build your client base.',
+  pricing: 'Transparent pricing for hosts and cleaners. No subscriptions, no hidden fees — just a simple service fee per booking.',
+};
+
 // Each claim here is backed by the app: ID approval is enforced before booking
 // (bookingEligibility + marketplaceService), payments run on Stripe Checkout and
 // Connect, and the access doc (address, door code) is readable only once hired.
@@ -135,6 +142,8 @@ export function LandingOverview({
   }, []);
   useEffect(() => {
     document.title = PAGE_TITLES[page];
+    const meta = document.querySelector('meta[name="description"]');
+    if (meta) meta.setAttribute('content', PAGE_DESCRIPTIONS[page]);
   }, [page]);
   const goTo = (next: LandingPage, anchor?: string) => {
     setMobileMenuOpen(false);
