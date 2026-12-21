@@ -532,30 +532,6 @@ class InMemoryMarketplaceAdapter implements MarketplaceAdapter {
     });
   }
 
-  async commitSendTip(params: {
-    jobId: string;
-    hostId: string;
-    tipAmount: number;
-    tipNote: string;
-    tippedAt: string;
-    ledgerEntry: Omit<LedgerEntry, 'id' | 'createdAt'>;
-  }): Promise<void> {
-    if (this.ledgerEntries.has(params.ledgerEntry.entryId)) {
-      throw new InstantBookingError(409, 'DUPLICATE_TIP', 'Tip already recorded.');
-    }
-    const job = this.jobs.get(params.jobId)!;
-    this.jobs.set(params.jobId, {
-      ...job,
-      tipAmount: params.tipAmount,
-      tipNote: params.tipNote,
-      tippedAt: params.tippedAt,
-    });
-    this.ledgerEntries.set(params.ledgerEntry.entryId, {
-      id: params.ledgerEntry.entryId,
-      ...params.ledgerEntry,
-    });
-  }
-
   async commitCleanerReview(params: {
     reviewId: string;
     reviewDoc: Omit<CleanerReview, 'id' | 'createdAt'>;

@@ -1,4 +1,5 @@
 import Stripe from 'stripe';
+import { createHash } from 'node:crypto';
 import { FieldValue, type Firestore } from 'firebase-admin/firestore';
 import {
   FIELD_LIMITS,
@@ -450,6 +451,58 @@ export async function createJobPaymentCheckoutSession(params: {
   };
 }
 
+/** Stripe idempotency keys must be stable for a retry but unique per distinct request. */
+function stableHash(input: string): string {
+  return createHash('sha256').update(input).digest('hex').slice(0, 32);
+}
+
+const CHECKOUT_IDEMPOTENCY_WINDOW_MS = 5 * 60 * 1000;
+
+/**
+ * A double-click or a retried request within the window maps to the same Stripe
+ * session instead of a second one. A different amount or note is a new request.
+ */
+export function buildTipCheckoutIdempotencyKey(
+  jobId: string,
+  uid: string,
+  tipCents: number,
+  tipNote: string,
+  now: number = Date.now()
+): string {
+  const bucket = Math.floor(now / CHECKOUT_IDEMPOTENCY_WINDOW_MS);
+  return `linx:tip:${stableHash(`${jobId}|${uid}|${tipCents}|${tipNote}|${bucket}`)}`;
+}
+
+export function buildSubscriptionCheckoutIdempotencyKey(
+  uid: string,
+  plan: 'str_pro' | 'home_pass',
+  quantity: number,
+  now: number = Date.now()
+): string {
+  const bucket = Math.floor(now / CHECKOUT_IDEMPOTENCY_WINDOW_MS);
+  return `linx:sub:${stableHash(`${uid}|${plan}|${quantity}|${bucket}`)}`;
+}
+
+/**
+ * True when the customer already holds a live subscription for this plan. Checked
+ * against Stripe, not only our mirror, so a webhook that has not landed yet still
+ * blocks a second subscription.
+ */
+export async function hasLiveSubscriptionForPlan(
+  stripe: Pick<Stripe, 'subscriptions'>,
+  customerId: string,
+  plan: 'str_pro' | 'home_pass',
+  priceId: string
+): Promise<boolean> {
+  const live = new Set(['active', 'trialing', 'past_due', 'unpaid', 'incomplete']);
+  const subs = await stripe.subscriptions.list({ customer: customerId, status: 'all', limit: 100 });
+  return subs.data.some((sub) => {
+    if (!live.has(sub.status)) return false;
+    if (sub.metadata?.plan === plan) return true;
+    return (sub.items?.data || []).some((item) => item.price?.id === priceId);
+  });
+}
+
 export async function createJobTipCheckoutSession(params: {
   db: Firestore;
   uid: string;
@@ -559,7 +612,7 @@ export async function createJobTipCheckoutSession(params: {
     },
     success_url: `${params.returnOrigin}/?tip=success&jobId=${encodeURIComponent(job.id)}&session_id={CHECKOUT_SESSION_ID}`,
     cancel_url: `${params.returnOrigin}/?tip=cancelled&jobId=${encodeURIComponent(job.id)}`,
-  });
+  }, { idempotencyKey: buildTipCheckoutIdempotencyKey(job.id, params.uid, tipCents, safeNote) });
 
   if (!session.url) {
     throw new InstantBookingError(503, 'STRIPE_SESSION_FAILED', 'Stripe did not return a checkout URL.');
@@ -606,6 +659,16 @@ export async function createSubscriptionCheckoutSession(params: {
       ? Math.max(1, Math.min(50, Math.floor(Number(params.propertyCount) || 1)))
       : 1;
 
+  if (await hasLiveSubscriptionForPlan(stripe, customerId, params.plan, priceId)) {
+    throw new InstantBookingError(
+      409,
+      'SUBSCRIPTION_ALREADY_ACTIVE',
+      params.plan === 'str_pro'
+        ? 'You already have an STR Pro subscription. Use Manage billing to change your listing count.'
+        : 'You already have a Home Pass subscription. Use Manage billing to make changes.'
+    );
+  }
+
   const session = await stripe.checkout.sessions.create({
     mode: 'subscription',
     customer: customerId,
@@ -623,7 +686,7 @@ export async function createSubscriptionCheckoutSession(params: {
     },
     success_url: `${params.returnOrigin}/?billing=success`,
     cancel_url: `${params.returnOrigin}/?billing=cancelled`,
-  });
+  }, { idempotencyKey: buildSubscriptionCheckoutIdempotencyKey(account.uid, params.plan, quantity) });
 
   if (!session.url) {
     throw new InstantBookingError(503, 'STRIPE_SESSION_FAILED', 'Stripe did not return a subscription checkout URL.');

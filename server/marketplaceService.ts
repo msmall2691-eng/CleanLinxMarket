@@ -313,15 +313,6 @@ export interface MarketplaceAdapter {
     };
   }): Promise<void>;
 
-  commitSendTip(params: {
-    jobId: string;
-    hostId: string;
-    tipAmount: number;
-    tipNote: string;
-    tippedAt: string;
-    ledgerEntry: Omit<LedgerEntry, 'id' | 'createdAt'>;
-  }): Promise<void>;
-
   commitCleanerReview(params: {
     reviewId: string;
     reviewDoc: Omit<CleanerReview, 'id' | 'createdAt'>;
@@ -1360,53 +1351,6 @@ export class AdminMarketplaceAdapter implements MarketplaceAdapter {
         ...toAdminPayload(params.notification.data as unknown as Record<string, unknown>),
         createdAt: FieldValue.serverTimestamp(),
         updatedAt: FieldValue.serverTimestamp(),
-      });
-    });
-  }
-
-  async commitSendTip(params: {
-    jobId: string;
-    hostId: string;
-    tipAmount: number;
-    tipNote: string;
-    tippedAt: string;
-    ledgerEntry: Omit<LedgerEntry, 'id' | 'createdAt'>;
-  }): Promise<void> {
-    await this.db.runTransaction(async (tx) => {
-      const jobRef = this.db.collection('jobs').doc(params.jobId);
-      const ledRef = this.db.collection('ledgerEntries').doc(params.ledgerEntry.entryId);
-      const [jobSnap, ledSnap] = await Promise.all([tx.get(jobRef), tx.get(ledRef)]);
-      const job = fromAdminSnapshot<Job>(jobSnap);
-      if (!job) {
-        throw new InstantBookingError(404, 'JOB_NOT_FOUND', 'Job not found.');
-      }
-      if (job.hostId !== params.hostId) {
-        throw new InstantBookingError(403, 'FORBIDDEN', 'Only the job owner can send a tip.');
-      }
-      if (job.status !== 'completed' && job.status !== 'paid') {
-        throw new InstantBookingError(
-          409,
-          'TIP_NOT_ALLOWED',
-          'Tips can only be recorded on completed jobs.'
-        );
-      }
-      if (ledSnap.exists || (Number(job.tipAmount) || 0) > 0) {
-        throw new InstantBookingError(
-          409,
-          'DUPLICATE_TIP',
-          'A tip has already been recorded for this job.'
-        );
-      }
-
-      tx.update(jobRef, {
-        tipAmount: params.tipAmount,
-        tipNote: params.tipNote,
-        tippedAt: params.tippedAt,
-        updatedAt: FieldValue.serverTimestamp(),
-      });
-      tx.set(ledRef, {
-        ...toAdminPayload(params.ledgerEntry as unknown as Record<string, unknown>),
-        createdAt: FieldValue.serverTimestamp(),
       });
     });
   }
@@ -3211,71 +3155,6 @@ export async function releaseJobPaymentOnBackend(
   });
 
   return { ledgerEntryId, cleanerNetCents };
-}
-
-export async function sendJobTipOnBackend(
-  jobId: string,
-  tipAmountInput: number,
-  tipNoteInput: string | undefined,
-  idToken: string,
-  adapter: MarketplaceAdapter,
-  now: Date = new Date()
-): Promise<{ ledgerEntryId: string; tipCents: number }> {
-  const { identity, account } = await authenticateCaller(idToken, adapter, {
-    requireRole: 'customer',
-  });
-  const safeJobId = clampString(jobId, 128);
-  const job = await adapter.getJob(safeJobId);
-  if (!job) throw new InstantBookingError(404, 'JOB_NOT_FOUND', 'Job not found.');
-  if (job.hostId !== identity.uid) {
-    throw new InstantBookingError(403, 'FORBIDDEN', 'Only the job owner can record a tip.');
-  }
-  if (job.status !== 'completed' && job.status !== 'paid') {
-    throw new InstantBookingError(409, 'TIP_NOT_ALLOWED', 'Tips can only be recorded after job completion.');
-  }
-  if (!job.assignedCleanerId) {
-    throw new InstantBookingError(409, 'MISSING_ASSIGNED_CLEANER', 'Job is missing assigned cleaner.');
-  }
-
-  const tipAmount = Math.round(Number(tipAmountInput) * 100) / 100;
-  if (!Number.isFinite(tipAmount) || tipAmount < FIELD_LIMITS.tipMin || tipAmount > FIELD_LIMITS.tipMax) {
-    throw new InstantBookingError(
-      400,
-      'INVALID_TIP_AMOUNT',
-      `Tip must be between $${FIELD_LIMITS.tipMin} and $${FIELD_LIMITS.tipMax}.`
-    );
-  }
-
-  const tipCents = Math.round(tipAmount * 100);
-  const recordedDate = now.toISOString().slice(0, 10);
-  const ledgerEntryId = `led_${safeJobId}_tip`;
-  const hostType: HostType = account?.hostType === 'residential' ? 'residential' : 'str_host';
-
-  await adapter.commitSendTip({
-    jobId: safeJobId,
-    hostId: identity.uid,
-    tipAmount,
-    tipNote: clampString(tipNoteInput || '', FIELD_LIMITS.tipNote),
-    tippedAt: now.toISOString(),
-    ledgerEntry: {
-      entryId: ledgerEntryId,
-      jobId: safeJobId,
-      hostId: identity.uid,
-      cleanerId: job.assignedCleanerId,
-      entryType: 'tip',
-      hostType,
-      stateCode: job.stateCode || getStateFromLocation(job.town),
-      grossCents: 0,
-      platformFeeCents: 0,
-      hostBookingFeeCents: 0,
-      tipCents,
-      cleanerNetCents: tipCents,
-      taxYear: Number(recordedDate.slice(0, 4)),
-      recordedDate,
-    },
-  });
-
-  return { ledgerEntryId, tipCents };
 }
 
 export async function submitCleanerReviewOnBackend(

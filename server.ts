@@ -48,7 +48,6 @@ import {
   releaseJobPaymentOnBackend,
   savePropertyBackupCleanersOnBackend,
   sendCustomerOfferOnBackend,
-  sendJobTipOnBackend,
   submitCleanerReviewOnBackend,
   submitJobBidOnBackend,
   updateCleanerExecutionStatusOnBackend,
@@ -1074,24 +1073,6 @@ export function createLinxApp(options: CreateLinxAppOptions = {}) {
       res.status(200).json(result);
     } catch (err: unknown) {
       handleBookingError(err, res, 'Unable to release job payment.');
-    }
-  });
-
-  app.post('/api/jobs/:jobId/tip', async (req: Request, res: Response) => {
-    if (!enforceRateLimit(mutateIpLimiter, `ip:${getClientIp(req)}`, res, 'ip')) return;
-    try {
-      const idToken = extractBearerToken(req);
-      const body = req.body as { tipAmount?: number; tipNote?: string };
-      const result = await sendJobTipOnBackend(
-        paramValue(req, 'jobId'),
-        Number(body?.tipAmount),
-        body?.tipNote,
-        idToken,
-        getMarketplaceAdapter()
-      );
-      res.status(200).json(result);
-    } catch (err: unknown) {
-      handleBookingError(err, res, 'Unable to record job tip.');
     }
   });
 
