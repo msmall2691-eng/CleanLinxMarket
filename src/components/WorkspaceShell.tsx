@@ -4097,7 +4097,7 @@ export function WorkspaceShell({
                               {CLEANER_BOOKING_MODE_LABELS[getEffectiveCleanerBookingMode(cleaner)]}
                             </p>
                             <span className="text-xs font-mono tabular-nums text-ink-muted block">
-                              Confirmed {cleaner.availabilityUpdatedAt}
+                              Confirmed {new Date(cleaner.availabilityUpdatedAt + 'T00:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
                             </span>
                           </div>
                           <button
