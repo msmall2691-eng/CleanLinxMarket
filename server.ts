@@ -1706,6 +1706,10 @@ async function startServer() {
       app.use('/assets', (_req: Request, res: Response) => {
         res.status(404).end();
       });
+      // An unknown API path is an error, not the app page.
+      app.all('/api/*', (_req: Request, res: Response) => {
+        res.status(404).json({ code: 'NOT_FOUND', error: 'Unknown API route.', reasons: [] });
+      });
       app.get('*', (_req: Request, res: Response) => {
         res.setHeader('Cache-Control', 'no-cache');
         res.sendFile(path.join(distDir, 'index.html'));
