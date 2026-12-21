@@ -96,6 +96,17 @@ interface PropertiesCalendarViewProps {
 
 type CheckinTimingMode = 'same_day' | 'next_day' | 'custom' | 'none';
 
+// Same 75% threshold as PostJobModal so hosts hear it once at setup, not only when posting.
+function LowRateWarning({ price, suggested }: { price: number; suggested: number }) {
+  if (!(price > 0) || !(suggested > 0) || price >= suggested * 0.75) return null;
+  return (
+    <p className="mt-1.5 text-xs text-warning font-medium flex items-center gap-1">
+      <AlertTriangle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+      Below the estimated market rate of ${suggested}. Low rates get fewer applicants.
+    </p>
+  );
+}
+
 export function PropertiesCalendarView({
   hostId,
   hostName,
@@ -651,13 +662,13 @@ export function PropertiesCalendarView({
           className="glass-panel rounded-3xl p-6 space-y-4"
         >
           <h2 className="font-display text-lg font-bold text-ink">
-            {isStr ? 'Add a Rental Listing' : 'Add Your Home'}
+            {propertyType === 'airbnb_str' ? 'Add a Rental Listing' : 'Add Your Home'}
           </h2>
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div>
               <label className="block text-xs font-semibold text-ink-secondary mb-1">
-                {isStr ? 'Listing nickname *' : 'Home nickname *'}
+                {propertyType === 'airbnb_str' ? 'Listing nickname *' : 'Home nickname *'}
               </label>
               <input
                 type="text"
@@ -774,7 +785,7 @@ export function PropertiesCalendarView({
             <div>
               <div className="flex items-center justify-between gap-2 mb-1">
                 <label className="block text-xs font-semibold text-ink-secondary">
-                  {isStr ? 'Default turnover pay ($)' : 'Usual clean pay ($)'}
+                  {propertyType === 'airbnb_str' ? 'Default turnover pay ($)' : 'Usual clean pay ($)'}
                 </label>
                 <button
                   type="button"
@@ -792,6 +803,7 @@ export function PropertiesCalendarView({
                 onChange={(e) => setDefaultPrice(e.target.value)}
                 className="w-full px-3.5 py-2 text-sm font-mono tabular-nums bg-surface-solid/90 border border-line-strong rounded-xl text-ink"
               />
+              <LowRateWarning price={Number(defaultPrice)} suggested={addFormSuggestedRate} />
             </div>
           </div>
 
@@ -1420,6 +1432,15 @@ export function PropertiesCalendarView({
                             {savingPriceId === prop.id ? 'Saving...' : 'Save Rate'}
                           </button>
                         </div>
+                        <LowRateWarning
+                          price={Number(editingPriceValue)}
+                          suggested={suggestPropertyRateUsd(
+                            prop.beds,
+                            prop.baths,
+                            prop.sqft,
+                            prop.propertyType === 'airbnb_str' ? 'turnover' : 'standard'
+                          )}
+                        />
                         <p className="text-xs text-ink-muted leading-relaxed">
                           Used automatically for 2-click rebooking, Auto-Schedule Turnovers, and calendar sync imports.
                         </p>
