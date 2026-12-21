@@ -2,7 +2,7 @@
  * LINX Phase 2.5 Live Firestore Security Rules Suite (@firebase/rules-unit-testing)
  *
  * Designed to execute against the real Firestore Emulator:
- *   firebase emulators:exec --only firestore --project northern-dialect-p8spf \
+ *   firebase emulators:exec --only firestore --project linx-marketplace \
  *     "npx tsx --test tests/firestore-rules.emulator.test.ts"
  */
 import test, { after, before, beforeEach, describe } from 'node:test';
@@ -30,7 +30,7 @@ import {
   where,
 } from 'firebase/firestore';
 
-const PROJECT_ID = process.env.FIRESTORE_PROJECT_ID || 'northern-dialect-p8spf';
+const PROJECT_ID = process.env.FIRESTORE_PROJECT_ID || 'linx-marketplace';
 const RULES_PATH = path.join(process.cwd(), 'firestore.rules');
 
 let testEnv: RulesTestEnvironment;
@@ -441,12 +441,21 @@ describe('Phase 2.5 Live Firestore Security Rules (Emulator)', () => {
       })
     );
 
-    // Photos: focus_area vs completion_proof separation & zero client writes
+    // Photos: focus_area vs completion_proof separation & zero client writes.
+    // Cleaner accounts may preview room photos on open jobs; other customers never can.
     await assertSucceeds(
       getDocs(
         query(collection(cleaner1, 'jobs', 'job_open', 'photos'), where('photoRole', '==', 'focus_area'))
       )
     );
+    await assertSucceeds(getDoc(doc(cleaner2, 'jobs', 'job_open', 'photos', 'photo_focus')));
+    await assertFails(getDoc(doc(cust2, 'jobs', 'job_open', 'photos', 'photo_focus')));
+    await assertFails(
+      getDocs(
+        query(collection(cust2, 'jobs', 'job_open', 'photos'), where('photoRole', '==', 'focus_area'))
+      )
+    );
+    await assertFails(getDoc(doc(cleaner2, 'jobs', 'job_hired', 'photos', 'photo_proof')));
     await assertFails(getDoc(doc(cleaner1, 'jobs', 'job_open', 'photos', 'photo_proof')));
     await assertSucceeds(getDoc(doc(cleaner1, 'jobs', 'job_hired', 'photos', 'photo_proof')));
     await assertFails(

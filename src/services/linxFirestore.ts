@@ -1194,21 +1194,6 @@ export async function releaseJobPayment(
   }
 }
 
-export async function sendJobTip(
-  jobId: string,
-  tipAmount: number,
-  tipNote = '',
-  _jobSnapshot?: Job
-): Promise<void> {
-  await apiFetchJson(`/api/jobs/${encodeURIComponent(jobId)}/tip`, {
-    method: 'POST',
-    body: {
-      tipAmount: Number(tipAmount) || 0,
-      tipNote: clampStr(tipNote, FIELD_LIMITS.tipNote),
-    },
-  });
-}
-
 export async function cancelHostJob(
   jobId: string,
   _slotReservationIds: string[] = []

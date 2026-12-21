@@ -50,7 +50,7 @@ jobs:
 
       - name: Run live Firestore security rules tests against Firestore Emulator
         env:
-          FIRESTORE_PROJECT_ID: northern-dialect-p8spf
+          FIRESTORE_PROJECT_ID: linx-marketplace
         run: |
-          firebase emulators:exec --only firestore --project northern-dialect-p8spf \
+          firebase emulators:exec --only firestore --project linx-marketplace \
             "npx tsx --test tests/firestore-rules.emulator.test.ts"

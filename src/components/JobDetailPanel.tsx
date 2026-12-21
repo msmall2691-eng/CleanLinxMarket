@@ -333,7 +333,10 @@ export function JobDetailPanel({
       return;
     }
     const isParticipant = isHost || isAssignedCleaner;
-    if (!isParticipant && job.status !== 'open' && job.status !== 'pending_acceptance') {
+    // Rules only let cleaner accounts preview room photos on open jobs.
+    const canPreviewAsApplicant =
+      activeView === 'cleaner' && (job.status === 'open' || job.status === 'pending_acceptance');
+    if (!isParticipant && !canPreviewAsApplicant) {
       setPhotos([]);
       setLoadingPhotos(false);
       return;
@@ -366,7 +369,7 @@ export function JobDetailPanel({
       }
     );
     return unsub;
-  }, [job.id, job.status, isHost, isAssignedCleaner, currentUid, isPendingServerSync]);
+  }, [job.id, job.status, isHost, isAssignedCleaner, activeView, currentUid, isPendingServerSync]);
 
   const myExistingBid = bids.find((b) => b.cleanerId === currentUid);
 

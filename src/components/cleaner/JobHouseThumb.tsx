@@ -14,8 +14,8 @@ async function loadCover(jobId: string): Promise<string | null> {
   if (running) return running;
   const task = (async () => {
     try {
-      // Cleaners who are not on the job may only read the host's focus-area
-      // photos while the job is open (see firestore.rules), so ask for those.
+      // Cleaner accounts may only read the host's focus-area photos while the
+      // job is open (see firestore.rules), so ask for those.
       const snap = await getDocs(
         query(
           collection(db, 'jobs', jobId, 'photos'),
