@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { CalendarClock, Check, Clock, ShieldCheck } from 'lucide-react';
+import { CalendarClock, Check, ChevronDown, ChevronUp, Clock, ShieldCheck } from 'lucide-react';
 import {
   confirmWeeklyAvailability,
   saveCleanerProfile,
@@ -80,7 +80,20 @@ export function CleanerProfileView({
   onIdSubmitted,
 }: CleanerProfileViewProps) {
   const ratingSummary = useMemo(() => computeCleanerRatingSummary(reviews), [reviews]);
-  const [displayName, setDisplayName] = useState(profile?.displayName || defaultName);
+  const splitDefault = (profile?.displayName || defaultName).split(' ');
+  const [firstName, setFirstName] = useState(splitDefault[0] || '');
+  const [lastName, setLastName] = useState(splitDefault.slice(1).join(' ') || '');
+  const [businessName, setBusinessName] = useState(profile?.businessName || '');
+  const displayName = `${firstName} ${lastName}`.trim() || defaultName;
+  const [openSections, setOpenSections] = useState<Record<string, boolean>>({
+    personal: true,
+    services: true,
+    booking: true,
+    verification: true,
+    availability: true,
+  });
+  const toggleSection = (key: string) =>
+    setOpenSections((prev) => ({ ...prev, [key]: !prev[key] }));
   const [photoUrl, setPhotoUrl] = useState(profile?.photoUrl || ASSETS.marenPortrait);
   const [homeTown, setHomeTown] = useState(profile?.homeTown || 'Portland, ME');
   const [serviceTowns, setServiceTowns] = useState<string[]>(
@@ -141,7 +154,10 @@ export function CleanerProfileView({
 
   useEffect(() => {
     if (!profile) return;
-    setDisplayName(profile.displayName);
+    const parts = profile.displayName.split(' ');
+    setFirstName(parts[0] || '');
+    setLastName(parts.slice(1).join(' ') || '');
+    setBusinessName(profile.businessName || '');
     setPhotoUrl(profile.photoUrl);
     setHomeTown(profile.homeTown);
     setServiceTowns(profile.serviceTowns);
@@ -235,6 +251,7 @@ export function CleanerProfileView({
 
     await saveCleanerProfile(uid, Boolean(profile), {
       displayName,
+      businessName: businessName.trim() || undefined,
       photoUrl,
       homeTown: savedHomeTown,
       serviceTowns: serviceTowns.length > 0 ? serviceTowns : [savedHomeTown],
@@ -325,7 +342,7 @@ export function CleanerProfileView({
       <form onSubmit={handleSubmit} className="space-y-6">
         {/* Identity & Solo Track Record */}
         <section className="glass-panel rounded-3xl p-6 space-y-5">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-line-soft">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-line-soft cursor-pointer" onClick={() => toggleSection('personal')} role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggleSection('personal'); } }}>
             <div className="flex items-center gap-4">
               <SafeImage
                 src={photoUrl}
@@ -364,7 +381,7 @@ export function CleanerProfileView({
                 <button
                   key={preset.label}
                   type="button"
-                  onClick={() => setPhotoUrl(preset.url)}
+                  onClick={(e) => { e.stopPropagation(); setPhotoUrl(preset.url); }}
                   className={`px-3 py-1.5 text-xs font-semibold rounded-xl border transition-colors cursor-pointer whitespace-nowrap ${
                     photoUrl === preset.url
                       ? 'border-accent bg-accent-soft text-accent-hover'
@@ -374,19 +391,43 @@ export function CleanerProfileView({
                   {preset.label}
                 </button>
               ))}
+              {openSections.personal ? <ChevronUp className="w-5 h-5 text-ink-muted ml-2 shrink-0" /> : <ChevronDown className="w-5 h-5 text-ink-muted ml-2 shrink-0" />}
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          {openSections.personal && <div className="space-y-5">
+          <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
             <div>
-              <label className="block text-xs font-semibold text-ink-secondary mb-1">Display name</label>
+              <label className="block text-xs font-semibold text-ink-secondary mb-1">First name</label>
               <input
                 type="text"
                 required
-                maxLength={FIELD_LIMITS.displayName}
-                value={displayName}
-                onChange={(e) => setDisplayName(e.target.value)}
+                maxLength={40}
+                value={firstName}
+                onChange={(e) => setFirstName(e.target.value)}
                 className="w-full px-3.5 py-2 text-sm bg-surface-solid/90 border border-line-strong rounded-xl text-ink"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-ink-secondary mb-1">Last name</label>
+              <input
+                type="text"
+                required
+                maxLength={40}
+                value={lastName}
+                onChange={(e) => setLastName(e.target.value)}
+                className="w-full px-3.5 py-2 text-sm bg-surface-solid/90 border border-line-strong rounded-xl text-ink"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-ink-secondary mb-1">Business name <span className="text-ink-muted font-normal">(optional)</span></label>
+              <input
+                type="text"
+                maxLength={60}
+                value={businessName}
+                onChange={(e) => setBusinessName(e.target.value)}
+                placeholder="e.g. Sparkle Clean Co."
+                className="w-full px-3.5 py-2 text-sm bg-surface-solid/90 border border-line-strong rounded-xl text-ink placeholder:text-ink-muted"
               />
             </div>
 
@@ -603,12 +644,13 @@ export function CleanerProfileView({
               </div>
             )}
           </div>
+          </div>}
         </section>
 
         {/* Booking Mode & Directory Visibility Preferences */}
         <section className="glass-panel rounded-3xl p-6 space-y-4">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div>
+          <button type="button" className="w-full flex items-center justify-between gap-3 cursor-pointer" onClick={() => toggleSection('booking')}>
+            <div className="text-left">
               <h3 className="font-display text-lg font-bold text-ink">
                 Booking Preferences &amp; Directory Visibility
               </h3>
@@ -616,11 +658,16 @@ export function CleanerProfileView({
                 Control whether direct customer bookings confirm instantly for eligible open slots or require your manual approval.
               </p>
             </div>
-            <span className="text-xs font-mono font-semibold text-accent">
-              Current: {CLEANER_BOOKING_MODE_LABELS[bookingMode]}
-            </span>
-          </div>
+            <div className="flex items-center gap-2 shrink-0">
+              <span className="text-xs font-mono font-semibold text-accent hidden sm:inline">
+                Current: {CLEANER_BOOKING_MODE_LABELS[bookingMode]}
+              </span>
+              {openSections.booking ? <ChevronUp className="w-5 h-5 text-ink-muted" /> : <ChevronDown className="w-5 h-5 text-ink-muted" />}
+            </div>
+          </button>
 
+          {openSections.booking && (
+          <div className="space-y-4">
           <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
             {(
               [
@@ -679,19 +726,30 @@ export function CleanerProfileView({
               </p>
             </div>
           </label>
+          </div>
+          )}
         </section>
 
         {/* Transparent Verification Controls */}
         <section className="glass-panel rounded-3xl p-6 space-y-4">
-          <div>
-            <h3 className="font-display text-lg font-bold text-ink">
-              Verification &amp; Credentials (Shown Honestly to Customers)
-            </h3>
-            <p className="text-xs text-ink-muted mt-0.5">
-              Verified badges are only displayed after independent third-party clearance—never self-activated. Training specialties below are clearly labeled as self-reported.
-            </p>
-          </div>
+          <button
+            type="button"
+            onClick={() => toggleSection('verification')}
+            className="w-full flex items-center justify-between gap-3 text-left"
+          >
+            <div>
+              <h3 className="font-display text-lg font-bold text-ink">
+                Verification &amp; Credentials (Shown Honestly to Customers)
+              </h3>
+              <p className="text-xs text-ink-muted mt-0.5">
+                Verified badges are only displayed after independent third-party clearance—never self-activated. Training specialties below are clearly labeled as self-reported.
+              </p>
+            </div>
+            {openSections.verification ? <ChevronUp className="w-5 h-5 text-ink-muted shrink-0" /> : <ChevronDown className="w-5 h-5 text-ink-muted shrink-0" />}
+          </button>
 
+          {openSections.verification && (
+          <div className="space-y-4">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <IdVerificationCard
               idVerified={idVerified}
@@ -840,6 +898,8 @@ export function CleanerProfileView({
               </div>
             </div>
           </div>
+          </div>
+          )}
         </section>
 
         {showCertModal && (
@@ -882,7 +942,11 @@ export function CleanerProfileView({
 
         {/* Weekly Availability Schedule */}
         <section className="glass-panel rounded-3xl p-6 space-y-4">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <button
+            type="button"
+            onClick={() => toggleSection('availability')}
+            className="w-full flex items-center justify-between gap-3 text-left"
+          >
             <div>
               <h3 className="font-display text-lg font-bold text-ink">
                 Days &amp; Hours You Work
@@ -891,19 +955,25 @@ export function CleanerProfileView({
                 Days marked Off are hidden automatically from your open job board.
               </p>
             </div>
+            {openSections.availability ? <ChevronUp className="w-5 h-5 text-ink-muted shrink-0" /> : <ChevronDown className="w-5 h-5 text-ink-muted shrink-0" />}
+          </button>
+
+          {openSections.availability && (
+          <div className="space-y-4">
             {onOpenGoogleCalendar && (
+              <div className="flex justify-end">
               <button
                 type="button"
                 onClick={onOpenGoogleCalendar}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-ink bg-surface-solid border border-line-strong rounded-full hover:border-accent-line transition-colors whitespace-nowrap shrink-0 cursor-pointer self-start sm:self-auto"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-ink bg-surface-solid border border-line-strong rounded-full hover:border-accent-line transition-colors whitespace-nowrap shrink-0 cursor-pointer"
               >
                 <CalendarClock className="w-3.5 h-3.5 text-accent" aria-hidden="true" />
                 <span>
                   {googleCalendarConnected ? 'Google Calendar Connected' : 'Sync Google Calendar'}
                 </span>
               </button>
+              </div>
             )}
-          </div>
 
           <div className="divide-y divide-line-soft border border-line rounded-2xl overflow-hidden">
             {DAY_LABELS.map(({ key, full }) => (
@@ -942,6 +1012,8 @@ export function CleanerProfileView({
               </div>
             ))}
           </div>
+          </div>
+          )}
         </section>
 
         <div className="flex justify-end">

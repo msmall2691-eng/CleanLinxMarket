@@ -277,6 +277,7 @@ export async function saveCleanerProfile(
   existsAlready: boolean,
   input: {
     displayName: string;
+    businessName?: string;
     photoUrl: string;
     homeTown: string;
     serviceTowns: string[];

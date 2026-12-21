@@ -228,7 +228,7 @@ export function LedgerView({
           </h1>
           <p className="text-sm text-ink-secondary mt-1">
             {activeView === 'cleaner'
-              ? 'Monthly payouts, flat 10% fee, and tax-ready CSV export.'
+              ? `Monthly payouts, flat ${FIELD_LIMITS.flatCleanerFeePct}% fee, and tax-ready CSV export.`
               : isStrHost
                 ? 'Per-property receipts and calendar sync totals ready for tax export.'
                 : 'Household cleaning receipts plus pay-per-clean or Home Pass options.'}
@@ -529,7 +529,7 @@ export function LedgerView({
                   <th className="py-3 px-4">Status</th>
                   <th className="py-3 px-4 text-right">Base clean</th>
                   {activeView === 'cleaner' && (
-                    <th className="py-3 px-4 text-right">Fee (10%)</th>
+                    <th className="py-3 px-4 text-right">Fee ({FIELD_LIMITS.flatCleanerFeePct}%)</th>
                   )}
                   <th className="py-3 px-4 text-right">Tip (0% fee)</th>
                   <th className="py-3 px-6 text-right">
