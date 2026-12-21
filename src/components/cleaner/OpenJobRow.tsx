@@ -147,6 +147,20 @@ export function OpenJobRow({
               <p className="text-xs text-ink-muted pt-1">{bookAction.hint}</p>
             )}
           </div>
+        ) : bookAction && job.allowBids ? (
+          <div className="relative z-10 pt-1.5 sm:flex sm:flex-col sm:items-end">
+            <button
+              type="button"
+              onClick={bookAction.onClick}
+              disabled={bookAction.locked || bookAction.busy}
+              className="px-4 py-2 rounded-full bg-accent text-white text-sm font-semibold shadow-sm active:scale-[0.98] transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed disabled:active:scale-100"
+            >
+              {bookAction.busy ? 'Applying...' : 'Apply'}
+            </button>
+            {bookAction.locked && bookAction.hint && (
+              <p className="text-xs text-ink-muted pt-1">{bookAction.hint}</p>
+            )}
+          </div>
         ) : (
           <p className="text-xs font-semibold text-accent pt-0.5">
             {job.allowBids ? 'Open to quotes · Apply' : 'Fixed price · Book in one tap'}
