@@ -74,7 +74,7 @@ export function NearbyLook({ defaultSide = 'cleaner', onStartHost, onStartCleane
   const [side, setSide] = useState<Side>(() =>
     stored === 'host' || stored === 'all' || stored === 'home' ? stored : defaultSide,
   );
-  const defaultTown = readStored(TOWN_KEY) || 'Saco, ME';
+  const defaultTown = readStored(TOWN_KEY) || '';
   const [town, setTown] = useState<string>(defaultTown);
   const [data, setData] = useState<NearbyResponse | null>(null);
   const [loading, setLoading] = useState(false);
@@ -170,7 +170,7 @@ export function NearbyLook({ defaultSide = 'cleaner', onStartHost, onStartCleane
           value={town}
           onCommit={pickTown}
           aria-label="Your town"
-          placeholder="Type your town, like Saco, ME"
+          placeholder="Enter your town, e.g. Portland, ME"
           className="max-w-[460px]"
         />
 

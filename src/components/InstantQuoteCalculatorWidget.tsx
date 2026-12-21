@@ -677,6 +677,10 @@ export function InstantQuoteCalculatorWidget({
                   </div>
                 )}
               </div>
+
+              <p className="text-[11px] text-ink-muted/70 leading-snug">
+                Estimates are based on regional averages and may not reflect your final price. Actual cost depends on property condition, cleaner availability, and service details.
+              </p>
             </div>
 
             {/* Direct Action Buttons */}

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type MouseEvent } from 'react';
+import React, { useEffect, useRef, useState, Suspense, type MouseEvent } from 'react';
 import {
   ArrowRight,
   CalendarSync,
@@ -14,10 +14,7 @@ import {
 } from 'lucide-react';
 import { PHOTOS } from '../data/assets';
 import { AudiencePage } from './landing/AudiencePage';
-import { NearbyLook } from './landing/NearbyLook';
-import { SocialProof } from './landing/SocialProof';
 import { LiveNumbersRow } from './landing/LiveNumbersRow';
-import { QuickQuote } from './landing/QuickQuote';
 import {
   CardPayoutIcon,
   DoorKeyIcon,
@@ -36,8 +33,12 @@ import type { WorkspaceLaunchAction, WorkspacePersona } from './WorkspaceShell';
 import type { AuthModalMode } from './AuthModal';
 import type { AuthErrorFeedback } from '../lib/authErrors';
 import { useStaggerReveal } from '../hooks/useScrollReveal';
-import { FaqSection } from './landing/FaqSection';
 import { LinxMark } from './brand/LinxMark';
+
+const NearbyLook = React.lazy(() => import('./landing/NearbyLook').then(m => ({ default: m.NearbyLook })));
+const SocialProof = React.lazy(() => import('./landing/SocialProof').then(m => ({ default: m.SocialProof })));
+const QuickQuote = React.lazy(() => import('./landing/QuickQuote').then(m => ({ default: m.QuickQuote })));
+const FaqSection = React.lazy(() => import('./landing/FaqSection').then(m => ({ default: m.FaqSection })));
 
 type Audience = 'host' | 'cleaner';
 
@@ -575,7 +576,9 @@ export function LandingOverview({
 
           <LiveNumbersRow />
 
-          <NearbyLook onStartHost={() => startAs('host')} onStartCleaner={() => startAs('cleaner')} />
+          <Suspense fallback={null}>
+            <NearbyLook onStartHost={() => startAs('host')} onStartCleaner={() => startAs('cleaner')} />
+          </Suspense>
 
           {/* Compact integration badges — single row, no duplication with workspace */}
           <section aria-label="Integrations" className="max-w-[1100px] mx-auto px-6 pb-6">
@@ -592,7 +595,9 @@ export function LandingOverview({
           {/* Unified workspace preview — interactive toggle */}
           <WorkspacePreview onAskLinx={() => startAs('host')} />
 
-          <SocialProof />
+          <Suspense fallback={null}>
+            <SocialProof />
+          </Suspense>
 
           {/* Two doors: everything else lives on its own page */}
           <section aria-label="Learn more" className="max-w-[860px] mx-auto px-6 pt-2 pb-10 grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -929,10 +934,14 @@ export function LandingOverview({
           </div>
         </div>
 
-        <QuickQuote role="host" onStart={() => startAs('host')} />
+        <Suspense fallback={null}>
+          <QuickQuote role="host" onStart={() => startAs('host')} />
+        </Suspense>
       </section>
 
-      <FaqSection />
+      <Suspense fallback={null}>
+        <FaqSection />
+      </Suspense>
         </>
       )}
       </main>
