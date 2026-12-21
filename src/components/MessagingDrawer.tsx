@@ -267,7 +267,7 @@ export function MessagingDrawer({
 
   const canSeeAccess = Boolean(
     selectedJob &&
-      ((selectedJob.hostId === uid && roleInThread === 'host') ||
+      ((selectedJob.hostId === uid && roleInThread === 'host' && selectedJob.assignedCleanerId) ||
         (selectedJob.assignedCleanerId === uid &&
           ['hired', 'on_the_way', 'arrived', 'completed', 'paid'].includes(
             selectedJob.status
