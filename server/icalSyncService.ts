@@ -456,7 +456,8 @@ export async function runScheduledIcalSyncSweep(
 
   for (const docSnap of snap.docs) {
     const prop = fromAdminSnapshot<Property>(docSnap);
-    if (!prop?.icalUrl) continue;
+    // Only short-term rentals get turnover jobs from a booking calendar.
+    if (!prop?.icalUrl || prop.propertyType !== 'airbnb_str') continue;
     try {
       const rawIcs = await fetchIcal(prop.icalUrl);
       const events = parseAirbnbIcs(rawIcs).filter((e) => e.checkoutDate >= today);

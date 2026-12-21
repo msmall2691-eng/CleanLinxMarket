@@ -20,16 +20,16 @@ let cachedStripeKey = '';
 export interface StripeReadiness {
   configured: boolean;
   webhookConfigured: boolean;
-  strSubscriptionConfigured: boolean;
-  homePassConfigured: boolean;
+  strPriceConfigured: boolean;
+  homePassPriceConfigured: boolean;
 }
 
 export function getStripeReadiness(): StripeReadiness {
   return {
     configured: Boolean((process.env.STRIPE_SECRET_KEY || '').trim()),
     webhookConfigured: Boolean((process.env.STRIPE_WEBHOOK_SECRET || '').trim()),
-    strSubscriptionConfigured: Boolean((process.env.STRIPE_STR_PRICE_ID || '').trim()),
-    homePassConfigured: Boolean((process.env.STRIPE_HOME_PASS_PRICE_ID || '').trim()),
+    strPriceConfigured: Boolean((process.env.STRIPE_STR_PRICE_ID || '').trim()),
+    homePassPriceConfigured: Boolean((process.env.STRIPE_HOME_PASS_PRICE_ID || '').trim()),
   };
 }
 

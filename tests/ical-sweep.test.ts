@@ -307,3 +307,19 @@ test('runScheduledIcalSyncSweep falls back to an open job when the preferred cle
   const marker = Array.from(db.collections.get('icalImports')!.values())[0];
   assert.equal(marker.invitedCleanerSkipped, true);
 });
+
+test('runScheduledIcalSyncSweep never creates turnover jobs for a residential home', async () => {
+  const db = new FakeFirestore();
+  const home: Property = { ...property, id: 'prop_home', propertyType: 'residential' };
+  await db.collection('properties').doc('prop_home').create(seedDoc(home));
+  const adapter = makeAdapter(db, home);
+  const feed = icsFor([{ uid: 'evt-home', checkout: todayIsoDate(4) }]);
+
+  const summary = await runScheduledIcalSyncSweep(db as unknown as Firestore, {
+    adapter,
+    fetchIcal: async () => feed,
+  });
+  assert.equal(summary.scannedProperties, 1);
+  assert.equal(summary.syncedProperties, 0);
+  assert.equal(summary.jobsCreated, 0);
+});

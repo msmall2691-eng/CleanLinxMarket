@@ -2022,39 +2022,6 @@ export function WorkspaceShell({
     });
   }, [userAccount, loadingData, accountRole, properties.length, activeView, assignedJobs.length, hostJobs.length, cleanerProfile]);
 
-  if (onboardingStep === 'host_setup' && user && userAccount) {
-    return (
-      <HostSetupScreen
-        hostId={user.uid}
-        hostName={userAccount.displayName || user.displayName || 'Host'}
-        setHostType={setHostType}
-        onSignOut={() => { void logout().then(() => onReturnHome()); }}
-        onDone={() => {
-          setLoadingData(true);
-          listHostProperties(user.uid).then((props) => {
-            setFsProperties(props);
-            setLoadingData(false);
-          });
-        }}
-      />
-    );
-  }
-
-  if (onboardingStep === 'cleaner_setup' && user && userAccount) {
-    return (
-      <CleanerSetupScreen
-        uid={user.uid}
-        displayName={userAccount.displayName || user.displayName || 'Cleaner'}
-        photoUrl={user.photoURL || ''}
-        existsAlready={Boolean(cleanerProfile)}
-        onSignOut={() => { void logout().then(() => onReturnHome()); }}
-        onDone={() => {
-          refreshCleanerProfile();
-        }}
-      />
-    );
-  }
-
   // Getting-started steps. These render as a card inside the workspace (not a separate
   // screen) so every step's button can open the tab or pop-up it points at.
   const checklistIsCleaner = isCleanerAccountRole(accountRole);
@@ -2200,6 +2167,41 @@ export function WorkspaceShell({
   useEffect(() => {
     if (allStepsDone && !checklistHidden) hideChecklist();
   }, [allStepsDone, checklistHidden, hideChecklist]);
+
+  // Rendered after every hook above so the setup screens never change the hook count.
+  if (onboardingStep === 'host_setup' && user && userAccount) {
+    return (
+      <HostSetupScreen
+        hostId={user.uid}
+        hostName={userAccount.displayName || user.displayName || 'Host'}
+        setHostType={setHostType}
+        onSignOut={() => { void logout().then(() => onReturnHome()); }}
+        onDone={() => {
+          setLoadingData(true);
+          listHostProperties(user.uid).then((props) => {
+            setFsProperties(props);
+            setLoadingData(false);
+          });
+        }}
+      />
+    );
+  }
+
+  if (onboardingStep === 'cleaner_setup' && user && userAccount) {
+    return (
+      <CleanerSetupScreen
+        uid={user.uid}
+        displayName={userAccount.displayName || user.displayName || 'Cleaner'}
+        photoUrl={user.photoURL || ''}
+        existsAlready={Boolean(cleanerProfile)}
+        onSignOut={() => { void logout().then(() => onReturnHome()); }}
+        onDone={() => {
+          refreshCleanerProfile();
+        }}
+      />
+    );
+  }
+
   const showSetupStrip =
     Boolean(user && userAccount) && !checklistHidden && setupSteps.some((step) => !step.done);
   // Quick ask only moves around the app or opens an existing form prefilled. Anything that
