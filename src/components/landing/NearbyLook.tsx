@@ -156,7 +156,7 @@ export function NearbyLook({ defaultSide = 'cleaner', onStartHost, onStartCleane
                 type="button"
                 aria-pressed={side === value}
                 onClick={() => pickSide(value as typeof side)}
-                className={`px-3 py-1.5 rounded-full text-xs sm:text-sm font-semibold transition-colors cursor-pointer ${
+                className={`px-4 py-2.5 rounded-full text-xs sm:text-sm font-semibold transition-colors cursor-pointer ${
                   side === value ? 'bg-surface-solid text-ink shadow-2xs' : 'text-ink-muted hover:text-ink'
                 }`}
               >

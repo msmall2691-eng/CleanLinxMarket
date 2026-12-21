@@ -395,7 +395,7 @@ export function AuthModal({
               </button>
 
               <p className="text-xs text-ink-muted text-center leading-relaxed">
-                Signs in with Google. Host and cleaner accounts stay separate.
+                LINX uses Google for secure, passwordless sign-in. Host and cleaner accounts stay separate.
               </p>
             </form>
           ) : (
@@ -405,7 +405,7 @@ export function AuthModal({
                   One-tap Google Sign-In
                 </p>
                 <p className="text-xs text-ink-secondary leading-relaxed">
-                  Your jobs, properties and payments load right away.
+                  LINX uses Google for secure sign-in — no extra password to remember. Your jobs, properties and payments load right away.
                 </p>
               </div>
 

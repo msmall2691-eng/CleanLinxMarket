@@ -125,7 +125,7 @@ function FindScreen() {
           <div className="flex flex-col items-end gap-0.5 text-right">
             <b className="text-[13.5px] text-ink">${price}</b>
             {i === 0 ? (
-              <span className="rounded-full bg-accent px-2.5 py-0.5 text-[11px] font-bold text-white">Book</span>
+              <span className="rounded-full bg-accent px-2.5 py-0.5 text-[11px] font-bold text-white">View</span>
             ) : (
               <small className="text-[11px] text-ink-muted">per clean</small>
             )}
@@ -373,7 +373,7 @@ function VerifyScreen() {
       </div>
       {([
         ['Photo ID', 'Approved', 'ok'],
-        ['Background check', 'Clear', 'ok'],
+        ['Background check', 'Optional', 'mute'],
         ['Trust badge', 'Active', 'ok'],
         ['Proof of insurance', 'Optional', 'mute'],
       ] as [string, string, Tone][]).map(([label, status, tone]) => (
@@ -382,7 +382,7 @@ function VerifyScreen() {
           <Chip tone={tone}>{status}</Chip>
         </Row>
       ))}
-      <Note>Verified cleaners get 2× more bookings</Note>
+      <Note>ID verification builds trust with hosts</Note>
     </>
   );
 }
