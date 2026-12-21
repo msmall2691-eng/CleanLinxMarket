@@ -601,6 +601,12 @@ export function PostJobModal({
             </div>
           )}
 
+          {/* ── Property Details ── */}
+          <div className="pt-1">
+            <h3 className="text-xs font-bold uppercase tracking-wider text-ink-muted">Property Details</h3>
+            <div className="mt-1 border-t border-line-soft" />
+          </div>
+
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label className="block text-xs font-semibold text-ink-secondary mb-1">
@@ -669,6 +675,12 @@ export function PostJobModal({
             </div>
           </div>
 
+          {/* ── Scheduling ── */}
+          <div className="pt-1">
+            <h3 className="text-xs font-bold uppercase tracking-wider text-ink-muted">Scheduling</h3>
+            <div className="mt-1 border-t border-line-soft" />
+          </div>
+
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div>
               <label className="block text-xs font-semibold text-ink-secondary mb-1">Service category</label>
@@ -709,6 +721,12 @@ export function PostJobModal({
                 <option value="rush">Urgent / Rush</option>
               </select>
             </div>
+          </div>
+
+          {/* ── Pricing ── */}
+          <div className="pt-1">
+            <h3 className="text-xs font-bold uppercase tracking-wider text-ink-muted">Pricing</h3>
+            <div className="mt-1 border-t border-line-soft" />
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -827,6 +845,12 @@ export function PostJobModal({
             onChange={setPhotos}
             disabled={submitting}
           />
+
+          {/* ── Access & Notes ── */}
+          <div className="pt-1">
+            <h3 className="text-xs font-bold uppercase tracking-wider text-ink-muted">Access &amp; Notes</h3>
+            <div className="mt-1 border-t border-line-soft" />
+          </div>
 
           {/* Isolated Private Access Block */}
           <div className="bg-accent-soft/65 backdrop-blur-sm border border-accent-line rounded-2xl p-4 space-y-3">

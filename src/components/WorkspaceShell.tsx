@@ -2869,6 +2869,19 @@ export function WorkspaceShell({
                           </button>
                         )}
                       </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setStateFilter('ALL');
+                          setTownFilter('All');
+                          setSearchText('');
+                          setRadiusMiles(0);
+                          setMatchWeeklyHours(false);
+                        }}
+                        className="mt-1 px-5 py-2.5 text-sm font-semibold text-cta-ink bg-cta rounded-full hover:bg-cta-hover active:scale-[0.98] transition-all shadow-sm cursor-pointer"
+                      >
+                        Browse all jobs
+                      </button>
                     </div>
                   ) : (
                     <>
