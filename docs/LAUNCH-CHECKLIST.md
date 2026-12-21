@@ -1,8 +1,8 @@
 # LINX launch checklist
 
 Do these in order. Steps marked **(you)** need your logins or decisions. Nothing here
-touches Turn Board: LINX has its own Firestore database
-(`ai-studio-10a1e06c-…`), and `firebase.json` now deploys rules and indexes only there.
+touches Turn Board: LINX lives in its own Firebase project (`linx-marketplace`,
+`(default)` database), and `firebase.json` deploys rules and indexes only there.
 
 ## 0. Decide first (you)
 
@@ -48,7 +48,7 @@ Open https://shell.cloud.google.com and run each line, pasting the real value in
 leaves the rest switched off.
 
 ```bash
-gcloud config set project northern-dialect-p8spf
+gcloud config set project linx-marketplace
 add() { printf '%s' "$2" | gcloud secrets create "$1" --data-file=- 2>/dev/null \
   || printf '%s' "$2" | gcloud secrets versions add "$1" --data-file=-; }
 
@@ -118,7 +118,7 @@ Copy each signing secret (`whsec_…`), add it with `add <name> 'whsec_…'`, th
 
 ## Later
 
-- Move LINX to its own Firebase project. Today, sign-in accounts are shared with Turn Board
-  and Kestrel in `northern-dialect-p8spf`.
+- [x] LINX moved to its own Firebase project (`linx-marketplace`); Turn Board and Kestrel stay in
+  `northern-dialect-p8spf`.
 - Rules emulator tests need Java + `firebase emulators:exec`; CI runs them
   (`.github/workflows/phase25-verification.yml`).

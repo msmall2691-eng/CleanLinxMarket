@@ -2,7 +2,10 @@
 set -euo pipefail
 
 # ==============================================================================
-# LINX production deploy: Cloud Run + Cloud Scheduler + Firestore (named DB)
+# LINX production deploy: Cloud Run + Cloud Scheduler + Firestore
+#
+# NOTE: Production now runs on Railway (auto-deploys from main). Use this
+# script only for Firestore rules/indexes and Cloud Scheduler on linx-marketplace.
 #
 # Safe to re-run. Run from the repo root in Google Cloud Shell or any machine
 # with gcloud + firebase CLI logged in as the project owner.
@@ -13,10 +16,10 @@ set -euo pipefail
 #   VITE_GOOGLE_MAPS_API_KEY=...         # browser Maps key (restrict it by HTTP referrer)
 # ==============================================================================
 
-PROJECT_ID="northern-dialect-p8spf"
+PROJECT_ID="${GOOGLE_CLOUD_PROJECT:-linx-marketplace}"
 REGION="us-east1"
 SERVICE_NAME="linx-api"
-FIRESTORE_DB="ai-studio-10a1e06c-0ad4-4b0c-b8e0-bf06efe854e5"
+FIRESTORE_DB="${FIRESTORE_DATABASE_ID:-(default)}"
 SA_NAME="linx-backend"
 SERVICE_ACCOUNT="${SA_NAME}@${PROJECT_ID}.iam.gserviceaccount.com"
 ADMIN_EMAILS="${ADMIN_EMAILS:-msmall2691@gmail.com}"

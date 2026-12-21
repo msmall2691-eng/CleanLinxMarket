@@ -31,6 +31,7 @@ import {
   type VerifiedOidcCaller,
 } from './server/firebaseAdmin.ts';
 import { AdminBookingAdapter, AdminExpirationAdapter } from './server/adminAdapters.ts';
+import type { Firestore } from 'firebase-admin/firestore';
 import {
   addJobPhotosOnBackend,
   AdminMarketplaceAdapter,
@@ -189,6 +190,20 @@ export interface CreateLinxAppOptions {
   };
 }
 
+/** Scheduled calendar sweep that also posts turnover jobs and alerts cleaners like a manual post. */
+function runIcalSweepWithJobs(db: Firestore) {
+  return runScheduledIcalSyncSweep(db, {
+    adapter: new AdminMarketplaceAdapter(db),
+    onJobCreated: (result) => {
+      if (result.bookingType === 'direct_request') {
+        queueCleanerWorkAlert(getAdminFirestore, { jobId: result.jobId, kind: 'direct_request' });
+      } else if (result.status === 'open') {
+        queueNearbyCleanerAlerts(getAdminFirestore, result.jobId, new Date().toISOString().slice(0, 10));
+      }
+    },
+  });
+}
+
 export function createLinxApp(options: CreateLinxAppOptions = {}) {
   const app = express();
 
@@ -300,6 +315,7 @@ export function createLinxApp(options: CreateLinxAppOptions = {}) {
     }
     return lazyMarketplaceAdapter;
   }
+
 
   const windowMs = options.rateLimits?.windowMs ?? 60_000;
   const validateIpLimiter = new SlidingWindowRateLimiter({
@@ -1451,7 +1467,7 @@ export function createLinxApp(options: CreateLinxAppOptions = {}) {
         );
       }
 
-      const summary = await runScheduledIcalSyncSweep(getAdminFirestore());
+      const summary = await runIcalSweepWithJobs(getAdminFirestore());
       res.status(200).json(summary);
     } catch (err: unknown) {
       handleBookingError(err, res, 'Unable to execute scheduled iCal sync.');
@@ -1713,7 +1729,7 @@ async function startServer() {
   const stopBackgroundSweeps = startBackgroundSweeps({
     getDb: getAdminFirestore,
     runExpiry: (db) => runExpirationSweep(new AdminExpirationAdapter(db), {}),
-    runIcal: (db) => runScheduledIcalSyncSweep(db),
+    runIcal: (db) => runIcalSweepWithJobs(db),
   });
 
   const shutdown = (signal: string) => {
