@@ -441,12 +441,21 @@ describe('Phase 2.5 Live Firestore Security Rules (Emulator)', () => {
       })
     );
 
-    // Photos: focus_area vs completion_proof separation & zero client writes
+    // Photos: focus_area vs completion_proof separation & zero client writes.
+    // Cleaner accounts may preview room photos on open jobs; other customers never can.
     await assertSucceeds(
       getDocs(
         query(collection(cleaner1, 'jobs', 'job_open', 'photos'), where('photoRole', '==', 'focus_area'))
       )
     );
+    await assertSucceeds(getDoc(doc(cleaner2, 'jobs', 'job_open', 'photos', 'photo_focus')));
+    await assertFails(getDoc(doc(cust2, 'jobs', 'job_open', 'photos', 'photo_focus')));
+    await assertFails(
+      getDocs(
+        query(collection(cust2, 'jobs', 'job_open', 'photos'), where('photoRole', '==', 'focus_area'))
+      )
+    );
+    await assertFails(getDoc(doc(cleaner2, 'jobs', 'job_hired', 'photos', 'photo_proof')));
     await assertFails(getDoc(doc(cleaner1, 'jobs', 'job_open', 'photos', 'photo_proof')));
     await assertSucceeds(getDoc(doc(cleaner1, 'jobs', 'job_hired', 'photos', 'photo_proof')));
     await assertFails(

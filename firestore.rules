@@ -72,6 +72,23 @@ service cloud.firestore {
       return hasUserAccount() && currentUserRole() in ['customer', 'host'];
     }
 
+    function isCleanerRole() {
+      return hasUserAccount() && currentUserRole() in ['cleaner', 'both'];
+    }
+
+    // Who may see a job's room / focus-area photos: the owner, the cleaner on it,
+    // a directly invited cleaner, or any cleaner account while the job is still
+    // open for applications. Other customers never see another home's interior.
+    function canViewJobFocusPhotos(jobId) {
+      let jobData = get(/databases/$(database)/documents/jobs/$(jobId)).data;
+      return jobData.hostId == request.auth.uid
+        || jobData.assignedCleanerId == request.auth.uid
+        || (
+          jobData.status in ['open', 'pending_acceptance']
+          && (jobData.invitedCleanerId == request.auth.uid || isCleanerRole())
+        );
+    }
+
     // ---------------------------------------------------------
     // Client-Writable Document Validators
     // ---------------------------------------------------------
@@ -517,8 +534,9 @@ service cloud.firestore {
 
       // ---------------------------------------------------------
       // /jobs/{jobId}/photos/{photoId} — Scoped Room & Completion Photos
-      // Server-mutable only; unassigned cleaners may read focus_area photos on open jobs,
-      // while completion_proof photos remain restricted to job owner and assigned cleaner.
+      // Server-mutable only. focus_area photos are visible to the owner, the
+      // assigned/invited cleaner, and cleaner accounts while the job is open;
+      // completion_proof photos stay with the job owner and assigned cleaner.
       // ---------------------------------------------------------
       match /photos/{photoId} {
         allow get: if isSignedIn()
@@ -530,7 +548,7 @@ service cloud.firestore {
             || get(/databases/$(database)/documents/jobs/$(jobId)).data.assignedCleanerId == request.auth.uid
             || (
               resource.data.photoRole == 'focus_area'
-              && get(/databases/$(database)/documents/jobs/$(jobId)).data.status in ['open', 'pending_acceptance']
+              && canViewJobFocusPhotos(jobId)
             )
           );
         allow list: if isSignedIn()
@@ -541,7 +559,7 @@ service cloud.firestore {
             || get(/databases/$(database)/documents/jobs/$(jobId)).data.assignedCleanerId == request.auth.uid
             || (
               resource.data.photoRole == 'focus_area'
-              && get(/databases/$(database)/documents/jobs/$(jobId)).data.status in ['open', 'pending_acceptance']
+              && canViewJobFocusPhotos(jobId)
             )
           );
         allow create, update, delete: if false;
