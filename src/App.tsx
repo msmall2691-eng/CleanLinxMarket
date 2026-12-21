@@ -39,6 +39,8 @@ function LinxAppShell() {
   const {
     user,
     authReady,
+    redirectSignInOutcome,
+    clearRedirectSignInOutcome,
     userAccount,
     needsRoleMigration,
     signingIn,
@@ -106,6 +108,30 @@ function LinxAppShell() {
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [authReady, user, userAccount]);
+
+  // Back from a Google redirect sign-in (popup was blocked, typical on phones): finish the
+  // same way the popup path does — open the workspace, or the sign-up form for a new account.
+  useEffect(() => {
+    if (!redirectSignInOutcome) return;
+    if (redirectSignInOutcome.kind === 'needs_signup') {
+      clearRedirectSignInOutcome();
+      setAuthModal({
+        open: true,
+        mode: 'signup',
+        role: redirectSignInOutcome.preferredHostType || selectedPersona,
+      });
+      return;
+    }
+    if (!user || !userAccount) return;
+    clearRedirectSignInOutcome();
+    const persona: WorkspacePersona = isCleanerAccountRole(redirectSignInOutcome.role)
+      ? 'cleaner'
+      : redirectSignInOutcome.hostType || 'residential';
+    if (redirectSignInOutcome.flow === 'signup') trackFunnel('signup_completed', persona);
+    setAuthModal((prev) => ({ ...prev, open: false }));
+    void handleOpenPersona(persona);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [redirectSignInOutcome, user, userAccount]);
 
   // Count one landing page view per visit for signed-out visitors (no cookies or IDs).
   useEffect(() => {
