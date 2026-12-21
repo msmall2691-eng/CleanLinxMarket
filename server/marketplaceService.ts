@@ -1931,20 +1931,44 @@ export async function updateCleanerProfileOnBackend(
   });
 }
 
+export interface CreateMarketplaceJobResult {
+  jobId: string;
+  status: 'open' | 'pending_acceptance';
+  bookingType: 'open_job' | 'direct_request';
+  recurringSeriesId?: string;
+}
+
 export async function createMarketplaceJobOnBackend(
   raw: CreateMarketplaceJobPayload,
   idToken: string,
   adapter: MarketplaceAdapter,
   now: Date = new Date()
-): Promise<{
-  jobId: string;
-  status: 'open' | 'pending_acceptance';
-  bookingType: 'open_job' | 'direct_request';
-  recurringSeriesId?: string;
-}> {
-  const { identity, account } = await authenticateCaller(idToken, adapter, {
+): Promise<CreateMarketplaceJobResult> {
+  const caller = await authenticateCaller(idToken, adapter, {
     requireRole: 'customer',
   });
+  return createMarketplaceJobForHost(raw, caller, adapter, now);
+}
+
+/**
+ * Trusted entry point for server-initiated job creation (scheduled calendar sync).
+ * The caller must already have resolved and authorized the host; every validation
+ * and write below is identical to the authenticated API path.
+ */
+export async function createMarketplaceJobForHost(
+  raw: CreateMarketplaceJobPayload,
+  caller: { identity: VerifiedAuthIdentity; account: UserAccount | null },
+  adapter: MarketplaceAdapter,
+  now: Date = new Date()
+): Promise<CreateMarketplaceJobResult> {
+  const { identity, account } = caller;
+  if (!account || !isCustomerAccountRole(account.role)) {
+    throw new InstantBookingError(
+      403,
+      'CUSTOMER_ROLE_REQUIRED',
+      'Only customer accounts can perform this booking action.'
+    );
+  }
 
   if (!raw || typeof raw !== 'object') {
     throw new InstantBookingError(400, 'INVALID_PAYLOAD', 'Request body must be a JSON object.');
