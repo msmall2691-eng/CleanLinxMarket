@@ -304,7 +304,10 @@ export function AdminOperationsModal({ onClose }: AdminOperationsModalProps) {
                     <div className="bg-surface-subtle border border-line rounded-2xl p-4">
                       <p className="text-xs text-ink-muted">Verified Cleaners</p>
                       <p className="font-mono tabular-nums text-2xl font-bold text-success mt-1">
-                        {overview.counts.verifiedCleaners}/{overview.counts.totalCleaners}
+                        {overview.counts.verifiedCleaners}
+                      </p>
+                      <p className="text-xs text-ink-muted mt-0.5">
+                        of {overview.counts.totalCleaners} total
                       </p>
                     </div>
                     <div className="bg-surface-subtle border border-line rounded-2xl p-4">
@@ -548,7 +551,8 @@ export function AdminOperationsModal({ onClose }: AdminOperationsModalProps) {
                                 {item.displayName || 'Unnamed Cleaner'}
                               </h3>
                               <p className="text-xs text-ink-muted">
-                                {item.homeTown || 'New England'} · UID: {item.cleanerId}
+                                {item.homeTown || 'New England'}
+                                {item.completedJobsCount > 0 ? ` · ${item.completedJobsCount} jobs completed` : ''}
                               </p>
                             </div>
                             <div className="flex flex-wrap gap-2 text-xs font-semibold">
@@ -614,7 +618,7 @@ export function AdminOperationsModal({ onClose }: AdminOperationsModalProps) {
                                   ? 'Approved'
                                   : item.idDocumentSubmittedAt
                                     ? `Photo submitted ${item.idDocumentSubmittedAt.slice(0, 10)}`
-                                    : 'No photo yet'
+                                    : 'Awaiting upload from cleaner'
                               }
                               busy={busy}
                               extra={

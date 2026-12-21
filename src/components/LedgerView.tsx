@@ -108,7 +108,8 @@ export function LedgerView({
   const totalNet = Math.round((totalGross - totalFee + totalTips) * 100) / 100;
   const totalHostPaid = Math.round((totalGross + totalTips) * 100) / 100;
 
-  const strPropertiesCount = properties.filter((p) => p.propertyType === 'airbnb_str').length;
+  const strPropertiesAll = properties.filter((p) => p.propertyType === 'airbnb_str');
+  const strPropertiesCount = strPropertiesAll.filter((p) => p.icalConnected).length;
   const completedJobs = useMemo(() => jobs.filter((j) => j.status === 'completed'), [jobs]);
   const pendingPayout =
     Math.round(
@@ -222,7 +223,7 @@ export function LedgerView({
             {activeView === 'cleaner'
               ? 'Earnings & Tax Summary'
               : isStrHost
-                ? 'Rental Cleaning Expenses'
+                ? 'Cleaning Expenses'
                 : 'Household Receipts & Plan'}
           </h1>
           <p className="text-sm text-ink-secondary mt-1">
@@ -320,13 +321,25 @@ export function LedgerView({
             </div>
             <div className="glass-panel-glow rounded-2xl p-5">
               <p className="text-xs font-medium text-ink-muted">Calendar sync plan</p>
-              <p className="font-mono tabular-nums text-2xl font-bold text-accent mt-1">
-                ${strPropertiesCount * FIELD_LIMITS.strMonthlyFeePerProperty}/mo
-              </p>
-              <p className="text-xs text-ink-muted mt-0.5">
-                {strPropertiesCount} synced {strPropertiesCount === 1 ? 'rental' : 'rentals'} × $
-                {FIELD_LIMITS.strMonthlyFeePerProperty} (residential excluded)
-              </p>
+              {strPropertiesCount > 0 ? (
+                <>
+                  <p className="font-mono tabular-nums text-2xl font-bold text-accent mt-1">
+                    ${strPropertiesCount * FIELD_LIMITS.strMonthlyFeePerProperty}/mo
+                  </p>
+                  <p className="text-xs text-ink-muted mt-0.5">
+                    {strPropertiesCount} synced {strPropertiesCount === 1 ? 'rental' : 'rentals'} × $
+                    {FIELD_LIMITS.strMonthlyFeePerProperty} (residential excluded)
+                  </p>
+                </>
+              ) : (
+                <>
+                  <p className="font-mono tabular-nums text-2xl font-bold text-ink-muted mt-1">$0/mo</p>
+                  <p className="text-xs text-ink-muted mt-0.5">
+                    No calendars synced yet — connect iCal on a rental to start ($
+                    {FIELD_LIMITS.strMonthlyFeePerProperty}/property/mo)
+                  </p>
+                </>
+              )}
             </div>
           </>
         ) : (

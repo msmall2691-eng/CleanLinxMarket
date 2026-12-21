@@ -2669,6 +2669,7 @@ export function WorkspaceShell({
                         st.code === 'ALL'
                           ? openJobs.length
                           : openJobs.filter((j) => getStateFromLocation(j.town) === st.code).length;
+                      if (st.code !== 'ALL' && count === 0) return null;
                       return (
                         <option key={st.code} value={st.code}>
                           {st.code === 'ALL' ? `All states (${count})` : `${st.label} (${count})`}
@@ -2950,6 +2951,7 @@ export function WorkspaceShell({
                       onOpenGoogleCalendarForJob={(jobId) => openGoogleCalendarModal(jobId)}
                       onOpenMessagingDrawer={(jobId) => openMessagingDrawer(jobId)}
 
+                      bookLockHint={bookLockHint}
                       onClose={() => setSelectedJobId(null)}
                       onRebookJob={handleOpenRebook}
                       onJobUpdated={() => void loadStaticCollections()}
@@ -3096,6 +3098,7 @@ export function WorkspaceShell({
                       onOpenGoogleCalendarForJob={(jobId) => openGoogleCalendarModal(jobId)}
                       onOpenMessagingDrawer={(jobId) => openMessagingDrawer(jobId)}
 
+                      bookLockHint={bookLockHint}
                       onClose={() => setSelectedJobId(null)}
                       onRebookJob={handleOpenRebook}
                       onJobUpdated={() => void loadStaticCollections()}
@@ -3560,6 +3563,7 @@ export function WorkspaceShell({
                       onOpenGoogleCalendarForJob={(jobId) => openGoogleCalendarModal(jobId)}
                       onOpenMessagingDrawer={(jobId) => openMessagingDrawer(jobId)}
 
+                      bookLockHint={bookLockHint}
                       onClose={() => setSelectedJobId(null)}
                       onRebookJob={handleOpenRebook}
                       onJobUpdated={() => void loadStaticCollections()}
@@ -3680,6 +3684,7 @@ export function WorkspaceShell({
                                 getStateFromLocation(c.homeTown) === st.code ||
                                 c.serviceTowns.some((t) => getStateFromLocation(t) === st.code)
                             ).length;
+                      if (st.code !== 'ALL' && count === 0) return null;
                       return (
                         <option key={st.code} value={st.code}>
                           {st.code === 'ALL' ? `All states (${count})` : `${st.label} (${count})`}
@@ -4098,9 +4103,14 @@ export function WorkspaceShell({
                           <button
                             type="button"
                             onClick={() => handleInviteCleaner(cleaner)}
-                            className="px-4 py-2 text-xs font-semibold text-cta-ink bg-cta rounded-full hover:bg-cta-hover transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                            disabled={cleaner.payoutsReady === false}
+                            className={`px-4 py-2 text-xs font-semibold rounded-full transition-colors whitespace-nowrap shrink-0 ${
+                              cleaner.payoutsReady === false
+                                ? 'bg-surface-raised text-ink-muted border border-line cursor-not-allowed'
+                                : 'text-cta-ink bg-cta hover:bg-cta-hover cursor-pointer'
+                            }`}
                           >
-                            Book or Request
+                            {cleaner.payoutsReady === false ? 'Not yet available' : 'Book or Request'}
                           </button>
                         </div>
                       </article>
