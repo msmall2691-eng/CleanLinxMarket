@@ -413,6 +413,7 @@ export interface CleanerProfile {
   id?: string;
   uid: string;
   displayName: string;
+  businessName?: string;
   photoUrl: string;
   homeTown: string;
   serviceTowns: string[];

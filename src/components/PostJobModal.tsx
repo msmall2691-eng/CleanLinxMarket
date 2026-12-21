@@ -27,6 +27,7 @@ import {
 } from '../types/linx';
 import { todayIsoDate } from '../lib/ical';
 import { evaluateInstantBookingEligibility } from '../lib/bookingEligibility';
+import { suggestPropertyRateUsd } from '../lib/turnoverPricing';
 import { TownInput, isValidTownValue, TOWN_INPUT_HINT } from './TownInput';
 import { RoomPhotoAttachmentEditor } from './RoomPhotoAttachmentEditor';
 
@@ -763,6 +764,19 @@ export function PostJobModal({
                 onChange={(e) => setPostedPrice(e.target.value)}
                 className="w-full px-3.5 py-2.5 text-base sm:text-sm font-mono tabular-nums bg-surface-subtle border border-line-strong rounded-xl text-ink"
               />
+              {(() => {
+                const suggested = suggestPropertyRateUsd(Number(beds) || 0, Number(baths) || 0, Number(sqft) || 0, cleanType);
+                const price = Number(postedPrice) || 0;
+                if (price > 0 && price < suggested * 0.75) {
+                  return (
+                    <p className="mt-1.5 text-xs text-warning font-medium flex items-center gap-1">
+                      <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                      This is below the estimated market rate of ${suggested} for this property. Low prices may get fewer applicants.
+                    </p>
+                  );
+                }
+                return null;
+              })()}
             </div>
           </div>
 

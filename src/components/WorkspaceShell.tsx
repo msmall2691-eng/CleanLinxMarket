@@ -2170,6 +2170,10 @@ export function WorkspaceShell({
           action: openHostJobs,
         },
       ];
+  const allStepsDone = setupSteps.length > 0 && setupSteps.every((step) => step.done);
+  useEffect(() => {
+    if (allStepsDone && !checklistHidden) hideChecklist();
+  }, [allStepsDone, checklistHidden, hideChecklist]);
   const showSetupStrip =
     Boolean(user && userAccount) && !checklistHidden && setupSteps.some((step) => !step.done);
   // Quick ask only moves around the app or opens an existing form prefilled. Anything that
