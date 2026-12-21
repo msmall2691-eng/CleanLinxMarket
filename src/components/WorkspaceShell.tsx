@@ -8,6 +8,14 @@ import {
   where,
 } from 'firebase/firestore';
 import { useMapsLibrary } from '@vis.gl/react-google-maps';
+import { useLocation, useNavigate } from 'react-router-dom';
+import {
+  cleanerTabPath,
+  hostTabPath,
+  parseWorkspacePath,
+  type CleanerTab as WorkspaceCleanerTab,
+  type HostTab as WorkspaceHostTab,
+} from '../lib/workspaceRoutes';
 import {
   Briefcase,
   Calendar,
@@ -194,8 +202,8 @@ export type WorkspaceLaunchAction =
   | 'ledger'
   | 'cleaners';
 
-type CleanerTab = 'board' | 'my_jobs' | 'profile' | 'ledger';
-type HostTab = 'jobs' | 'properties' | 'cleaners' | 'ledger';
+type CleanerTab = WorkspaceCleanerTab;
+type HostTab = WorkspaceHostTab;
 
 interface WorkspaceShellProps {
   initialPersona: WorkspacePersona;
@@ -331,8 +339,26 @@ export function WorkspaceShell({
   const currentPersona: WorkspacePersona =
     activeView === 'cleaner' ? 'cleaner' : hostType;
 
-  const [cleanerTab, setCleanerTab] = useState<CleanerTab>('board');
-  const [hostTab, setHostTab] = useState<HostTab>('jobs');
+  // The tab lives in the address bar (`/host/ledger`, `/cleaner/profile`…) so tabs are
+  // shareable and the back button works. Stripe return flags in the query string are
+  // kept while switching tabs because the Earnings panel reads them when it mounts.
+  const location = useLocation();
+  const navigate = useNavigate();
+  const route = parseWorkspacePath(location.pathname);
+  const cleanerTab: CleanerTab = route?.cleanerTab ?? 'board';
+  const hostTab: HostTab = route?.hostTab ?? 'jobs';
+  const goToTabPath = useCallback(
+    (pathname: string) => {
+      if (window.location.pathname === pathname) return;
+      navigate({ pathname, search: window.location.search });
+    },
+    [navigate]
+  );
+  const setCleanerTab = useCallback(
+    (tab: CleanerTab) => goToTabPath(cleanerTabPath(tab)),
+    [goToTabPath]
+  );
+  const setHostTab = useCallback((tab: HostTab) => goToTabPath(hostTabPath(tab)), [goToTabPath]);
 
   // Give the sticky header the landing page's scroll shadow and slimmer height.
   const [headerScrolled, setHeaderScrolled] = useState(false);
@@ -499,11 +525,9 @@ export function WorkspaceShell({
   }, [user]);
 
   useEffect(() => {
-    if (!launchAction || launchAction === 'default') {
-      setHostTab('jobs');
-      setCleanerTab('board');
-      return;
-    }
+    // 'default' leaves the tab to the address bar, so a deep link such as
+    // /host/ledger opens on that tab.
+    if (!launchAction || launchAction === 'default') return;
     setSelectedJobId(null);
     if (launchAction === 'post_job') {
       setHostTab('jobs');
