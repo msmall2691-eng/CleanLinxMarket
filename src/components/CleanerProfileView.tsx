@@ -301,8 +301,8 @@ export function CleanerProfileView({
             </p>
             <p className="text-xs text-ink-secondary mt-0.5">
               {needsWeeklyConfirm
-                ? `Last confirmed ${availabilityUpdatedAt}. Confirm weekly to stay prioritized for homeowner invites.`
-                : `Confirmed ${availabilityUpdatedAt}. Days marked Off are automatically filtered out.`}
+                ? `Last confirmed ${new Date(availabilityUpdatedAt + 'T00:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}. Confirm weekly to stay prioritized for homeowner invites.`
+                : `Confirmed ${new Date(availabilityUpdatedAt + 'T00:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}. Days marked Off are automatically filtered out.`}
             </p>
           </div>
         </div>
