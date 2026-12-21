@@ -83,3 +83,19 @@ test('the legacy non-Stripe tip route is gone', async () => {
     server.close();
   }
 });
+
+test('getStripeReadiness reports the subscription prices under the names the admin console reads', async () => {
+  const { getStripeReadiness } = await import('../server/stripeService.ts');
+  const prevStr = process.env.STRIPE_STR_PRICE_ID;
+  const prevHome = process.env.STRIPE_HOME_PASS_PRICE_ID;
+  process.env.STRIPE_STR_PRICE_ID = 'price_str_test';
+  process.env.STRIPE_HOME_PASS_PRICE_ID = 'price_home_test';
+  try {
+    const readiness = getStripeReadiness();
+    assert.equal(readiness.strPriceConfigured, true);
+    assert.equal(readiness.homePassPriceConfigured, true);
+  } finally {
+    if (prevStr === undefined) delete process.env.STRIPE_STR_PRICE_ID; else process.env.STRIPE_STR_PRICE_ID = prevStr;
+    if (prevHome === undefined) delete process.env.STRIPE_HOME_PASS_PRICE_ID; else process.env.STRIPE_HOME_PASS_PRICE_ID = prevHome;
+  }
+});
