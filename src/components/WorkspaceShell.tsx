@@ -657,9 +657,11 @@ export function WorkspaceShell({
   const loadStaticCollections = async () => {
     if (!uid) return;
     const isCleaner = isCleanerAccountRole(accountRole);
+    // The cleaner directory is a host feature; cleaners never render it, so skip the
+    // 50-document read that was slowing down their first paint.
     const [propsList, cleanersList] = await Promise.all([
       isCleaner ? Promise.resolve<Property[]>([]) : listHostProperties(uid),
-      listCleanerProfiles(),
+      isCleaner ? Promise.resolve<CleanerProfile[]>([]) : listCleanerProfiles(),
     ]);
     setFsProperties(propsList);
     setFirestoreCleaners(cleanersList);
