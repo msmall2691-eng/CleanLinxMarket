@@ -114,7 +114,7 @@ import {
 } from './PropertiesCalendarView';
 import { LedgerView } from './LedgerView';
 import { AdminOperationsModal } from './AdminOperationsModal';
-import { confirmCheckoutSession, fetchPlatformStatus } from '../services/linxSaaS';
+import { confirmCheckoutSession, fetchPlatformStatus, requestStrProQuantityReconcile } from '../services/linxSaaS';
 import { SafeImage } from './SafeImage';
 import { RADIUS_OPTIONS_MILES, SouthernMaineMap } from './SouthernMaineMap';
 import {
@@ -1005,18 +1005,21 @@ export function WorkspaceShell({
     const ids = activeMessageJobIdsKey.split('|').filter(Boolean);
     const unsubs = ids.map((jobId) => {
       const path = `jobs/${jobId}/messages`;
+      // Newest 60, shown oldest first, so the panel (which now reuses this stream) keeps the latest notes.
       const q = query(
         collection(db, 'jobs', jobId, 'messages'),
-        orderBy('createdAt', 'asc'),
+        orderBy('createdAt', 'desc'),
         limit(60)
       );
       return onSnapshot(
         q,
         (snap) => {
-          const rows = snap.docs.map((d) => ({
-            id: d.id,
-            ...(d.data() as Omit<JobMessage, 'id'>),
-          }));
+          const rows = snap.docs
+            .map((d) => ({
+              id: d.id,
+              ...(d.data() as Omit<JobMessage, 'id'>),
+            }))
+            .reverse();
           setFsActiveMessagesByJobId((prev) => ({ ...prev, [jobId]: rows }));
         },
         (err) => handleFirestoreError(err, OperationType.LIST, path)
@@ -1599,6 +1602,7 @@ export function WorkspaceShell({
     rules: IcalSyncRuleConfig
   ) => {
     await updatePropertyIcal(prop.id, icalUrl, icalConnected);
+    requestStrProQuantityReconcile();
     if (rules.preferredCleanerId !== prop.defaultCleanerId) {
       await updatePropertyDefaultCleaner(
         prop.id,
@@ -1619,8 +1623,8 @@ export function WorkspaceShell({
     events: ParsedTurnoverEvent[],
     rules: IcalSyncRuleConfig
   ) => {
-
     await updatePropertyIcal(prop.id, icalUrl, icalConnected);
+    requestStrProQuantityReconcile();
     if (rules.preferredCleanerId !== prop.defaultCleanerId) {
       await updatePropertyDefaultCleaner(
         prop.id,
