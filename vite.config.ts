@@ -29,7 +29,7 @@ export default defineConfig(() => {
             fileName: 'robots.txt',
             source: `User-agent: *\nAllow: /\nDisallow: /api/\n\nSitemap: ${SITE_URL}/sitemap.xml\n`,
           });
-          const pages = ['/', '/legal/terms.html', '/legal/privacy.html', '/legal/sms.html'];
+          const pages = ['/', '/hosts', '/cleaners', '/pricing', '/legal/terms.html', '/legal/privacy.html', '/legal/sms.html'];
           this.emitFile({
             type: 'asset',
             fileName: 'sitemap.xml',
@@ -91,6 +91,18 @@ export default defineConfig(() => {
         },
       },
     ],
+    build: {
+      rollupOptions: {
+        output: {
+          manualChunks(id: string) {
+            if (id.includes('node_modules/firebase/') || id.includes('node_modules/@firebase/')) return 'vendor-firebase';
+            if (id.includes('node_modules/@stripe/')) return 'vendor-stripe';
+            if (id.includes('node_modules/lucide-react/')) return 'vendor-icons';
+            if (id.includes('node_modules/react-dom/') || id.includes('node_modules/react/')) return 'vendor-react';
+          },
+        },
+      },
+    },
     resolve: {
       alias: {
         '@': path.resolve(__dirname, '.'),

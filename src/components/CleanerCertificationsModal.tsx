@@ -48,8 +48,8 @@ export function CleanerCertificationsModal({
         oshaCertified: osha,
       });
       setNotice('Specialized training certifications successfully updated!');
-    } catch (err: any) {
-      setNotice(err?.message || 'Failed to update certifications.');
+    } catch (err: unknown) {
+      setNotice(err instanceof Error ? err.message : 'Failed to update certifications.');
     } finally {
       setSaving(false);
     }

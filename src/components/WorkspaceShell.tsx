@@ -8,6 +8,14 @@ import {
   where,
 } from 'firebase/firestore';
 import { useMapsLibrary } from '@vis.gl/react-google-maps';
+import { useLocation, useNavigate } from 'react-router-dom';
+import {
+  cleanerTabPath,
+  hostTabPath,
+  parseWorkspacePath,
+  type CleanerTab as WorkspaceCleanerTab,
+  type HostTab as WorkspaceHostTab,
+} from '../lib/workspaceRoutes';
 import {
   Briefcase,
   Calendar,
@@ -194,8 +202,8 @@ export type WorkspaceLaunchAction =
   | 'ledger'
   | 'cleaners';
 
-type CleanerTab = 'board' | 'my_jobs' | 'profile' | 'ledger';
-type HostTab = 'jobs' | 'properties' | 'cleaners' | 'ledger';
+type CleanerTab = WorkspaceCleanerTab;
+type HostTab = WorkspaceHostTab;
 
 interface WorkspaceShellProps {
   initialPersona: WorkspacePersona;
@@ -331,8 +339,26 @@ export function WorkspaceShell({
   const currentPersona: WorkspacePersona =
     activeView === 'cleaner' ? 'cleaner' : hostType;
 
-  const [cleanerTab, setCleanerTab] = useState<CleanerTab>('board');
-  const [hostTab, setHostTab] = useState<HostTab>('jobs');
+  // The tab lives in the address bar (`/host/ledger`, `/cleaner/profile`…) so tabs are
+  // shareable and the back button works. Stripe return flags in the query string are
+  // kept while switching tabs because the Earnings panel reads them when it mounts.
+  const location = useLocation();
+  const navigate = useNavigate();
+  const route = parseWorkspacePath(location.pathname);
+  const cleanerTab: CleanerTab = route?.cleanerTab ?? 'board';
+  const hostTab: HostTab = route?.hostTab ?? 'jobs';
+  const goToTabPath = useCallback(
+    (pathname: string) => {
+      if (window.location.pathname === pathname) return;
+      navigate({ pathname, search: window.location.search });
+    },
+    [navigate]
+  );
+  const setCleanerTab = useCallback(
+    (tab: CleanerTab) => goToTabPath(cleanerTabPath(tab)),
+    [goToTabPath]
+  );
+  const setHostTab = useCallback((tab: HostTab) => goToTabPath(hostTabPath(tab)), [goToTabPath]);
 
   // Give the sticky header the landing page's scroll shadow and slimmer height.
   const [headerScrolled, setHeaderScrolled] = useState(false);
@@ -499,11 +525,9 @@ export function WorkspaceShell({
   }, [user]);
 
   useEffect(() => {
-    if (!launchAction || launchAction === 'default') {
-      setHostTab('jobs');
-      setCleanerTab('board');
-      return;
-    }
+    // 'default' leaves the tab to the address bar, so a deep link such as
+    // /host/ledger opens on that tab.
+    if (!launchAction || launchAction === 'default') return;
     setSelectedJobId(null);
     if (launchAction === 'post_job') {
       setHostTab('jobs');
@@ -657,9 +681,11 @@ export function WorkspaceShell({
   const loadStaticCollections = async () => {
     if (!uid) return;
     const isCleaner = isCleanerAccountRole(accountRole);
+    // The cleaner directory is a host feature; cleaners never render it, so skip the
+    // 50-document read that was slowing down their first paint.
     const [propsList, cleanersList] = await Promise.all([
       isCleaner ? Promise.resolve<Property[]>([]) : listHostProperties(uid),
-      listCleanerProfiles(),
+      isCleaner ? Promise.resolve<CleanerProfile[]>([]) : listCleanerProfiles(),
     ]);
     setFsProperties(propsList);
     setFirestoreCleaners(cleanersList);
@@ -1996,39 +2022,6 @@ export function WorkspaceShell({
     });
   }, [userAccount, loadingData, accountRole, properties.length, activeView, assignedJobs.length, hostJobs.length, cleanerProfile]);
 
-  if (onboardingStep === 'host_setup' && user && userAccount) {
-    return (
-      <HostSetupScreen
-        hostId={user.uid}
-        hostName={userAccount.displayName || user.displayName || 'Host'}
-        setHostType={setHostType}
-        onSignOut={() => { void logout().then(() => onReturnHome()); }}
-        onDone={() => {
-          setLoadingData(true);
-          listHostProperties(user.uid).then((props) => {
-            setFsProperties(props);
-            setLoadingData(false);
-          });
-        }}
-      />
-    );
-  }
-
-  if (onboardingStep === 'cleaner_setup' && user && userAccount) {
-    return (
-      <CleanerSetupScreen
-        uid={user.uid}
-        displayName={userAccount.displayName || user.displayName || 'Cleaner'}
-        photoUrl={user.photoURL || ''}
-        existsAlready={Boolean(cleanerProfile)}
-        onSignOut={() => { void logout().then(() => onReturnHome()); }}
-        onDone={() => {
-          refreshCleanerProfile();
-        }}
-      />
-    );
-  }
-
   // Getting-started steps. These render as a card inside the workspace (not a separate
   // screen) so every step's button can open the tab or pop-up it points at.
   const checklistIsCleaner = isCleanerAccountRole(accountRole);
@@ -2170,6 +2163,45 @@ export function WorkspaceShell({
           action: openHostJobs,
         },
       ];
+  const allStepsDone = setupSteps.length > 0 && setupSteps.every((step) => step.done);
+  useEffect(() => {
+    if (allStepsDone && !checklistHidden) hideChecklist();
+  }, [allStepsDone, checklistHidden, hideChecklist]);
+
+  // Rendered after every hook above so the setup screens never change the hook count.
+  if (onboardingStep === 'host_setup' && user && userAccount) {
+    return (
+      <HostSetupScreen
+        hostId={user.uid}
+        hostName={userAccount.displayName || user.displayName || 'Host'}
+        setHostType={setHostType}
+        onSignOut={() => { void logout().then(() => onReturnHome()); }}
+        onDone={() => {
+          setLoadingData(true);
+          listHostProperties(user.uid).then((props) => {
+            setFsProperties(props);
+            setLoadingData(false);
+          });
+        }}
+      />
+    );
+  }
+
+  if (onboardingStep === 'cleaner_setup' && user && userAccount) {
+    return (
+      <CleanerSetupScreen
+        uid={user.uid}
+        displayName={userAccount.displayName || user.displayName || 'Cleaner'}
+        photoUrl={user.photoURL || ''}
+        existsAlready={Boolean(cleanerProfile)}
+        onSignOut={() => { void logout().then(() => onReturnHome()); }}
+        onDone={() => {
+          refreshCleanerProfile();
+        }}
+      />
+    );
+  }
+
   const showSetupStrip =
     Boolean(user && userAccount) && !checklistHidden && setupSteps.some((step) => !step.done);
   // Quick ask only moves around the app or opens an existing form prefilled. Anything that
@@ -2319,7 +2351,9 @@ export function WorkspaceShell({
                 LINX
               </span>
             </button>
-
+            <span className="hidden sm:inline text-xs text-ink-muted/70 hover:text-accent transition-colors cursor-pointer select-none" onClick={onReturnHome}>
+              View site
+            </span>
 
           </div>
 
@@ -2347,6 +2381,7 @@ export function WorkspaceShell({
                   }}
                   label="My jobs"
                   count={myActiveCleanerJobs.length}
+                  dimmed={myActiveCleanerJobs.length === 0}
                 />
                 <TopNavPill
                   active={cleanerTab === 'profile'}
@@ -2363,6 +2398,7 @@ export function WorkspaceShell({
                     setSelectedJobId(null);
                   }}
                   label="Earnings"
+                  dimmed={myActiveCleanerJobs.length === 0}
                 />
               </>
             ) : (
@@ -2401,6 +2437,7 @@ export function WorkspaceShell({
                     setSelectedJobId(null);
                   }}
                   label="Payments"
+                  dimmed={hostActiveCount === 0}
                 />
               </>
             )}
@@ -2664,6 +2701,7 @@ export function WorkspaceShell({
                         st.code === 'ALL'
                           ? openJobs.length
                           : openJobs.filter((j) => getStateFromLocation(j.town) === st.code).length;
+                      if (st.code !== 'ALL' && count === 0) return null;
                       return (
                         <option key={st.code} value={st.code}>
                           {st.code === 'ALL' ? `All states (${count})` : `${st.label} (${count})`}
@@ -2863,6 +2901,19 @@ export function WorkspaceShell({
                           </button>
                         )}
                       </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setStateFilter('ALL');
+                          setTownFilter('All');
+                          setSearchText('');
+                          setRadiusMiles(0);
+                          setMatchWeeklyHours(false);
+                        }}
+                        className="mt-1 px-5 py-2.5 text-sm font-semibold text-cta-ink bg-cta rounded-full hover:bg-cta-hover active:scale-[0.98] transition-all shadow-sm cursor-pointer"
+                      >
+                        Browse all jobs
+                      </button>
                     </div>
                   ) : (
                     <>
@@ -2945,6 +2996,7 @@ export function WorkspaceShell({
                       onOpenGoogleCalendarForJob={(jobId) => openGoogleCalendarModal(jobId)}
                       onOpenMessagingDrawer={(jobId) => openMessagingDrawer(jobId)}
 
+                      bookLockHint={bookLockHint}
                       onClose={() => setSelectedJobId(null)}
                       onRebookJob={handleOpenRebook}
                       onJobUpdated={() => void loadStaticCollections()}
@@ -3091,6 +3143,7 @@ export function WorkspaceShell({
                       onOpenGoogleCalendarForJob={(jobId) => openGoogleCalendarModal(jobId)}
                       onOpenMessagingDrawer={(jobId) => openMessagingDrawer(jobId)}
 
+                      bookLockHint={bookLockHint}
                       onClose={() => setSelectedJobId(null)}
                       onRebookJob={handleOpenRebook}
                       onJobUpdated={() => void loadStaticCollections()}
@@ -3555,6 +3608,7 @@ export function WorkspaceShell({
                       onOpenGoogleCalendarForJob={(jobId) => openGoogleCalendarModal(jobId)}
                       onOpenMessagingDrawer={(jobId) => openMessagingDrawer(jobId)}
 
+                      bookLockHint={bookLockHint}
                       onClose={() => setSelectedJobId(null)}
                       onRebookJob={handleOpenRebook}
                       onJobUpdated={() => void loadStaticCollections()}
@@ -3675,6 +3729,7 @@ export function WorkspaceShell({
                                 getStateFromLocation(c.homeTown) === st.code ||
                                 c.serviceTowns.some((t) => getStateFromLocation(t) === st.code)
                             ).length;
+                      if (st.code !== 'ALL' && count === 0) return null;
                       return (
                         <option key={st.code} value={st.code}>
                           {st.code === 'ALL' ? `All states (${count})` : `${st.label} (${count})`}
@@ -4087,15 +4142,20 @@ export function WorkspaceShell({
                               {CLEANER_BOOKING_MODE_LABELS[getEffectiveCleanerBookingMode(cleaner)]}
                             </p>
                             <span className="text-xs font-mono tabular-nums text-ink-muted block">
-                              Confirmed {cleaner.availabilityUpdatedAt}
+                              Confirmed {new Date(cleaner.availabilityUpdatedAt + 'T00:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
                             </span>
                           </div>
                           <button
                             type="button"
                             onClick={() => handleInviteCleaner(cleaner)}
-                            className="px-4 py-2 text-xs font-semibold text-cta-ink bg-cta rounded-full hover:bg-cta-hover transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                            disabled={cleaner.payoutsReady === false}
+                            className={`px-4 py-2 text-xs font-semibold rounded-full transition-colors whitespace-nowrap shrink-0 ${
+                              cleaner.payoutsReady === false
+                                ? 'bg-surface-raised text-ink-muted border border-line cursor-not-allowed'
+                                : 'text-cta-ink bg-cta hover:bg-cta-hover cursor-pointer'
+                            }`}
                           >
-                            Book or Request
+                            {cleaner.payoutsReady === false ? 'Not yet available' : 'Book or Request'}
                           </button>
                         </div>
                       </article>
@@ -4410,11 +4470,13 @@ function TopNavPill({
   onClick,
   label,
   count,
+  dimmed,
 }: {
   active: boolean;
   onClick: () => void;
   label: string;
   count?: number;
+  dimmed?: boolean;
 }) {
   return (
     <button
@@ -4424,7 +4486,9 @@ function TopNavPill({
       className={`inline-flex items-center gap-1.5 px-4 py-1.5 text-xs rounded-full transition-all whitespace-nowrap shrink-0 cursor-pointer ${
         active
           ? 'bg-surface-solid text-ink font-semibold shadow-sm'
-          : 'text-ink-secondary hover:text-ink font-medium'
+          : dimmed
+            ? 'text-ink-muted/50 hover:text-ink-muted font-medium'
+            : 'text-ink-secondary hover:text-ink font-medium'
       }`}
     >
       <span>{label}</span>

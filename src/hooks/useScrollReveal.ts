@@ -27,7 +27,7 @@ function canAnimateReveal(): boolean {
 export function useScrollReveal<T extends HTMLElement = HTMLElement>(
   options: ScrollRevealOptions = {},
 ) {
-  const { threshold = 0.15, rootMargin = '0px 0px -40px 0px', once = true } = options;
+  const { threshold = 0.1, rootMargin = '0px 0px -20px 0px', once = true } = options;
   const [node, setNode] = useState<T | null>(null);
   const [isVisible, setIsVisible] = useState(false);
   const ref = useCallback((el: T | null) => setNode(el), []);

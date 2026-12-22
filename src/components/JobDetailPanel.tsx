@@ -116,6 +116,7 @@ interface JobDetailPanelProps {
   onClose: () => void;
   onRebookJob: (job: Job, access: JobAccessDetails | null, photos?: JobPhoto[]) => void;
   onJobUpdated: () => void;
+  bookLockHint?: string;
 }
 
 const TIMELINE_STEPS = [
@@ -179,6 +180,7 @@ export function JobDetailPanel({
   onClose,
   onRebookJob,
   onJobUpdated,
+  bookLockHint = '',
 }: JobDetailPanelProps) {
   const isHost = job.hostId === currentUid;
   const isAssignedCleaner = job.assignedCleanerId === currentUid;
@@ -331,7 +333,10 @@ export function JobDetailPanel({
       return;
     }
     const isParticipant = isHost || isAssignedCleaner;
-    if (!isParticipant && job.status !== 'open' && job.status !== 'pending_acceptance') {
+    // Rules only let cleaner accounts preview room photos on open jobs.
+    const canPreviewAsApplicant =
+      activeView === 'cleaner' && (job.status === 'open' || job.status === 'pending_acceptance');
+    if (!isParticipant && !canPreviewAsApplicant) {
       setPhotos([]);
       setLoadingPhotos(false);
       return;
@@ -364,7 +369,7 @@ export function JobDetailPanel({
       }
     );
     return unsub;
-  }, [job.id, job.status, isHost, isAssignedCleaner, currentUid, isPendingServerSync]);
+  }, [job.id, job.status, isHost, isAssignedCleaner, activeView, currentUid, isPendingServerSync]);
 
   const myExistingBid = bids.find((b) => b.cleanerId === currentUid);
 
@@ -1223,22 +1228,35 @@ export function JobDetailPanel({
                   </p>
                 )}
 
+                {bookLockHint && (
+                  <p className="text-xs text-warning flex items-center gap-1.5">
+                    <Lock className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                    <span>{bookLockHint}</span>
+                  </p>
+                )}
+
                 <button
                   type="submit"
-                  disabled={submittingAction}
-                  className="w-full px-4 py-2.5 text-sm font-semibold text-cta-ink bg-cta rounded-full hover:bg-cta-hover disabled:opacity-50 transition-colors cursor-pointer"
+                  disabled={submittingAction || Boolean(bookLockHint)}
+                  className={`w-full px-4 py-2.5 text-sm font-semibold rounded-full disabled:opacity-50 transition-colors ${
+                    bookLockHint
+                      ? 'bg-surface-muted text-ink-muted cursor-not-allowed'
+                      : 'text-cta-ink bg-cta hover:bg-cta-hover cursor-pointer'
+                  }`}
                 >
-                  {submittingAction
-                    ? !job.allowBids && !job.invitedCleanerId
-                      ? 'Booking...'
-                      : 'Sending...'
-                    : bidMode === 'take_posted'
-                      ? job.allowBids
-                        ? `Apply at Posted Price ($${job.postedPrice})`
-                        : job.invitedCleanerId
-                          ? `Claim Fixed-Price Job ($${job.postedPrice})`
-                          : `Book now ($${job.postedPrice})`
-                      : `Submit Quote ($${bidAmount || job.postedPrice})`}
+                  {bookLockHint
+                    ? bookLockHint
+                    : submittingAction
+                      ? !job.allowBids && !job.invitedCleanerId
+                        ? 'Booking...'
+                        : 'Sending...'
+                      : bidMode === 'take_posted'
+                        ? job.allowBids
+                          ? `Apply at Posted Price ($${job.postedPrice})`
+                          : job.invitedCleanerId
+                            ? `Claim Fixed-Price Job ($${job.postedPrice})`
+                            : `Book now ($${job.postedPrice})`
+                        : `Submit Quote ($${bidAmount || job.postedPrice})`}
                 </button>
               </form>
             )}

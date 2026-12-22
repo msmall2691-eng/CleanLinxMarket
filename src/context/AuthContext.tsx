@@ -3,6 +3,8 @@ import {
   GoogleAuthProvider,
   onAuthStateChanged,
   signInWithPopup,
+  signInWithRedirect,
+  getRedirectResult,
   signOut,
   type User,
 } from 'firebase/auth';
@@ -29,6 +31,11 @@ import {
 import { DEFAULT_WEEKLY_AVAILABILITY } from '../data/availability';
 import { todayIsoDate } from '../lib/ical';
 import {
+  clearAuthRedirectIntent,
+  readAuthRedirectIntent,
+  saveAuthRedirectIntent,
+} from '../lib/authRedirectIntent';
+import {
   isCustomerAccountRole,
   needsLegacyRoleMigration,
   type AccountRole,
@@ -36,6 +43,7 @@ import {
   type CleanerProfile,
   type HostType,
   type UserAccount,
+  type UserRole,
   type WeeklyReminderDay,
 } from '../types/linx';
 
@@ -60,9 +68,16 @@ interface PendingAuthIntent {
   preferredHostType?: HostType;
 }
 
+export type RedirectSignInOutcome =
+  | { kind: 'completed'; flow: 'signin' | 'signup'; role: UserRole; hostType: HostType }
+  | { kind: 'needs_signup'; preferredHostType?: HostType };
+
 interface AuthContextValue {
   user: User | null;
   authReady: boolean;
+  /** Set once when a Google redirect sign-in (popup blocked) finishes on page load. */
+  redirectSignInOutcome: RedirectSignInOutcome | null;
+  clearRedirectSignInOutcome: () => void;
   userAccount: UserAccount | null;
   cleanerProfile: CleanerProfile | null;
   needsRoleMigration: boolean;
@@ -107,8 +122,23 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [connectingCalendar, setConnectingCalendar] = useState(false);
   const [calendarAuthError, setCalendarAuthError] = useState<string | null>(null);
 
-  const interactiveAuthInFlightRef = useRef(false);
-  const pendingAuthIntentRef = useRef<PendingAuthIntent | null>(null);
+  // A stored intent means we are returning from a Google redirect. Mark interactive auth
+  // as in flight from the very first render so onAuthStateChanged does not create the
+  // account with a default role before the redirect handler applies the chosen one.
+  const storedRedirectIntentRef = useRef(readAuthRedirectIntent());
+  const interactiveAuthInFlightRef = useRef(storedRedirectIntentRef.current !== null);
+  const pendingAuthIntentRef = useRef<PendingAuthIntent | null>(
+    storedRedirectIntentRef.current
+      ? {
+          flow: storedRedirectIntentRef.current.flow,
+          signup: storedRedirectIntentRef.current.signup,
+          preferredHostType: storedRedirectIntentRef.current.preferredHostType,
+        }
+      : null
+  );
+  const redirectHandledRef = useRef(false);
+  const [redirectSignInOutcome, setRedirectSignInOutcome] =
+    useState<RedirectSignInOutcome | null>(null);
 
   const applyNormalizedAuthError = (
     err: unknown,
@@ -166,13 +196,19 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         account.hostType = options.preferredHostType;
       }
 
-      if (Object.keys(patch).length > 0) {
-        await updateUserPreferences(firebaseUser.uid, patch);
-      }
-
       setUserAccount({ ...account });
 
-      let profile = await getOwnCleanerProfile(firebaseUser.uid);
+      // Only cleaner-type accounts have a cleaner profile; skip the two reads for hosts.
+      // A brand-new cleaner has none yet, so skip the lookup there too and create it below.
+      const mayHaveProfile =
+        !isCustomerAccountRole(account.role) && !(isNewUser && account.role === 'cleaner');
+      const [, loadedProfile] = await Promise.all([
+        Object.keys(patch).length > 0
+          ? updateUserPreferences(firebaseUser.uid, patch)
+          : Promise.resolve(),
+        mayHaveProfile ? getOwnCleanerProfile(firebaseUser.uid) : Promise.resolve(null),
+      ]);
+      let profile = loadedProfile;
 
       // Automatically initialize a starter cleaner profile ONLY for new Cleaner accounts
       if (!profile && isNewUser && account.role === 'cleaner') {
@@ -227,13 +263,85 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           ],
         });
       }
-      await verifyBackendSession({ forceTokenRefresh: forceRefresh });
+      // The token was just (re)fetched above; forcing a second refresh here only added
+      // another round trip to Firebase before the backend call.
+      await verifyBackendSession({ forceTokenRefresh: false });
       return true;
     } catch (err) {
       applyNormalizedAuthError(err, 'session_verify');
       return false;
     }
   };
+
+  // Handle redirect result on mount (for browsers where popup was blocked)
+  useEffect(() => {
+    if (redirectHandledRef.current) return;
+    redirectHandledRef.current = true;
+
+    (async () => {
+      const hadStoredIntent = storedRedirectIntentRef.current !== null;
+      try {
+        const result = await getRedirectResult(auth);
+        if (result?.user) {
+          interactiveAuthInFlightRef.current = true;
+          setSigningIn(true);
+          setUser(result.user);
+          try {
+            const verified = await verifyAuthenticatedSession(result.user, true);
+            if (verified) {
+              const intent = pendingAuthIntentRef.current;
+              // Same guard as the popup sign-in path: an unknown account must go through
+              // sign-up (and pick a role) instead of being silently created as a customer.
+              if (intent?.flow === 'signin') {
+                const exists = await checkUserAccountExists(result.user.uid);
+                if (!exists) {
+                  await signOut(auth);
+                  setUser(null);
+                  setRedirectSignInOutcome({
+                    kind: 'needs_signup',
+                    preferredHostType: intent.preferredHostType,
+                  });
+                  return;
+                }
+              }
+              const account = await loadUserRecords(result.user, {
+                signup: intent?.signup,
+                preferredHostType: intent?.preferredHostType,
+              });
+              pendingAuthIntentRef.current = null;
+              setAuthErrorDetails(null);
+              if (account) {
+                setRedirectSignInOutcome({
+                  kind: 'completed',
+                  flow: intent?.flow ?? 'signin',
+                  role: account.role,
+                  hostType: account.hostType,
+                });
+              }
+            }
+          } finally {
+            interactiveAuthInFlightRef.current = false;
+            setSigningIn(false);
+          }
+        } else if (hadStoredIntent) {
+          // Redirect came back without a result (cancelled, or a stale intent). If Firebase
+          // already restored a session, load it now since onAuthStateChanged was told to wait.
+          interactiveAuthInFlightRef.current = false;
+          pendingAuthIntentRef.current = null;
+          if (auth.currentUser) {
+            await loadUserRecords(auth.currentUser);
+          }
+        }
+      } catch (err) {
+        interactiveAuthInFlightRef.current = false;
+        pendingAuthIntentRef.current = null;
+        applyNormalizedAuthError(err, 'signin');
+      } finally {
+        storedRedirectIntentRef.current = null;
+        clearAuthRedirectIntent();
+      }
+    })();
+  }, []);
 
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (firebaseUser) => {
@@ -288,7 +396,26 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         }
       }
       return false;
-    } catch (err) {
+    } catch (err: unknown) {
+      const code = typeof err === 'object' && err !== null && 'code' in err
+        ? String((err as { code?: unknown }).code)
+        : '';
+      // Fallback to redirect for browsers that block popups or third-party cookies
+      if (
+        code === 'auth/popup-blocked' ||
+        code === 'auth/popup-closed-by-user' ||
+        code === 'auth/unauthorized-domain' ||
+        code === 'auth/internal-error'
+      ) {
+        try {
+          saveAuthRedirectIntent({ flow: 'signup', signup: options });
+          await signInWithRedirect(auth, googleProvider);
+          return false; // page will reload
+        } catch {
+          clearAuthRedirectIntent();
+          // redirect itself failed, show original error
+        }
+      }
       applyNormalizedAuthError(err, 'signup');
       return false;
     } finally {
@@ -329,7 +456,25 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         }
       }
       return false;
-    } catch (err) {
+    } catch (err: unknown) {
+      const code = typeof err === 'object' && err !== null && 'code' in err
+        ? String((err as { code?: unknown }).code)
+        : '';
+      if (
+        code === 'auth/popup-blocked' ||
+        code === 'auth/popup-closed-by-user' ||
+        code === 'auth/unauthorized-domain' ||
+        code === 'auth/internal-error'
+      ) {
+        try {
+          saveAuthRedirectIntent({ flow: 'signin', preferredHostType });
+          await signInWithRedirect(auth, googleProvider);
+          return false;
+        } catch {
+          clearAuthRedirectIntent();
+          // redirect itself failed, show original error
+        }
+      }
       applyNormalizedAuthError(err, 'signin');
       return false;
     } finally {
@@ -497,6 +642,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       value={{
         user,
         authReady,
+        redirectSignInOutcome,
+        clearRedirectSignInOutcome: () => setRedirectSignInOutcome(null),
         userAccount,
         cleanerProfile,
         needsRoleMigration,

@@ -313,15 +313,6 @@ export interface MarketplaceAdapter {
     };
   }): Promise<void>;
 
-  commitSendTip(params: {
-    jobId: string;
-    hostId: string;
-    tipAmount: number;
-    tipNote: string;
-    tippedAt: string;
-    ledgerEntry: Omit<LedgerEntry, 'id' | 'createdAt'>;
-  }): Promise<void>;
-
   commitCleanerReview(params: {
     reviewId: string;
     reviewDoc: Omit<CleanerReview, 'id' | 'createdAt'>;
@@ -1364,53 +1355,6 @@ export class AdminMarketplaceAdapter implements MarketplaceAdapter {
     });
   }
 
-  async commitSendTip(params: {
-    jobId: string;
-    hostId: string;
-    tipAmount: number;
-    tipNote: string;
-    tippedAt: string;
-    ledgerEntry: Omit<LedgerEntry, 'id' | 'createdAt'>;
-  }): Promise<void> {
-    await this.db.runTransaction(async (tx) => {
-      const jobRef = this.db.collection('jobs').doc(params.jobId);
-      const ledRef = this.db.collection('ledgerEntries').doc(params.ledgerEntry.entryId);
-      const [jobSnap, ledSnap] = await Promise.all([tx.get(jobRef), tx.get(ledRef)]);
-      const job = fromAdminSnapshot<Job>(jobSnap);
-      if (!job) {
-        throw new InstantBookingError(404, 'JOB_NOT_FOUND', 'Job not found.');
-      }
-      if (job.hostId !== params.hostId) {
-        throw new InstantBookingError(403, 'FORBIDDEN', 'Only the job owner can send a tip.');
-      }
-      if (job.status !== 'completed' && job.status !== 'paid') {
-        throw new InstantBookingError(
-          409,
-          'TIP_NOT_ALLOWED',
-          'Tips can only be recorded on completed jobs.'
-        );
-      }
-      if (ledSnap.exists || (Number(job.tipAmount) || 0) > 0) {
-        throw new InstantBookingError(
-          409,
-          'DUPLICATE_TIP',
-          'A tip has already been recorded for this job.'
-        );
-      }
-
-      tx.update(jobRef, {
-        tipAmount: params.tipAmount,
-        tipNote: params.tipNote,
-        tippedAt: params.tippedAt,
-        updatedAt: FieldValue.serverTimestamp(),
-      });
-      tx.set(ledRef, {
-        ...toAdminPayload(params.ledgerEntry as unknown as Record<string, unknown>),
-        createdAt: FieldValue.serverTimestamp(),
-      });
-    });
-  }
-
   async commitCleanerReview(params: {
     reviewId: string;
     reviewDoc: Omit<CleanerReview, 'id' | 'createdAt'>;
@@ -1931,20 +1875,44 @@ export async function updateCleanerProfileOnBackend(
   });
 }
 
+export interface CreateMarketplaceJobResult {
+  jobId: string;
+  status: 'open' | 'pending_acceptance';
+  bookingType: 'open_job' | 'direct_request';
+  recurringSeriesId?: string;
+}
+
 export async function createMarketplaceJobOnBackend(
   raw: CreateMarketplaceJobPayload,
   idToken: string,
   adapter: MarketplaceAdapter,
   now: Date = new Date()
-): Promise<{
-  jobId: string;
-  status: 'open' | 'pending_acceptance';
-  bookingType: 'open_job' | 'direct_request';
-  recurringSeriesId?: string;
-}> {
-  const { identity, account } = await authenticateCaller(idToken, adapter, {
+): Promise<CreateMarketplaceJobResult> {
+  const caller = await authenticateCaller(idToken, adapter, {
     requireRole: 'customer',
   });
+  return createMarketplaceJobForHost(raw, caller, adapter, now);
+}
+
+/**
+ * Trusted entry point for server-initiated job creation (scheduled calendar sync).
+ * The caller must already have resolved and authorized the host; every validation
+ * and write below is identical to the authenticated API path.
+ */
+export async function createMarketplaceJobForHost(
+  raw: CreateMarketplaceJobPayload,
+  caller: { identity: VerifiedAuthIdentity; account: UserAccount | null },
+  adapter: MarketplaceAdapter,
+  now: Date = new Date()
+): Promise<CreateMarketplaceJobResult> {
+  const { identity, account } = caller;
+  if (!account || !isCustomerAccountRole(account.role)) {
+    throw new InstantBookingError(
+      403,
+      'CUSTOMER_ROLE_REQUIRED',
+      'Only customer accounts can perform this booking action.'
+    );
+  }
 
   if (!raw || typeof raw !== 'object') {
     throw new InstantBookingError(400, 'INVALID_PAYLOAD', 'Request body must be a JSON object.');
@@ -3211,71 +3179,6 @@ export async function releaseJobPaymentOnBackend(
   });
 
   return { ledgerEntryId, cleanerNetCents };
-}
-
-export async function sendJobTipOnBackend(
-  jobId: string,
-  tipAmountInput: number,
-  tipNoteInput: string | undefined,
-  idToken: string,
-  adapter: MarketplaceAdapter,
-  now: Date = new Date()
-): Promise<{ ledgerEntryId: string; tipCents: number }> {
-  const { identity, account } = await authenticateCaller(idToken, adapter, {
-    requireRole: 'customer',
-  });
-  const safeJobId = clampString(jobId, 128);
-  const job = await adapter.getJob(safeJobId);
-  if (!job) throw new InstantBookingError(404, 'JOB_NOT_FOUND', 'Job not found.');
-  if (job.hostId !== identity.uid) {
-    throw new InstantBookingError(403, 'FORBIDDEN', 'Only the job owner can record a tip.');
-  }
-  if (job.status !== 'completed' && job.status !== 'paid') {
-    throw new InstantBookingError(409, 'TIP_NOT_ALLOWED', 'Tips can only be recorded after job completion.');
-  }
-  if (!job.assignedCleanerId) {
-    throw new InstantBookingError(409, 'MISSING_ASSIGNED_CLEANER', 'Job is missing assigned cleaner.');
-  }
-
-  const tipAmount = Math.round(Number(tipAmountInput) * 100) / 100;
-  if (!Number.isFinite(tipAmount) || tipAmount < FIELD_LIMITS.tipMin || tipAmount > FIELD_LIMITS.tipMax) {
-    throw new InstantBookingError(
-      400,
-      'INVALID_TIP_AMOUNT',
-      `Tip must be between $${FIELD_LIMITS.tipMin} and $${FIELD_LIMITS.tipMax}.`
-    );
-  }
-
-  const tipCents = Math.round(tipAmount * 100);
-  const recordedDate = now.toISOString().slice(0, 10);
-  const ledgerEntryId = `led_${safeJobId}_tip`;
-  const hostType: HostType = account?.hostType === 'residential' ? 'residential' : 'str_host';
-
-  await adapter.commitSendTip({
-    jobId: safeJobId,
-    hostId: identity.uid,
-    tipAmount,
-    tipNote: clampString(tipNoteInput || '', FIELD_LIMITS.tipNote),
-    tippedAt: now.toISOString(),
-    ledgerEntry: {
-      entryId: ledgerEntryId,
-      jobId: safeJobId,
-      hostId: identity.uid,
-      cleanerId: job.assignedCleanerId,
-      entryType: 'tip',
-      hostType,
-      stateCode: job.stateCode || getStateFromLocation(job.town),
-      grossCents: 0,
-      platformFeeCents: 0,
-      hostBookingFeeCents: 0,
-      tipCents,
-      cleanerNetCents: tipCents,
-      taxYear: Number(recordedDate.slice(0, 4)),
-      recordedDate,
-    },
-  });
-
-  return { ledgerEntryId, tipCents };
 }
 
 export async function submitCleanerReviewOnBackend(

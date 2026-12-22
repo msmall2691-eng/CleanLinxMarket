@@ -2,9 +2,21 @@ import { lookup } from 'node:dns/promises';
 import net from 'node:net';
 import { FieldValue, type Firestore } from 'firebase-admin/firestore';
 import { parseAirbnbIcs, todayIsoDate } from '../src/lib/ical.ts';
-import type { ParsedTurnoverEvent, Property } from '../src/types/linx.ts';
-import { InstantBookingError } from './instantBookingService.ts';
+import {
+  isCustomerAccountRole,
+  type Job,
+  type ParsedTurnoverEvent,
+  type Property,
+  type UserAccount,
+} from '../src/types/linx.ts';
+import { InstantBookingError, type VerifiedAuthIdentity } from './instantBookingService.ts';
 import { fromAdminSnapshot } from './adminAdapters.ts';
+import {
+  createMarketplaceJobForHost,
+  type CreateMarketplaceJobPayload,
+  type CreateMarketplaceJobResult,
+  type MarketplaceAdapter,
+} from './marketplaceService.ts';
 
 const MAX_ICAL_BYTES = 1_048_576; // 1 MB cap
 const MAX_REDIRECTS = 2;
@@ -248,44 +260,267 @@ export async function syncPropertyIcalOnBackend(params: {
   };
 }
 
-export async function runScheduledIcalSyncSweep(db: Firestore): Promise<{
+/** Checkouts further out than this are left for a later sweep so the board isn't flooded. */
+export const ICAL_AUTO_IMPORT_HORIZON_DAYS = 60;
+const ICAL_DEFAULT_TIME_WINDOW = '10:30 AM – 3:30 PM';
+const ICAL_FALLBACK_TURNOVER_PRICE = 200;
+
+/** Collection of one marker doc per imported checkout; `create()` on it is the idempotency lock. */
+export const ICAL_IMPORT_MARKERS_COLLECTION = 'icalImports';
+
+export function buildIcalImportMarkerId(propertyId: string, eventUid: string): string {
+  const safeUid = eventUid.replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 90);
+  return `${propertyId}__${safeUid}`.slice(0, 128);
+}
+
+/**
+ * Mirrors the host's manual "Save & import" payload in AirbnbIcalSyncModal so
+ * scheduled imports produce the same job the host would have posted by hand.
+ */
+export function buildIcalTurnoverJobPayload(
+  prop: Property,
+  event: ParsedTurnoverEvent
+): CreateMarketplaceJobPayload {
+  const platform: 'airbnb' | 'vrbo' = /vrbo|homeaway/i.test(prop.icalUrl || '') ? 'vrbo' : 'airbnb';
+  const basePrice = Math.max(40, Math.min(5000, Number(prop.defaultPrice) || ICAL_FALLBACK_TURNOVER_PRICE));
+  return {
+    propertyId: prop.id,
+    propertyName: prop.name,
+    town: prop.town,
+    beds: prop.beds,
+    baths: prop.baths,
+    sqft: prop.sqft,
+    cleanType: 'turnover',
+    scheduledDate: event.checkoutDate,
+    timeWindow: event.sameDayFlip
+      ? ICAL_DEFAULT_TIME_WINDOW
+      : event.timeWindow || ICAL_DEFAULT_TIME_WINDOW,
+    urgency: event.sameDayFlip ? 'same_day' : 'standard',
+    postedPrice: basePrice,
+    allowBids: true,
+    source: 'airbnb_ical',
+    guestCheckoutNote: event.note,
+    notes: `Auto-imported from ${platform.toUpperCase()} calendar (${event.summary}).`,
+    invitedCleanerId: prop.defaultCleanerId || '',
+    streetAddress: prop.streetAddress,
+    gateCode: prop.gateCode,
+    accessNotes: prop.accessNotes,
+    externalBookingUid: event.uid,
+    feedChannel: platform,
+  };
+}
+
+/**
+ * Picks the checkouts a sweep should turn into jobs: upcoming, inside the
+ * horizon, and not already represented by a job for this property (matched by
+ * calendar uid first, then by checkout date so manual/Google imports count).
+ */
+export function selectNewIcalCheckouts(
+  events: ParsedTurnoverEvent[],
+  existingJobs: Pick<Job, 'externalBookingUid' | 'scheduledDate' | 'cleanType'>[],
+  today: string,
+  horizonDays: number = ICAL_AUTO_IMPORT_HORIZON_DAYS
+): ParsedTurnoverEvent[] {
+  const horizon = todayIsoDate(horizonDays);
+  const knownUids = new Set(existingJobs.map((j) => j.externalBookingUid).filter(Boolean));
+  const knownTurnoverDates = new Set(
+    existingJobs.filter((j) => j.cleanType === 'turnover').map((j) => j.scheduledDate)
+  );
+  const seen = new Set<string>();
+  return events.filter((ev) => {
+    if (!ev.uid || ev.checkoutDate < today || ev.checkoutDate > horizon) return false;
+    if (knownUids.has(ev.uid) || knownTurnoverDates.has(ev.checkoutDate)) return false;
+    if (seen.has(ev.uid)) return false;
+    seen.add(ev.uid);
+    return true;
+  });
+}
+
+export interface IcalSweepSummary {
   scannedProperties: number;
   syncedProperties: number;
   failedProperties: number;
   upcomingEventsFound: number;
-}> {
+  jobsCreated: number;
+  jobsSkippedExisting: number;
+  jobsFailed: number;
+}
+
+export interface IcalSweepOptions {
+  /** Required for job creation; without it the sweep only refreshes lastSyncedAt. */
+  adapter?: MarketplaceAdapter;
+  onJobCreated?: (result: CreateMarketplaceJobResult) => void;
+  fetchIcal?: (url: string) => Promise<string>;
+  now?: Date;
+  horizonDays?: number;
+}
+
+async function listPropertyJobsForDedupe(
+  db: Firestore,
+  propertyId: string,
+  today: string
+): Promise<Pick<Job, 'externalBookingUid' | 'scheduledDate' | 'cleanType'>[]> {
+  const snap = await db
+    .collection('jobs')
+    .where('propertyId', '==', propertyId)
+    .where('scheduledDate', '>=', today)
+    .limit(500)
+    .get();
+  return snap.docs.map((d) => {
+    const data = d.data() as Partial<Job>;
+    return {
+      externalBookingUid: data.externalBookingUid,
+      scheduledDate: String(data.scheduledDate || ''),
+      cleanType: data.cleanType as Job['cleanType'],
+    };
+  });
+}
+
+async function createTurnoverJobFromEvent(
+  db: Firestore,
+  adapter: MarketplaceAdapter,
+  caller: { identity: VerifiedAuthIdentity; account: UserAccount },
+  prop: Property,
+  event: ParsedTurnoverEvent,
+  now: Date
+): Promise<CreateMarketplaceJobResult | 'exists'> {
+  const markerRef = db
+    .collection(ICAL_IMPORT_MARKERS_COLLECTION)
+    .doc(buildIcalImportMarkerId(prop.id, event.uid));
+  try {
+    await markerRef.create({
+      propertyId: prop.id,
+      hostId: prop.hostId,
+      eventUid: event.uid,
+      checkoutDate: event.checkoutDate,
+      createdAt: FieldValue.serverTimestamp(),
+    });
+  } catch (err) {
+    const code = (err as { code?: number | string })?.code;
+    if (code === 6 || code === 'ALREADY_EXISTS' || /already exists/i.test(String((err as Error)?.message))) {
+      return 'exists';
+    }
+    throw err;
+  }
+
+  const payload = buildIcalTurnoverJobPayload(prop, event);
+  try {
+    try {
+      const result = await createMarketplaceJobForHost(payload, caller, adapter, now);
+      await markerRef.update({ jobId: result.jobId });
+      return result;
+    } catch (err) {
+      // A preferred cleaner who is inactive or not payout-ready must not block the
+      // turnover from reaching the open board.
+      if (payload.invitedCleanerId && err instanceof InstantBookingError) {
+        const result = await createMarketplaceJobForHost(
+          { ...payload, invitedCleanerId: '' },
+          caller,
+          adapter,
+          now
+        );
+        await markerRef.update({ jobId: result.jobId, invitedCleanerSkipped: true });
+        return result;
+      }
+      throw err;
+    }
+  } catch (err) {
+    await markerRef.delete().catch(() => {});
+    throw err;
+  }
+}
+
+export async function runScheduledIcalSyncSweep(
+  db: Firestore,
+  options: IcalSweepOptions = {}
+): Promise<IcalSweepSummary> {
   const snap = await db
     .collection('properties')
     .where('icalConnected', '==', true)
     .limit(100)
     .get();
 
-  let syncedProperties = 0;
-  let failedProperties = 0;
-  let upcomingEventsFound = 0;
+  const summary: IcalSweepSummary = {
+    scannedProperties: snap.size,
+    syncedProperties: 0,
+    failedProperties: 0,
+    upcomingEventsFound: 0,
+    jobsCreated: 0,
+    jobsSkippedExisting: 0,
+    jobsFailed: 0,
+  };
+  const now = options.now ?? new Date();
   const today = todayIsoDate(0);
+  const fetchIcal = options.fetchIcal ?? ((url: string) => fetchVerifiedIcalText(url));
+  const hostCache = new Map<string, UserAccount | null>();
 
   for (const docSnap of snap.docs) {
     const prop = fromAdminSnapshot<Property>(docSnap);
-    if (!prop?.icalUrl) continue;
+    // Only short-term rentals get turnover jobs from a booking calendar.
+    if (!prop?.icalUrl || prop.propertyType !== 'airbnb_str') continue;
     try {
-      const rawIcs = await fetchVerifiedIcalText(prop.icalUrl);
+      const rawIcs = await fetchIcal(prop.icalUrl);
       const events = parseAirbnbIcs(rawIcs).filter((e) => e.checkoutDate >= today);
-      upcomingEventsFound += events.length;
+      summary.upcomingEventsFound += events.length;
+
+      if (options.adapter && prop.hostId) {
+        let account = hostCache.get(prop.hostId);
+        if (account === undefined) {
+          account = await options.adapter.getUserAccount(prop.hostId);
+          hostCache.set(prop.hostId, account);
+        }
+        if (account && isCustomerAccountRole(account.role) && !account.accountSuspended) {
+          const caller = {
+            identity: {
+              uid: account.uid,
+              email: account.email,
+              displayName: account.displayName,
+              emailVerified: true,
+            },
+            account,
+          };
+          const existingJobs = await listPropertyJobsForDedupe(db, prop.id, today);
+          const fresh = selectNewIcalCheckouts(events, existingJobs, today, options.horizonDays);
+          for (const event of fresh) {
+            try {
+              const result = await createTurnoverJobFromEvent(
+                db,
+                options.adapter,
+                caller,
+                prop,
+                event,
+                now
+              );
+              if (result === 'exists') {
+                summary.jobsSkippedExisting += 1;
+              } else {
+                summary.jobsCreated += 1;
+                options.onJobCreated?.(result);
+              }
+            } catch (err) {
+              summary.jobsFailed += 1;
+              console.error(
+                `[ical-sweep] job create failed for property ${prop.id} checkout ${event.checkoutDate}:`,
+                err instanceof Error ? err.message : err
+              );
+            }
+          }
+        }
+      }
+
       await docSnap.ref.update({
         lastSyncedAt: new Date().toISOString(),
         updatedAt: FieldValue.serverTimestamp(),
       });
-      syncedProperties += 1;
-    } catch {
-      failedProperties += 1;
+      summary.syncedProperties += 1;
+    } catch (err) {
+      summary.failedProperties += 1;
+      console.error(
+        `[ical-sweep] property ${prop.id} sync failed:`,
+        err instanceof Error ? err.message : err
+      );
     }
   }
 
-  return {
-    scannedProperties: snap.size,
-    syncedProperties,
-    failedProperties,
-    upcomingEventsFound,
-  };
+  return summary;
 }

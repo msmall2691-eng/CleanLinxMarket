@@ -1,22 +1,20 @@
-import { useEffect, useRef, useState, type MouseEvent } from 'react';
+import React, { useEffect, useRef, useState, Suspense, type MouseEvent } from 'react';
 import {
   ArrowRight,
   CalendarSync,
   Check,
   CreditCard,
   LayoutGrid,
+  MessageCircle,
   MessageSquareText,
   Home,
   Menu,
-  Search,
   Sparkles,
   X,
 } from 'lucide-react';
-import { AppLoop } from './landing/AppLoop';
+import { PHOTOS } from '../data/assets';
 import { AudiencePage } from './landing/AudiencePage';
-import { NearbyLook } from './landing/NearbyLook';
 import { LiveNumbersRow } from './landing/LiveNumbersRow';
-import { QuickQuote } from './landing/QuickQuote';
 import {
   CardPayoutIcon,
   DoorKeyIcon,
@@ -35,8 +33,12 @@ import type { WorkspaceLaunchAction, WorkspacePersona } from './WorkspaceShell';
 import type { AuthModalMode } from './AuthModal';
 import type { AuthErrorFeedback } from '../lib/authErrors';
 import { useStaggerReveal } from '../hooks/useScrollReveal';
-import { FaqSection } from './landing/FaqSection';
 import { LinxMark } from './brand/LinxMark';
+
+const NearbyLook = React.lazy(() => import('./landing/NearbyLook').then(m => ({ default: m.NearbyLook })));
+const SocialProof = React.lazy(() => import('./landing/SocialProof').then(m => ({ default: m.SocialProof })));
+const QuickQuote = React.lazy(() => import('./landing/QuickQuote').then(m => ({ default: m.QuickQuote })));
+const FaqSection = React.lazy(() => import('./landing/FaqSection').then(m => ({ default: m.FaqSection })));
 
 type Audience = 'host' | 'cleaner';
 
@@ -61,9 +63,16 @@ function pageFromPath(pathname: string): LandingPage {
 
 const PAGE_TITLES: Record<LandingPage, string> = {
   home: 'LINX · Cleaning, connected',
-  hosts: 'LINX for hosts and homeowners',
+  hosts: 'LINX for hosts & homeowners',
   cleaners: 'LINX for cleaners',
   pricing: 'LINX pricing',
+};
+
+const PAGE_DESCRIPTIONS: Record<LandingPage, string> = {
+  home: 'LINX connects New England hosts and homeowners with ID-verified cleaners. Payments through Stripe, no hidden fees.',
+  hosts: 'Find reliable, ID-verified cleaners for your rental or home. Post a job, compare rates, and book — all through LINX.',
+  cleaners: 'Join LINX to find cleaning jobs near you. Set your own rates, get paid through Stripe, and build your client base.',
+  pricing: 'Transparent pricing for hosts and cleaners. Pay per booking or choose an optional monthly plan — no hidden fees.',
 };
 
 // Each claim here is backed by the app: ID approval is enforced before booking
@@ -73,15 +82,15 @@ const TRUST_POINTS = [
   { icon: IdShieldIcon, title: 'ID checked before booking', detail: 'Cleaners need an approved government ID' },
   { icon: CardPayoutIcon, title: 'Payments through Stripe', detail: 'Card checkout and cleaner payouts' },
   { icon: DoorKeyIcon, title: 'Door codes stay private', detail: 'Shared only with the cleaner you hire' },
-  { icon: TownPinIcon, title: 'Any US town', detail: 'See who is close to you' },
+  { icon: TownPinIcon, title: 'Across New England', detail: 'See who cleans near you' },
 ] as const;
 
 // Home page feature tiles. Each one is a working part of the app today.
 const FEATURE_TILES = [
-  { icon: LayoutGrid, title: 'Ready board', line: 'Every place and its clean, at a glance.' },
-  { icon: CalendarSync, title: 'Calendar sync', line: 'Airbnb checkouts turn into cleans in a tap.' },
-  { icon: MessageSquareText, title: 'Text alerts', line: 'On the way, arrived, done. Sent to your phone.' },
-  { icon: CreditCard, title: 'Paid in the app', line: 'Card checkout and cleaner payouts with Stripe.' },
+  { icon: LayoutGrid, title: 'Ready board', line: 'Every place and its clean, at a glance.', pill: 'Airbnb calendar' },
+  { icon: CalendarSync, title: 'Calendar sync', line: 'Airbnb checkouts and Google Calendar events turn into cleans. Homeowners: schedule recurring cleans from your calendar.', pill: 'Google Calendar' },
+  { icon: MessageSquareText, title: 'Text alerts', line: 'On the way, arrived, done. Sent to your phone.', pill: 'SMS alerts' },
+  { icon: CreditCard, title: 'Paid in the app', line: 'Card checkout and cleaner payouts with Stripe.', pill: 'Stripe payments' },
 ] as const;
 
 interface LandingOverviewProps {
@@ -94,6 +103,89 @@ interface LandingOverviewProps {
   onClearAuthError?: () => void;
   onOpenPersona: (persona: WorkspacePersona, action?: WorkspaceLaunchAction) => void;
   onOpenAuthModal: (mode: AuthModalMode, role?: WorkspacePersona) => void;
+}
+
+const HOST_ROWS = [
+  { name: 'Harbor Loft', tag: 'Turnover', date: 'Dec 22', status: 'Claimed', accent: true },
+  { name: 'Oak Lane', tag: 'Home clean', date: 'Dec 23', status: 'Open', accent: false },
+  { name: 'Pine Cottage', tag: 'Turnover', date: 'Dec 24', status: 'Backup queued', accent: true },
+  { name: 'Elm Street', tag: 'Home clean', date: 'Dec 26', status: 'Open', accent: false },
+];
+const CLEANER_ROWS = [
+  { name: 'Harbor Loft', tag: 'Turnover', date: 'Dec 22', status: '$135 take-home', accent: true },
+  { name: 'Oak Lane', tag: 'Home clean', date: 'Dec 23', status: '$90 take-home', accent: false },
+  { name: 'Pine Cottage', tag: 'Turnover', date: 'Dec 24', status: 'Payout Dec 26', accent: true },
+  { name: 'Elm Street', tag: 'Home clean', date: 'Dec 26', status: 'Claim it', accent: false },
+];
+
+function WorkspacePreview({ onAskLinx }: { onAskLinx: () => void }) {
+  const [role, setRole] = useState<'host' | 'cleaner'>('host');
+  const rows = role === 'host' ? HOST_ROWS : CLEANER_ROWS;
+  return (
+    <section aria-label="Your workspace" className="max-w-[860px] mx-auto px-6 py-6">
+      <div className="rounded-3xl bg-glass backdrop-blur-2xl border border-amber-200/50 dark:border-white/10 shadow-[0_30px_60px_-36px_rgba(15,23,32,0.4)] overflow-hidden">
+        <div className="flex items-center justify-between px-5 py-3 border-b border-line">
+          <h2 className="font-display text-base font-bold text-ink">Your LINX workspace</h2>
+          <div className="inline-flex rounded-full bg-surface-muted p-0.5 text-xs font-semibold">
+            {(['host', 'cleaner'] as const).map((r) => (
+              <button
+                key={r}
+                type="button"
+                onClick={() => setRole(r)}
+                aria-pressed={role === r}
+                className={`px-3 py-1 rounded-full transition-colors cursor-pointer ${role === r ? 'bg-surface-solid text-ink shadow-2xs' : 'text-ink-muted hover:text-ink'}`}
+              >
+                {r === 'host' ? 'Owner / Host' : 'Cleaner'}
+              </button>
+            ))}
+          </div>
+        </div>
+        <div className="hidden sm:flex items-center justify-between px-5 py-2 text-xs font-semibold uppercase tracking-wider text-ink-muted border-b border-line-soft">
+          <span>Property</span>
+          <div className="flex items-center gap-4">
+            <span className="w-16 text-right">Date</span>
+            <span className="w-28 text-right">{role === 'host' ? 'Status' : 'Payout'}</span>
+          </div>
+        </div>
+        <ul className="divide-y divide-line">
+          {rows.map((row) => (
+            <li key={row.name} className="flex items-center justify-between px-5 py-3.5">
+              <div className="flex items-center gap-3 min-w-0">
+                <span className="font-semibold text-sm text-ink truncate">{row.name}</span>
+                <span className={`shrink-0 rounded-full px-2.5 py-0.5 text-xs font-semibold ${
+                  row.accent ? 'bg-accent-soft text-accent' : 'bg-slate-100 text-slate-600 dark:bg-slate-700 dark:text-slate-300'
+                }`}>
+                  {row.tag}
+                </span>
+              </div>
+              <div className="flex items-center gap-4 text-sm">
+                <span className="text-ink-secondary hidden sm:inline w-16 text-right">{row.date}</span>
+                <span className={`font-semibold w-28 text-right ${
+                  row.status === 'Claimed' || row.status.includes('take-home')
+                    ? 'text-green-600 dark:text-green-400'
+                    : row.status === 'Claim it'
+                      ? 'text-accent'
+                      : row.status === 'Open'
+                        ? 'text-amber-700 dark:text-amber-300'
+                        : row.status === 'Backup queued'
+                          ? 'text-slate-600 dark:text-slate-300'
+                          : 'text-ink-secondary'
+                }`}>
+                  {row.status}
+                </span>
+              </div>
+            </li>
+          ))}
+        </ul>
+        <div className="px-5 py-3 border-t border-line flex items-center gap-2">
+          <button type="button" onClick={onAskLinx} className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-accent-soft text-accent text-sm font-semibold hover:bg-accent-soft/60 transition-colors cursor-pointer">
+            <MessageCircle className="w-4 h-4" />
+            {role === 'host' ? 'Find me a backup cleaner' : 'View open jobs near me'}
+          </button>
+        </div>
+      </div>
+    </section>
+  );
 }
 
 export function LandingOverview({
@@ -133,6 +225,8 @@ export function LandingOverview({
   }, []);
   useEffect(() => {
     document.title = PAGE_TITLES[page];
+    const meta = document.querySelector('meta[name="description"]');
+    if (meta) meta.setAttribute('content', PAGE_DESCRIPTIONS[page]);
   }, [page]);
   const goTo = (next: LandingPage, anchor?: string) => {
     setMobileMenuOpen(false);
@@ -157,8 +251,10 @@ export function LandingOverview({
   });
 
   // The pricing page shows the host and cleaner plans side by side.
-  const showHost = true;
-  const showCleaner = true;
+  const [pricingAudience, setPricingAudience] = useState<'all' | 'host' | 'cleaner'>('all');
+  const [homePassMode, setHomePassMode] = useState<'per_booking' | 'home_pass'>('per_booking');
+  const showHost = pricingAudience !== 'cleaner';
+  const showCleaner = pricingAudience !== 'host';
 
   // Shrink the sticky header once the page has scrolled a little.
   const [scrolled, setScrolled] = useState(false);
@@ -375,84 +471,133 @@ export function LandingOverview({
       <main id="main" tabIndex={-1} className="focus:outline-none">
       {page === 'home' && (
         <>
-          {/* Hero: what LINX is, two ways in, and a few floating app screens */}
+          {/* Hero: centered, value-first — no fake demo */}
           <section id="top" className="relative scroll-mt-20 overflow-x-clip">
-            <div className="max-w-[1160px] mx-auto px-6 pt-8 pb-6 sm:pt-12 grid grid-cols-1 lg:grid-cols-2 gap-8 lg:gap-10 items-center lg:min-h-[560px]">
-              <div className="space-y-6 text-center lg:text-left">
-                <h1 className="linx-hero-title text-[clamp(3rem,6.6vw,5.4rem)] leading-[0.95] font-extrabold text-ink">
-                  <span className="hero-word inline-block" style={{ animationDelay: '0.1s' }}>Cleaning,</span>
-                  <br />
-                  <span className="hero-word inline-block linx-grad-text" style={{ animationDelay: '0.2s' }}>connected.</span>
-                </h1>
+            {/* Animated gradient mesh */}
+            <div className="hero-mesh-bg absolute inset-0 motion-reduce:hidden" aria-hidden="true" />
+            {/* Cottage background image */}
+            <div
+              className="hero-bg-image motion-reduce:hidden"
+              style={{ backgroundImage: `url(${PHOTOS.heroCottage.src})` }}
+              aria-hidden="true"
+            />
+            {/* Floating orbs */}
+            <div className="hero-orb hero-orb-1 -top-32 -left-24 motion-reduce:hidden" aria-hidden="true" />
+            <div className="hero-orb hero-orb-2 top-20 -right-16 motion-reduce:hidden" aria-hidden="true" />
 
-                <p className="text-lg sm:text-xl text-ink-secondary leading-relaxed max-w-[26rem] mx-auto lg:mx-0">
-                  Hosts find local cleaners. Cleaners find work nearby. Any town.
-                </p>
+            <div className="relative z-10 max-w-[860px] mx-auto px-6 pt-16 pb-10 sm:pt-24 sm:pb-14 text-center">
+              <p className="hero-word inline-flex items-center gap-2 rounded-full bg-accent-soft/60 backdrop-blur-sm px-4 py-1.5 text-xs font-semibold uppercase tracking-[0.14em] text-accent mb-6 w-fit mx-auto" style={{ animationDelay: '0.1s' }}>
+                <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
+                New England&apos;s cleaning marketplace
+              </p>
 
-                <div ref={heroCtaRef} className="flex flex-wrap items-center justify-center lg:justify-start gap-3">
-                  <button
-                    type="button"
-                    onClick={() => startAs('host')}
-                    className="inline-flex items-center gap-2.5 px-6 py-3.5 text-[15px] font-semibold text-cta-ink bg-cta hover:bg-cta-hover rounded-full linx-cta-glow active:scale-[0.98] transition-all whitespace-nowrap cursor-pointer"
-                  >
-                    <Search className="w-4 h-4" aria-hidden="true" />
-                    I need a cleaner
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => startAs('cleaner')}
-                    className="inline-flex items-center gap-2.5 px-6 py-3.5 text-[15px] font-semibold text-ink bg-glass backdrop-blur-xl hover:bg-surface-subtle border border-line rounded-full shadow-2xs transition-colors whitespace-nowrap cursor-pointer"
-                  >
-                    <Sparkles className="w-4 h-4 text-accent" aria-hidden="true" />
-                    I&apos;m a cleaner
-                  </button>
-                </div>
+              <h1 className="linx-hero-title text-[clamp(2.6rem,6vw,4.8rem)] leading-[1] font-extrabold text-ink">
+                <span className="hero-word inline-block" style={{ animationDelay: '0.15s' }}>Every clean,</span>
+                <br />
+                <span className="hero-word inline-block linx-grad-text" style={{ animationDelay: '0.4s' }}>matched locally.</span>
+              </h1>
 
-                {isSignedIn && (
-                  <p className="text-xs text-ink-muted">
-                    Signed in as{' '}
-                    <strong className="font-semibold text-ink">{userDisplayName || 'Member'}</strong>
-                  </p>
-                )}
+              <p className="hero-word mt-5 text-lg sm:text-xl text-ink-secondary leading-relaxed max-w-[36rem] mx-auto" style={{ animationDelay: '0.55s' }}>
+                Airbnb hosts, homeowners, and ID-verified cleaners in one place. Post a turnover or a home clean, hire a pro, message and pay — all in the app.
+              </p>
 
-                <ul className="flex flex-wrap justify-center lg:justify-start gap-x-4 gap-y-2 text-xs font-medium text-ink-secondary">
-                  {TRUST_POINTS.slice(0, 3).map((point) => (
-                    <li key={point.title} className="inline-flex items-center gap-1.5">
-                      <point.icon className="w-4 h-4 text-accent" aria-hidden="true" />
-                      {point.title}
-                    </li>
-                  ))}
-                </ul>
+              <div ref={heroCtaRef} className="hero-word flex flex-wrap items-center justify-center gap-3 mt-8" style={{ animationDelay: '0.65s' }}>
+                <button
+                  type="button"
+                  onClick={() => startAs('host')}
+                  className="inline-flex items-center gap-2.5 px-7 py-4 text-base font-semibold text-cta-ink bg-cta hover:bg-cta-hover rounded-full linx-cta-glow active:scale-[0.98] transition-all whitespace-nowrap cursor-pointer"
+                >
+                  Post a clean
+                </button>
+                <button
+                  type="button"
+                  onClick={() => startAs('cleaner')}
+                  className="inline-flex items-center gap-2.5 px-7 py-4 text-base font-semibold text-ink bg-glass backdrop-blur-xl hover:bg-surface-subtle border border-line rounded-full shadow-2xs transition-colors whitespace-nowrap cursor-pointer"
+                >
+                  Claim a job
+                </button>
               </div>
 
-              <AppLoop />
+              {isSignedIn && (
+                <p className="mt-3 text-xs text-ink-muted">
+                  Signed in as{' '}
+                  <strong className="font-semibold text-ink">{userDisplayName || 'Member'}</strong>
+                </p>
+              )}
+
+              <ul className="flex flex-wrap justify-center gap-x-5 gap-y-2 mt-8 text-sm font-medium text-ink-secondary">
+                {TRUST_POINTS.slice(0, 3).map((point) => (
+                  <li key={point.title} className="inline-flex items-center gap-2">
+                    <span className="grid place-items-center w-6 h-6 rounded-full bg-accent-soft">
+                      <point.icon className="w-3.5 h-3.5 text-accent" aria-hidden="true" />
+                    </span>
+                    {point.title}
+                  </li>
+                ))}
+              </ul>
+            </div>
+
+            {/* How it works – one connected handoff, not two walls */}
+            <div className="relative z-10 max-w-[900px] mx-auto px-6 pb-10">
+              <div className="rounded-3xl bg-glass backdrop-blur-2xl border border-white/90 dark:border-white/10 p-6 sm:p-8">
+                <h2 className="font-display text-xl sm:text-2xl font-extrabold tracking-tight text-ink text-center mb-8">One loop, three steps</h2>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-6 sm:gap-4 relative">
+                  {/* Connecting line (desktop) */}
+                  <div className="hidden sm:block absolute top-8 left-[16.7%] right-[16.7%] h-px bg-line-strong" aria-hidden="true" />
+                  {[
+                    {
+                      num: 1,
+                      title: 'Post',
+                      detail: 'Checkout sync or home clean request — date, town, your rate.',
+                    },
+                    {
+                      num: 2,
+                      title: 'Match',
+                      detail: 'A local cleaner claims it with upfront pay. Backup queue if needed.',
+                    },
+                    {
+                      num: 3,
+                      title: 'Finish',
+                      detail: `Door code unlocks after hire. Stripe pays out — cleaners keep ${cleanerKeepPct}%.`,
+                    },
+                  ].map((step) => (
+                    <div key={step.num} className="relative text-center space-y-3">
+                      <span className="relative z-10 inline-grid place-items-center w-10 h-10 rounded-full bg-accent text-white text-base font-bold shadow-md">
+                        {step.num}
+                      </span>
+                      <b className="block font-display text-lg font-extrabold text-ink">{step.title}</b>
+                      <p className="text-sm text-ink-secondary leading-snug max-w-[260px] mx-auto">{step.detail}</p>
+                    </div>
+                  ))}
+                </div>
+              </div>
             </div>
           </section>
 
           <LiveNumbersRow />
 
-          <NearbyLook onStartHost={() => startAs('host')} onStartCleaner={() => startAs('cleaner')} />
+          <Suspense fallback={null}>
+            <NearbyLook onStartHost={() => startAs('host')} onStartCleaner={() => startAs('cleaner')} />
+          </Suspense>
 
-          {/* What the app does, a few words each. Every tile is a working feature. */}
-          <section aria-label="What LINX does" className="max-w-[1100px] mx-auto px-6 pb-8 space-y-4">
-            <ul className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+          {/* Compact integration badges — single row, no duplication with workspace */}
+          <section aria-label="Integrations" className="max-w-[1100px] mx-auto px-6 pb-6">
+            <div className="flex flex-wrap justify-center gap-2">
               {FEATURE_TILES.map((tile) => (
-                <li key={tile.title} className="rounded-[22px] p-4 sm:p-5 bg-glass backdrop-blur-2xl border border-white/90 dark:border-white/10">
-                  <tile.icon className="w-5 h-5 text-accent" aria-hidden="true" />
-                  <b className="mt-2 block font-display text-lg font-extrabold tracking-tight text-ink">{tile.title}</b>
-                  <span className="block text-sm text-ink-secondary leading-snug">{tile.line}</span>
-                </li>
-              ))}
-            </ul>
-            <p className="flex flex-wrap items-center justify-center gap-2 text-xs text-ink-muted">
-              <span className="font-semibold">Works with</span>
-              {['Airbnb calendar', 'Google Calendar', 'Stripe payments', 'Text alerts'].map((name) => (
-                <span key={name} className="rounded-full border border-line bg-surface-solid/60 px-3 py-1 font-medium text-ink-secondary">
-                  {name}
+                <span key={tile.title} className="inline-flex items-center gap-1.5 rounded-full border border-line bg-surface-solid/60 px-3 py-1.5 text-xs font-medium text-ink-muted">
+                  <tile.icon className="w-3.5 h-3.5 text-accent" aria-hidden="true" />
+                  {tile.pill}
                 </span>
               ))}
-            </p>
+            </div>
           </section>
+
+          {/* Unified workspace preview — interactive toggle */}
+          <WorkspacePreview onAskLinx={() => startAs('host')} />
+
+          <Suspense fallback={null}>
+            <SocialProof />
+          </Suspense>
 
           {/* Two doors: everything else lives on its own page */}
           <section aria-label="Learn more" className="max-w-[860px] mx-auto px-6 pt-2 pb-10 grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -511,6 +656,28 @@ export function LandingOverview({
           <p className="text-[15px] text-ink-secondary">
             A flat fee per booking or an optional monthly plan, and no hidden agency markups.
           </p>
+          <div className="text-sm text-ink-secondary space-y-1 mx-auto max-w-md">
+            <p><strong className="text-ink">Homeowners:</strong> ${FIELD_LIMITS.residentialPerJobFee}/booking, or ${FIELD_LIMITS.residentialHomePassMonthly}/mo for unlimited</p>
+            <p><strong className="text-ink">STR hosts:</strong> ${FIELD_LIMITS.strMonthlyFeePerProperty}/property/mo, $0 per booking</p>
+            <p><strong className="text-ink">Cleaners:</strong> Keep {100 - FIELD_LIMITS.flatCleanerFeePct}% of every job. 100% of tips.</p>
+          </div>
+          <div role="group" aria-label="Filter pricing by audience" className="flex items-center justify-center gap-1 rounded-full bg-surface-subtle p-1 w-fit mx-auto">
+            {(['all', 'host', 'cleaner'] as const).map((v) => (
+              <button
+                key={v}
+                type="button"
+                aria-pressed={pricingAudience === v}
+                onClick={() => setPricingAudience(v)}
+                className={`px-4 py-1.5 text-sm font-medium rounded-full transition-colors cursor-pointer ${
+                  pricingAudience === v
+                    ? 'bg-white text-ink shadow-sm'
+                    : 'text-ink-muted hover:text-ink'
+                }`}
+              >
+                {v === 'all' ? 'Everyone' : v === 'host' ? 'Hosts' : 'Cleaners'}
+              </button>
+            ))}
+          </div>
         </div>
 
         <div
@@ -526,24 +693,76 @@ export function LandingOverview({
             <div className="space-y-5">
               <div className="space-y-2">
                 <p className="inline-flex rounded-full bg-accent-soft px-3 py-1 text-xs font-semibold text-accent">Homeowners</p>
-                <p className="text-sm text-ink-muted">Pay per booking, no subscription.</p>
+                <div className="flex rounded-full border border-line bg-surface-muted p-0.5 text-xs font-semibold">
+                  <button
+                    type="button"
+                    onClick={() => setHomePassMode('per_booking')}
+                    className={`flex-1 rounded-full px-3 py-1.5 transition-colors cursor-pointer ${
+                      homePassMode === 'per_booking'
+                        ? 'bg-surface-solid text-ink shadow-sm'
+                        : 'text-ink-muted hover:text-ink'
+                    }`}
+                  >
+                    Pay per clean
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setHomePassMode('home_pass')}
+                    className={`flex-1 rounded-full px-3 py-1.5 transition-colors cursor-pointer ${
+                      homePassMode === 'home_pass'
+                        ? 'bg-accent text-white shadow-sm'
+                        : 'text-ink-muted hover:text-ink'
+                    }`}
+                  >
+                    Home Pass
+                  </button>
+                </div>
               </div>
-              <p className="linx-kpi text-5xl font-semibold text-ink">
-                ${FIELD_LIMITS.residentialPerJobFee}
-                <span className="font-sans text-sm font-medium tracking-normal text-ink-muted">
-                  {' '}flat / booking
-                </span>
-              </p>
-              <ul className="flex flex-wrap gap-2 text-sm text-ink-secondary border-t border-line-soft pt-5">
-                <li className="inline-flex items-center gap-1.5 rounded-full bg-surface-subtle/70 px-3 py-1.5">
-                  <Check className="w-4 h-4 text-accent shrink-0" aria-hidden="true" />
-                  <span>Any size clean</span>
-                </li>
-                <li className="inline-flex items-center gap-1.5 rounded-full bg-surface-subtle/70 px-3 py-1.5">
-                  <Check className="w-4 h-4 text-accent shrink-0" aria-hidden="true" />
-                  <span>${FIELD_LIMITS.residentialHomePassMonthly}/mo Home Pass option</span>
-                </li>
-              </ul>
+              {homePassMode === 'per_booking' ? (
+                <>
+                  <p className="text-sm text-ink-muted">Pay per booking, no subscription.</p>
+                  <p className="linx-kpi text-5xl font-semibold text-ink">
+                    ${FIELD_LIMITS.residentialPerJobFee}
+                    <span className="font-sans text-sm font-medium tracking-normal text-ink-muted">
+                      {' '}flat / booking
+                    </span>
+                  </p>
+                  <ul className="flex flex-wrap gap-2 text-sm text-ink-secondary border-t border-line-soft pt-5">
+                    <li className="inline-flex items-center gap-1.5 rounded-full bg-surface-subtle/70 px-3 py-1.5">
+                      <Check className="w-4 h-4 text-accent shrink-0" aria-hidden="true" />
+                      <span>Any size clean</span>
+                    </li>
+                    <li className="inline-flex items-center gap-1.5 rounded-full bg-surface-subtle/70 px-3 py-1.5">
+                      <Check className="w-4 h-4 text-accent shrink-0" aria-hidden="true" />
+                      <span>No commitment</span>
+                    </li>
+                  </ul>
+                </>
+              ) : (
+                <>
+                  <p className="text-sm text-ink-muted">Unlimited $0-fee bookings, one monthly price.</p>
+                  <p className="linx-kpi text-5xl font-semibold text-ink">
+                    ${FIELD_LIMITS.residentialHomePassMonthly}
+                    <span className="font-sans text-sm font-medium tracking-normal text-ink-muted">
+                      {' '}/ month
+                    </span>
+                  </p>
+                  <ul className="flex flex-wrap gap-2 text-sm text-ink-secondary border-t border-line-soft pt-5">
+                    <li className="inline-flex items-center gap-1.5 rounded-full bg-surface-subtle/70 px-3 py-1.5">
+                      <Check className="w-4 h-4 text-accent shrink-0" aria-hidden="true" />
+                      <span>$0 booking fees</span>
+                    </li>
+                    <li className="inline-flex items-center gap-1.5 rounded-full bg-surface-subtle/70 px-3 py-1.5">
+                      <Check className="w-4 h-4 text-accent shrink-0" aria-hidden="true" />
+                      <span>Best for weekly or biweekly</span>
+                    </li>
+                    <li className="inline-flex items-center gap-1.5 rounded-full bg-surface-subtle/70 px-3 py-1.5">
+                      <Check className="w-4 h-4 text-accent shrink-0" aria-hidden="true" />
+                      <span>Cancel anytime</span>
+                    </li>
+                  </ul>
+                </>
+              )}
             </div>
             <button
               type="button"
@@ -554,7 +773,7 @@ export function LandingOverview({
               }
               className="w-full py-3 text-sm font-semibold text-ink bg-surface-solid border border-line hover:bg-cta hover:border-cta hover:text-cta-ink rounded-full transition-colors cursor-pointer"
             >
-              {isSignedIn ? 'Book a Home Clean' : 'Get Started'}
+              {isSignedIn ? 'Book a Home Clean' : 'Find a Cleaner'}
             </button>
           </div>
           )}
@@ -604,7 +823,7 @@ export function LandingOverview({
               }
               className="relative w-full py-3 text-sm font-semibold text-cta-ink bg-cta hover:bg-cta-hover rounded-full transition-colors cursor-pointer"
             >
-              {isSignedIn ? 'Set Up Rental Sync' : 'Get Started'}
+              {isSignedIn ? 'Set Up Rental Sync' : 'List Your Rental'}
             </button>
           </div>
           )}
@@ -628,6 +847,9 @@ export function LandingOverview({
                   {' '}platform fee
                 </span>
               </p>
+              <p className="text-xs text-ink-muted">
+                Most cleaners charge $30–$50/hr. You set your own rate and keep the rest after the platform fee.
+              </p>
               <ul className="flex flex-wrap gap-2 text-sm text-ink-secondary border-t border-line-soft pt-5">
                 <li className="inline-flex items-center gap-1.5 rounded-full bg-surface-subtle/70 px-3 py-1.5">
                   <Check className="w-4 h-4 text-accent shrink-0" aria-hidden="true" />
@@ -636,6 +858,10 @@ export function LandingOverview({
                 <li className="inline-flex items-center gap-1.5 rounded-full bg-surface-subtle/70 px-3 py-1.5">
                   <Check className="w-4 h-4 text-accent shrink-0" aria-hidden="true" />
                   <span>No lead fees</span>
+                </li>
+                <li className="inline-flex items-center gap-1.5 rounded-full bg-surface-subtle/70 px-3 py-1.5">
+                  <Check className="w-4 h-4 text-accent shrink-0" aria-hidden="true" />
+                  <span>Set your own hours</span>
                 </li>
               </ul>
             </div>
@@ -648,16 +874,74 @@ export function LandingOverview({
               }
               className="w-full py-3 text-sm font-semibold text-ink bg-surface-solid border border-line hover:bg-cta hover:border-cta hover:text-cta-ink rounded-full transition-colors cursor-pointer"
             >
-              {isSignedIn ? 'Browse Open Jobs' : 'Get Started'}
+              {isSignedIn ? 'Browse Open Jobs' : 'Join as a Cleaner'}
             </button>
           </div>
           )}
         </div>
 
-        <QuickQuote role="host" onStart={() => startAs('host')} />
+        {/* Fee comparison + payout timing */}
+        <div className="max-w-[860px] mx-auto mt-6 rounded-3xl bg-glass backdrop-blur-2xl border border-white/90 dark:border-white/10 p-6 sm:p-8 space-y-5">
+          <h3 className="font-display text-lg font-extrabold text-ink">How fees work</h3>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
+            <div className="space-y-2">
+              <p className="font-semibold text-ink">Short-term rental turnovers</p>
+              <p className="text-ink-secondary">Subscribe at ${FIELD_LIMITS.strMonthlyFeePerProperty}/property/month — then every turnover booking is $0 in fees. Best if you have recurring checkouts.</p>
+            </div>
+            <div className="space-y-2">
+              <p className="font-semibold text-ink">Home cleans (one-time)</p>
+              <p className="text-ink-secondary">No subscription required. Pay a flat ${FIELD_LIMITS.residentialPerJobFee} per booking, or save with the ${FIELD_LIMITS.residentialHomePassMonthly}/month Home Pass for unlimited bookings.</p>
+            </div>
+          </div>
+          <div className="border-t border-line-soft pt-4 space-y-2 text-sm">
+            <p className="font-semibold text-ink">Cleaner payouts</p>
+            <p className="text-ink-secondary">
+              Cleaners keep {100 - FIELD_LIMITS.flatCleanerFeePct}% of every job. Stripe pays out within 2 business days after the clean is marked done — no invoicing, no chasing payments.
+            </p>
+          </div>
+        </div>
+
+        {/* How LINX compares */}
+        <div className="max-w-[860px] mx-auto mt-6 rounded-3xl bg-glass backdrop-blur-2xl border border-white/90 dark:border-white/10 p-6 sm:p-8 space-y-5">
+          <h3 className="font-display text-lg font-extrabold text-ink">How LINX compares</h3>
+          <div className="overflow-x-auto -mx-2">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="border-b border-line-soft">
+                  <th className="text-left py-2 px-2 font-medium text-ink-muted">&nbsp;</th>
+                  <th className="text-center py-2 px-2 font-bold text-accent">LINX</th>
+                  <th className="text-center py-2 px-2 font-medium text-ink-muted">Traditional agencies</th>
+                  <th className="text-center py-2 px-2 font-medium text-ink-muted">Other platforms</th>
+                </tr>
+              </thead>
+              <tbody className="text-ink-secondary">
+                {[
+                  ['Home booking fee', `$${FIELD_LIMITS.residentialPerJobFee} flat`, 'Typically 20–30% markup', 'Typically $15–25/booking'],
+                  ['STR subscription', `$${FIELD_LIMITS.strMonthlyFeePerProperty}/property/mo`, 'Often $100+/month', 'Typically $29–49/property'],
+                  ['Cleaner fee', `${FIELD_LIMITS.flatCleanerFeePct}%`, 'Often 40–50%', 'Typically 20–30%'],
+                  ['Calendar sync', 'Included', 'Usually extra', 'Some plans'],
+                  ['ID verification', 'Included', 'Varies', 'Varies'],
+                ].map(([label, linx, trad, other]) => (
+                  <tr key={label} className="border-b border-line-soft/50">
+                    <td className="py-2.5 px-2 font-medium text-ink">{label}</td>
+                    <td className="py-2.5 px-2 text-center font-semibold text-accent">{linx}</td>
+                    <td className="py-2.5 px-2 text-center">{trad}</td>
+                    <td className="py-2.5 px-2 text-center">{other}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <Suspense fallback={null}>
+          <QuickQuote role="host" onStart={() => startAs('host')} />
+        </Suspense>
       </section>
 
-      <FaqSection />
+      <Suspense fallback={null}>
+        <FaqSection />
+      </Suspense>
         </>
       )}
       </main>
@@ -672,12 +956,12 @@ export function LandingOverview({
                 <span className="linx-wordmark text-lg font-semibold text-ink">LINX</span>
               </a>
               <p className="text-ink-muted max-w-xs leading-relaxed">
-                The cleaning marketplace for homes and short-term rentals, in any US town.
+                The cleaning marketplace for homes and short-term rentals across New England.
               </p>
               <p className="text-ink-muted">
                 Questions?{' '}
                 <a
-                  href="mailto:msmall2691@gmail.com"
+                  href="mailto:linx@mlinx.studio"
                   className="text-ink font-medium hover:text-accent transition-colors"
                 >
                   Email us
@@ -800,20 +1084,11 @@ export function LandingOverview({
 
           <div className="mt-10 pt-6 border-t border-line flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs text-ink-muted">
             <p>© {new Date().getFullYear()} LINX. Made in Maine.</p>
-            {!isSignedIn && (
-              <button
-                type="button"
-                onClick={() => onOpenAuthModal('signup')}
-                className="text-ink font-semibold hover:text-accent transition-colors cursor-pointer"
-              >
-                Create an account
-              </button>
-            )}
           </div>
         </div>
       </footer>
 
-      {/* Phones only: one Get started button that stays at the bottom after the hero */}
+      {/* Phones only: dual CTA bar for both audiences */}
       <div
         className={`sm:hidden fixed inset-x-0 bottom-0 z-30 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] bg-glass backdrop-blur-2xl border-t border-line-soft transition-transform duration-300 motion-reduce:transition-none ${
           showPhoneBar && !mobileMenuOpen ? 'translate-y-0' : 'translate-y-full'
@@ -821,14 +1096,22 @@ export function LandingOverview({
         aria-hidden={!showPhoneBar || mobileMenuOpen}
         inert={!showPhoneBar || mobileMenuOpen ? true : undefined}
       >
-        <button
-          type="button"
-          onClick={() => startAs('host')}
-          className="w-full inline-flex items-center justify-center gap-2 min-h-12 rounded-full bg-cta text-cta-ink text-sm font-semibold linx-cta-glow active:scale-[0.98] transition-transform cursor-pointer"
-        >
-          {isSignedIn ? 'Find a cleaner' : 'I need a cleaner'}
-          <ArrowRight className="w-4 h-4" aria-hidden="true" />
-        </button>
+        <div className="flex gap-2">
+          <button
+            type="button"
+            onClick={() => startAs('host')}
+            className="flex-1 inline-flex items-center justify-center gap-1.5 min-h-12 rounded-full bg-cta text-cta-ink text-sm font-semibold linx-cta-glow active:scale-[0.98] transition-transform cursor-pointer"
+          >
+            Post a clean
+          </button>
+          <button
+            type="button"
+            onClick={() => startAs('cleaner')}
+            className="flex-1 inline-flex items-center justify-center gap-1.5 min-h-12 rounded-full bg-surface-solid text-ink text-sm font-semibold border border-line hover:border-accent active:scale-[0.98] transition-all cursor-pointer"
+          >
+            Claim a job
+          </button>
+        </div>
       </div>
 
       {legalModalTab && (

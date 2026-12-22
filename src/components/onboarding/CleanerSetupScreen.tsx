@@ -20,10 +20,11 @@ export function CleanerSetupScreen({
   onDone,
   onSignOut,
 }: CleanerSetupScreenProps) {
+  const [showWelcome, setShowWelcome] = useState(true);
   const [homeTown, setHomeTown] = useState('');
   const [serviceTowns, setServiceTowns] = useState<string[]>([]);
   const [serviceTownDraft, setServiceTownDraft] = useState('');
-  const [hourlyRate, setHourlyRate] = useState<number>(0);
+  const [hourlyRate, setHourlyRate] = useState<number>(35);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -59,6 +60,49 @@ export function CleanerSetupScreen({
       setSaving(false);
     }
   };
+
+  if (showWelcome) {
+    return (
+      <div className="min-h-screen bg-canvas text-ink">
+        <SetupHeader onSignOut={onSignOut} />
+        <div className="max-w-lg mx-auto px-4 py-8 sm:py-12 text-center">
+          <div className="mb-6">
+            <OnboardingProgress persona="cleaner" current={1} />
+          </div>
+          <h1 className="font-display text-3xl sm:text-4xl font-bold tracking-tight text-ink mb-3">
+            Welcome, {displayName.split(' ')[0]}!
+          </h1>
+          <p className="text-base text-ink-secondary mb-8 max-w-sm mx-auto">
+            Let's set up your profile so hosts can find you. Takes about 2 minutes.
+          </p>
+          <div className="soft-card rounded-3xl p-6 text-left space-y-4 mb-8">
+            <h3 className="text-sm font-semibold text-ink-secondary uppercase tracking-wider">What's next</h3>
+            <ol className="space-y-3 text-sm text-ink">
+              <li className="flex items-start gap-3">
+                <span className="shrink-0 w-6 h-6 rounded-full bg-cta/10 text-cta text-xs font-bold flex items-center justify-center">1</span>
+                <span>Add your home town, service area, and rate</span>
+              </li>
+              <li className="flex items-start gap-3">
+                <span className="shrink-0 w-6 h-6 rounded-full bg-surface-muted text-ink-muted text-xs font-bold flex items-center justify-center">2</span>
+                <span>Verify your ID (keeps everyone safe)</span>
+              </li>
+              <li className="flex items-start gap-3">
+                <span className="shrink-0 w-6 h-6 rounded-full bg-surface-muted text-ink-muted text-xs font-bold flex items-center justify-center">3</span>
+                <span>Set up payouts and start claiming jobs</span>
+              </li>
+            </ol>
+          </div>
+          <button
+            type="button"
+            onClick={() => setShowWelcome(false)}
+            className="w-full max-w-xs py-3 rounded-full bg-cta hover:bg-cta-hover text-cta-ink font-semibold text-sm shadow-sm active:scale-[0.98] transition-all cursor-pointer"
+          >
+            Let's go
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-canvas text-ink">
@@ -131,10 +175,19 @@ export function CleanerSetupScreen({
               min={15}
               max={300}
               value={hourlyRate || ''}
-              onChange={(e) => setHourlyRate(Number(e.target.value))}
-              placeholder="45"
-              className="w-full px-3.5 py-2.5 text-base sm:text-sm bg-surface-solid/90 border border-line-strong rounded-xl text-ink"
+              onChange={(e) => {
+                const v = Number(e.target.value);
+                setHourlyRate(v);
+              }}
+              placeholder="35"
+              className={`w-full px-3.5 py-2.5 text-base sm:text-sm bg-surface-solid/90 border rounded-xl text-ink ${
+                hourlyRate > 0 && hourlyRate < 15 ? 'border-danger' : 'border-line-strong'
+              }`}
             />
+            {hourlyRate > 0 && hourlyRate < 15 && (
+              <p className="text-xs text-danger mt-1">Minimum rate is $15/hr.</p>
+            )}
+            <p className="text-xs text-ink-muted mt-1">Most New England cleaners charge $30–$50/hr. You can change this anytime.</p>
           </div>
 
           {error && (

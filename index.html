@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>LINX | Book local cleaners or find cleaning work in New England</title>
+    <title>LINX · Cleaning, connected</title>
     <meta name="description" content="Book independent cleaners directly, or find cleaning work, across New England. ID-checked cleaners, card payments through Stripe, and Airbnb and iCal turnover sync for rental hosts." />
     <link rel="canonical" href="%LINX_SITE_URL%/" />
     <meta name="theme-color" content="#F4F2EE" />
@@ -46,12 +46,23 @@
             "name": "LINX",
             "url": "%LINX_SITE_URL%/",
             "publisher": { "@id": "%LINX_SITE_URL%/#org" }
+          },
+          {
+            "@type": "Service",
+            "@id": "%LINX_SITE_URL%/#service",
+            "name": "LINX Cleaning Marketplace",
+            "description": "Marketplace connecting hosts and homeowners with ID-verified independent cleaners across New England.",
+            "provider": { "@id": "%LINX_SITE_URL%/#org" },
+            "serviceType": "Cleaning Service Marketplace",
+            "areaServed": ["Maine", "New Hampshire", "Vermont", "Massachusetts", "Rhode Island", "Connecticut"]
           }
         ]
       }
     </script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="dns-prefetch" href="https://firebaseinstallations.googleapis.com" />
+    <link rel="dns-prefetch" href="https://identitytoolkit.googleapis.com" />
     <link
       href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Urbanist:wght@500;600;700;800&display=swap"
       rel="stylesheet"

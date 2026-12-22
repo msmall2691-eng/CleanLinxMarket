@@ -532,30 +532,6 @@ class InMemoryMarketplaceAdapter implements MarketplaceAdapter {
     });
   }
 
-  async commitSendTip(params: {
-    jobId: string;
-    hostId: string;
-    tipAmount: number;
-    tipNote: string;
-    tippedAt: string;
-    ledgerEntry: Omit<LedgerEntry, 'id' | 'createdAt'>;
-  }): Promise<void> {
-    if (this.ledgerEntries.has(params.ledgerEntry.entryId)) {
-      throw new InstantBookingError(409, 'DUPLICATE_TIP', 'Tip already recorded.');
-    }
-    const job = this.jobs.get(params.jobId)!;
-    this.jobs.set(params.jobId, {
-      ...job,
-      tipAmount: params.tipAmount,
-      tipNote: params.tipNote,
-      tippedAt: params.tippedAt,
-    });
-    this.ledgerEntries.set(params.ledgerEntry.entryId, {
-      id: params.ledgerEntry.entryId,
-      ...params.ledgerEntry,
-    });
-  }
-
   async commitCleanerReview(params: {
     reviewId: string;
     reviewDoc: Omit<CleanerReview, 'id' | 'createdAt'>;
@@ -669,16 +645,16 @@ describe('Phase 2.5 Restricted CORS & OIDC Expiration Endpoint', () => {
       marketplaceAdapter: adapter,
       createExpirationAdapter: () => expAdapter,
       schedulerOidcAudience: 'https://linx-api-us-east1.run.app',
-      schedulerServiceAccountEmail: 'linx-scheduler@northern-dialect-p8spf.iam.gserviceaccount.com',
+      schedulerServiceAccountEmail: 'linx-scheduler@linx-marketplace.iam.gserviceaccount.com',
       verifySchedulerOidc: async ({ bearerToken, expectedAudience, expectedServiceAccountEmail }) => {
         oidcCalls += 1;
         if (
           bearerToken === 'valid_oidc_jwt' &&
           expectedAudience === 'https://linx-api-us-east1.run.app' &&
-          expectedServiceAccountEmail === 'linx-scheduler@northern-dialect-p8spf.iam.gserviceaccount.com'
+          expectedServiceAccountEmail === 'linx-scheduler@linx-marketplace.iam.gserviceaccount.com'
         ) {
           return {
-            email: 'linx-scheduler@northern-dialect-p8spf.iam.gserviceaccount.com',
+            email: 'linx-scheduler@linx-marketplace.iam.gserviceaccount.com',
             subject: 'sub_scheduler',
             audience: expectedAudience,
           };

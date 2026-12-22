@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { BrowserRouter, useLocation, useNavigate } from 'react-router-dom';
 import {
   AuthProvider,
   useAuth,
@@ -14,6 +15,7 @@ import { isCleanerAccountRole } from './types/linx';
 import { trackFunnel } from './lib/analytics';
 import { isChunkLoadError, reloadOnceForNewVersion } from './lib/chunkReload';
 import { LinxMark } from './components/brand/LinxMark';
+import { parseWorkspacePath, workspaceRootPath, type WorkspaceRole } from './lib/workspaceRoutes';
 
 // The workspace (and Google Maps) is a separate download, so the landing page opens faster.
 const loadWorkspace = () =>
@@ -39,6 +41,8 @@ function LinxAppShell() {
   const {
     user,
     authReady,
+    redirectSignInOutcome,
+    clearRedirectSignInOutcome,
     userAccount,
     needsRoleMigration,
     signingIn,
@@ -53,8 +57,33 @@ function LinxAppShell() {
     logout,
   } = useAuth();
 
-  const [inWorkspace, setInWorkspace] = useState(false);
-  const [selectedPersona, setSelectedPersona] = useState<WorkspacePersona>('str_host');
+  const location = useLocation();
+  const navigate = useNavigate();
+  // The address bar decides between the public site and the workspace: `/host/*` and
+  // `/cleaner/*` are the two workspaces, everything else is a landing page.
+  const routeRole = parseWorkspacePath(location.pathname)?.role ?? null;
+  const accountRole: WorkspaceRole | null = userAccount
+    ? isCleanerAccountRole(userAccount.role)
+      ? 'cleaner'
+      : 'host'
+    : null;
+  const inWorkspace = routeRole !== null && Boolean(user && userAccount);
+
+  // Open a role's workspace, keeping any Stripe return flags (?payment=, ?billing=…)
+  // so the workspace can read them.
+  const goToWorkspace = (role: WorkspaceRole, replace = false) => {
+    const pathname = workspaceRootPath(role);
+    if (location.pathname === pathname && !location.search) return;
+    navigate({ pathname, search: location.search }, { replace });
+  };
+  const goHome = () => {
+    navigate('/');
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  };
+
+  const [selectedPersona, setSelectedPersona] = useState<WorkspacePersona>(
+    routeRole === 'cleaner' ? 'cleaner' : 'str_host'
+  );
   const [launchIntent, setLaunchIntent] = useState<{
     action: WorkspaceLaunchAction;
     nonce: number;
@@ -79,6 +108,24 @@ function LinxAppShell() {
   useEffect(() => {
     if (user) void loadWorkspace();
   }, [user]);
+
+  // A signed-in account on the other role's path is sent to its own workspace.
+  useEffect(() => {
+    if (!authReady || !routeRole || !accountRole || routeRole === accountRole) return;
+    navigate({ pathname: workspaceRootPath(accountRole), search: location.search }, { replace: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [authReady, routeRole, accountRole]);
+
+  // Signed out on `/host` or `/cleaner`: show the landing page with sign-in for that
+  // role already open, once per visit.
+  const roleGateShownRef = useRef(false);
+  useEffect(() => {
+    if (!authReady || user || !routeRole || roleGateShownRef.current) return;
+    roleGateShownRef.current = true;
+    const role: WorkspacePersona = routeRole === 'cleaner' ? 'cleaner' : 'str_host';
+    setSelectedPersona(role);
+    setAuthModal({ open: true, mode: 'signin', role });
+  }, [authReady, user, routeRole]);
 
   // Coming back from Stripe (card payment, tip or plan) in the same tab lands on "/" with
   // ?payment=, ?tip= or ?billing=. Reopen the signed-in workspace so the job view (and its
@@ -106,6 +153,30 @@ function LinxAppShell() {
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [authReady, user, userAccount]);
+
+  // Back from a Google redirect sign-in (popup was blocked, typical on phones): finish the
+  // same way the popup path does — open the workspace, or the sign-up form for a new account.
+  useEffect(() => {
+    if (!redirectSignInOutcome) return;
+    if (redirectSignInOutcome.kind === 'needs_signup') {
+      clearRedirectSignInOutcome();
+      setAuthModal({
+        open: true,
+        mode: 'signup',
+        role: redirectSignInOutcome.preferredHostType || selectedPersona,
+      });
+      return;
+    }
+    if (!user || !userAccount) return;
+    clearRedirectSignInOutcome();
+    const persona: WorkspacePersona = isCleanerAccountRole(redirectSignInOutcome.role)
+      ? 'cleaner'
+      : redirectSignInOutcome.hostType || 'residential';
+    if (redirectSignInOutcome.flow === 'signup') trackFunnel('signup_completed', persona);
+    setAuthModal((prev) => ({ ...prev, open: false }));
+    void handleOpenPersona(persona);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [redirectSignInOutcome, user, userAccount]);
 
   // Count one landing page view per visit for signed-out visitors (no cookies or IDs).
   useEffect(() => {
@@ -144,6 +215,7 @@ function LinxAppShell() {
           action: action === 'ledger' ? 'ledger' : 'default',
           nonce: prev.nonce + 1,
         }));
+        goToWorkspace('cleaner');
       } else {
         const customerPersona: WorkspacePersona =
           persona === 'residential' || persona === 'str_host'
@@ -152,14 +224,34 @@ function LinxAppShell() {
         setSelectedPersona(customerPersona);
         setLaunchIntent((prev) => ({ action, nonce: prev.nonce + 1 }));
         // Host type changes are handled in account settings, not on persona open
+        goToWorkspace('host');
       }
     } else {
       setSelectedPersona(persona);
       setLaunchIntent((prev) => ({ action, nonce: prev.nonce + 1 }));
+      goToWorkspace(persona === 'cleaner' ? 'cleaner' : 'host');
     }
-    setInWorkspace(true);
     window.scrollTo({ top: 0, behavior: 'instant' });
   };
+
+  const openWorkspaceForPersona = (persona: WorkspacePersona) => {
+    setSelectedPersona(persona);
+    setAuthModal((prev) => ({ ...prev, open: false }));
+    goToWorkspace(persona === 'cleaner' ? 'cleaner' : 'host');
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  };
+
+  // Sign-in resolves before this component sees the loaded account, so the workspace
+  // opens from an effect once `userAccount` is in.
+  const openAfterAuthRef = useRef(false);
+  useEffect(() => {
+    if (!openAfterAuthRef.current || !user || !userAccount) return;
+    openAfterAuthRef.current = false;
+    openWorkspaceForPersona(
+      isCleanerAccountRole(userAccount.role) ? 'cleaner' : userAccount.hostType || selectedPersona
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user, userAccount]);
 
   const handleSignUpSubmit = async (options: SignUpWithGoogleOptions) => {
     const signupPath: WorkspacePersona = options.role === 'cleaner' ? 'cleaner' : options.hostType;
@@ -167,12 +259,7 @@ function LinxAppShell() {
     const ok = await signUpWithGoogle(options);
     if (ok) {
       trackFunnel('signup_completed', signupPath);
-      const targetPersona: WorkspacePersona =
-        options.role === 'cleaner' ? 'cleaner' : options.hostType;
-      setSelectedPersona(targetPersona);
-      setAuthModal((prev) => ({ ...prev, open: false }));
-      setInWorkspace(true);
-      window.scrollTo({ top: 0, behavior: 'instant' });
+      openWorkspaceForPersona(options.role === 'cleaner' ? 'cleaner' : options.hostType);
     }
   };
 
@@ -184,8 +271,7 @@ function LinxAppShell() {
     }
     if (result) {
       setAuthModal((prev) => ({ ...prev, open: false }));
-      setInWorkspace(true);
-      window.scrollTo({ top: 0, behavior: 'instant' });
+      openAfterAuthRef.current = true;
     }
   };
 
@@ -193,8 +279,7 @@ function LinxAppShell() {
     const ok = await retrySessionVerification();
     if (ok) {
       setAuthModal((prev) => ({ ...prev, open: false }));
-      setInWorkspace(true);
-      window.scrollTo({ top: 0, behavior: 'instant' });
+      openAfterAuthRef.current = true;
     }
   };
 
@@ -224,15 +309,13 @@ function LinxAppShell() {
           email={user.email || userAccount.email}
           onConfirmRole={async (targetRole) => {
             await completeLegacyRoleMigration(targetRole);
-            setSelectedPersona(
+            openWorkspaceForPersona(
               targetRole === 'cleaner' ? 'cleaner' : userAccount.hostType || 'residential'
             );
-            setInWorkspace(true);
-            window.scrollTo({ top: 0, behavior: 'instant' });
           }}
           onSignOut={async () => {
             await logout();
-            setInWorkspace(false);
+            goHome();
           }}
         />
       </div>
@@ -247,10 +330,7 @@ function LinxAppShell() {
             initialPersona={selectedPersona}
             launchAction={launchIntent.action}
             launchNonce={launchIntent.nonce}
-            onReturnHome={() => {
-              setInWorkspace(false);
-              window.scrollTo({ top: 0, behavior: 'instant' });
-            }}
+            onReturnHome={goHome}
             onOpenAuthModal={handleOpenAuthModal}
           />
         </Suspense>
@@ -282,6 +362,31 @@ function LinxAppShell() {
           onRetrySessionVerification={handleRetrySessionVerification}
           onSignOutAndRetry={signOutAndResetAuth}
         />
+      )}
+
+      {/* Full-screen loading overlay during Google auth — behind modal but covers blank flash */}
+      {signingIn && (
+        <div className="fixed inset-0 z-40 bg-canvas flex items-center justify-center">
+          <div className="text-center space-y-4">
+            <div className="w-14 h-14 rounded-2xl bg-cta text-cta-ink linx-wordmark font-semibold text-3xl flex items-center justify-center mx-auto shadow-md">
+              L
+            </div>
+            <div className="space-y-2">
+              <p className="linx-wordmark text-xl font-semibold text-ink">
+                Linx
+              </p>
+              <div className="flex items-center justify-center gap-2">
+                <svg className="animate-spin w-4 h-4 text-accent" viewBox="0 0 24 24" fill="none">
+                  <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="3" />
+                  <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
+                </svg>
+                <p className="text-sm text-ink-muted">
+                  Connecting to Google...
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
       )}
     </>
   );
@@ -315,7 +420,9 @@ export default function App() {
           </div>
         )}
         <AuthProvider>
-          <LinxAppShell />
+          <BrowserRouter>
+            <LinxAppShell />
+          </BrowserRouter>
         </AuthProvider>
       </ErrorBoundary>
     </ThemeProvider>

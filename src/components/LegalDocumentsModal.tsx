@@ -192,7 +192,16 @@ export function LegalDocumentsModal({
                 0%-fee tips.
               </p>
 
-              <h3 className="text-sm font-bold text-ink">3. Verification &amp; Insurance</h3>
+              <h3 className="text-sm font-bold text-ink">3. Property Damage &amp; Liability</h3>
+              <p>
+                Accidental property damage during a cleaning job should be reported immediately
+                through job messaging. Cleaners who carry general liability insurance or bonding
+                may file a claim through their own coverage. LINX facilitates communication
+                between both parties but does not provide insurance or assume liability for
+                damages. Hosts are encouraged to document property condition before each clean.
+              </p>
+
+              <h3 className="text-sm font-bold text-ink">4. Verification &amp; Insurance</h3>
               <p>
                 Cleaners may submit government ID, background screening references, and general
                 liability insurance or bonding certificates for manual review by LINX Operations.
@@ -226,7 +235,16 @@ export function LegalDocumentsModal({
                 payment method.
               </p>
 
-              <h3 className="text-sm font-bold text-ink">4. Subscriptions</h3>
+              <h3 className="text-sm font-bold text-ink">4. Cleaner No-Shows</h3>
+              <p>
+                If a confirmed cleaner does not arrive within the scheduled service window
+                and has not communicated a delay, the booking is marked as a no-show. The host
+                is not charged, and the job is automatically re-opened so available cleaners
+                in the area can claim it. Repeated no-shows may result in account review and
+                removal from the platform.
+              </p>
+
+              <h3 className="text-sm font-bold text-ink">5. Subscriptions</h3>
               <p>
                 STR Pro and Home Pass subscriptions renew monthly and can be updated or canceled at
                 any time through the Stripe Billing Portal in the Payments tab. Access continues

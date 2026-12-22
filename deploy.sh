@@ -4,9 +4,12 @@ set -euo pipefail
 # ===========================================================================
 # LINX Marketplace — Cloud Run Deployment Script
 #
+# NOTE: Production now runs on Railway (auto-deploys from main). Use this
+# script only for Firestore rules/indexes and Cloud Scheduler on linx-marketplace.
+#
 # Prerequisites:
 #   1. gcloud CLI authenticated: gcloud auth login
-#   2. Project set: gcloud config set project northern-dialect-p8spf
+#   2. Project set: gcloud config set project linx-marketplace
 #   3. APIs enabled: Cloud Run, Cloud Build, Cloud Scheduler, Firestore,
 #      Secret Manager, Cloud Storage
 #   4. A .env file with all production values (copy from .env.example)
@@ -18,10 +21,10 @@ set -euo pipefail
 #   ./deploy.sh --rules-only  # Just deploy Firestore rules
 # ===========================================================================
 
-PROJECT_ID="${GOOGLE_CLOUD_PROJECT:-northern-dialect-p8spf}"
+PROJECT_ID="${GOOGLE_CLOUD_PROJECT:-linx-marketplace}"
 REGION="${CLOUD_RUN_REGION:-us-east1}"
 SERVICE_NAME="${CLOUD_RUN_SERVICE:-linx-api}"
-FIRESTORE_DB="ai-studio-10a1e06c-0ad4-4b0c-b8e0-bf06efe854e5"
+FIRESTORE_DB="${FIRESTORE_DATABASE_ID:-(default)}"
 SCHEDULER_SA="linx-scheduler@${PROJECT_ID}.iam.gserviceaccount.com"
 
 IMAGE="gcr.io/${PROJECT_ID}/${SERVICE_NAME}"

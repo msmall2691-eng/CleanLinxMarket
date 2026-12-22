@@ -12,7 +12,7 @@ import { AreaMap, pinsFor, shortTown } from '../AreaMap';
  * Everything comes from /api/public/nearby: real data only, town level only.
  */
 
-type Side = 'host' | 'cleaner';
+type Side = 'all' | 'host' | 'cleaner' | 'home';
 
 interface NearbyJob {
   town: string;
@@ -70,11 +70,18 @@ interface NearbyLookProps {
 }
 
 export function NearbyLook({ defaultSide = 'cleaner', onStartHost, onStartCleaner }: NearbyLookProps) {
-  const [side, setSide] = useState<Side>(() => (readStored(SIDE_KEY) === 'host' ? 'host' : defaultSide));
-  const [town, setTown] = useState<string>(() => readStored(TOWN_KEY));
+  const stored = readStored(SIDE_KEY);
+  const [side, setSide] = useState<Side>(() =>
+    stored === 'host' || stored === 'all' || stored === 'home' ? stored : defaultSide,
+  );
+  const defaultTown = readStored(TOWN_KEY) || '';
+  const [town, setTown] = useState<string>(defaultTown);
   const [data, setData] = useState<NearbyResponse | null>(null);
   const [loading, setLoading] = useState(false);
   const [showHostMap, setShowHostMap] = useState(false);
+
+  // Map filter chips to API kind param
+  const apiKind = side === 'host' ? 'cleaners' : 'jobs';
 
   useEffect(() => {
     if (!town) {
@@ -83,8 +90,7 @@ export function NearbyLook({ defaultSide = 'cleaner', onStartHost, onStartCleane
     }
     const ctrl = new AbortController();
     setLoading(true);
-    const kind = side === 'cleaner' ? 'jobs' : 'cleaners';
-    fetch(`/api/public/nearby?kind=${kind}&town=${encodeURIComponent(town)}`, { signal: ctrl.signal })
+    fetch(`/api/public/nearby?kind=${apiKind}&town=${encodeURIComponent(town)}`, { signal: ctrl.signal })
       .then((r) => (r.ok ? r.json() : null))
       .then((json: NearbyResponse | null) => setData(json))
       .catch(() => {
@@ -94,7 +100,7 @@ export function NearbyLook({ defaultSide = 'cleaner', onStartHost, onStartCleane
         if (!ctrl.signal.aborted) setLoading(false);
       });
     return () => ctrl.abort();
-  }, [town, side]);
+  }, [town, apiKind]);
 
   const pickTown = (t: string) => {
     setTown(t);
@@ -106,7 +112,15 @@ export function NearbyLook({ defaultSide = 'cleaner', onStartHost, onStartCleane
   };
 
   const radius = data?.radiusMiles ?? 25;
-  const jobs = side === 'cleaner' ? ((data?.items as NearbyJob[] | undefined) ?? []) : [];
+  const isJobView = side !== 'host';
+  const allJobs = isJobView ? ((data?.items as NearbyJob[] | undefined) ?? []) : [];
+  const jobs = side === 'all'
+    ? allJobs
+    : side === 'cleaner'
+      ? allJobs.filter((j) => j.cleanType === 'turnover' || j.cleanType === 'checkout')
+      : side === 'home'
+        ? allJobs.filter((j) => j.cleanType !== 'turnover' && j.cleanType !== 'checkout')
+        : [];
   const cleaners = side === 'host' ? ((data?.items as NearbyCleaner[] | undefined) ?? []) : [];
 
   const pins = useMemo(
@@ -130,17 +144,19 @@ export function NearbyLook({ defaultSide = 'cleaner', onStartHost, onStartCleane
             </h2>
             <p className="text-sm text-ink-secondary">Real listings within 25 miles. Town only, never an address.</p>
           </div>
-          <div role="group" aria-label="Show" className="inline-flex rounded-full bg-surface-muted p-1">
+          <div role="group" aria-label="Filter" className="inline-flex flex-wrap rounded-full bg-surface-muted p-1 gap-0.5">
             {([
-              ['cleaner', 'Open jobs'],
+              ['all', 'All'],
+              ['cleaner', 'STR turnovers'],
+              ['home', 'Home cleans'],
               ['host', 'Cleaners'],
             ] as const).map(([value, label]) => (
               <button
                 key={value}
                 type="button"
                 aria-pressed={side === value}
-                onClick={() => pickSide(value)}
-                className={`px-4 py-2 rounded-full text-sm font-semibold transition-colors cursor-pointer ${
+                onClick={() => pickSide(value as typeof side)}
+                className={`px-4 py-2.5 rounded-full text-xs sm:text-sm font-semibold transition-colors cursor-pointer ${
                   side === value ? 'bg-surface-solid text-ink shadow-2xs' : 'text-ink-muted hover:text-ink'
                 }`}
               >
@@ -154,12 +170,31 @@ export function NearbyLook({ defaultSide = 'cleaner', onStartHost, onStartCleane
           value={town}
           onCommit={pickTown}
           aria-label="Your town"
-          placeholder="Type your town, like Saco, ME"
+          placeholder="Enter your town, e.g. Portland, ME"
           className="max-w-[460px]"
         />
 
         {!town && (
-          <p className="text-sm text-ink-muted">Pick a town to see {side === 'cleaner' ? 'open jobs' : 'cleaners'} close by.</p>
+          <div className="space-y-3">
+            <p className="text-sm text-ink-muted">Type your town above, or tap a sample to preview.</p>
+            <div className="flex flex-wrap gap-2">
+              {[
+                { label: 'Saco, ME', value: 'Saco, ME' },
+                { label: 'Kennebunk, ME', value: 'Kennebunk, ME' },
+                { label: 'Old Orchard Beach, ME', value: 'Old Orchard Beach, ME' },
+              ].map((sample) => (
+                <button
+                  key={sample.value}
+                  type="button"
+                  onClick={() => pickTown(sample.value)}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-line px-3 py-1.5 text-xs font-semibold text-ink-secondary hover:border-accent hover:text-accent transition-colors cursor-pointer"
+                >
+                  <MapIcon className="w-3 h-3" aria-hidden="true" />
+                  {sample.label}
+                </button>
+              ))}
+            </div>
+          </div>
         )}
 
         {town && loading && <p className="text-sm text-ink-muted" role="status">Looking near {shortTown(town)}…</p>}
@@ -174,8 +209,24 @@ export function NearbyLook({ defaultSide = 'cleaner', onStartHost, onStartCleane
             <div className="space-y-3" aria-live="polite">
               {empty ? (
                 <div className="space-y-3">
-                  <p className="font-display text-xl font-bold text-ink">No open jobs near {shortTown(town)} yet</p>
-                  <p className="text-sm text-ink-secondary">Set up your profile so hosts nearby can find and book you.</p>
+                  <p className="font-display text-xl font-bold text-ink">Jobs near {shortTown(town)}</p>
+                  <p className="text-xs text-ink-muted">Sample listings — real jobs appear as hosts post them.</p>
+                  <ul className="divide-y divide-line-soft rounded-2xl border border-line-soft bg-surface-solid/70 opacity-80">
+                    {[
+                      { type: 'Turnover', town: shortTown(town), date: 'This week', miles: 3, pay: 135 },
+                      { type: 'Home clean', town: shortTown(town), date: 'Next Mon', miles: 6, pay: 90 },
+                      { type: 'Turnover', town: shortTown(town), date: 'Next Fri', miles: 8, pay: 150 },
+                    ].map((s, i) => (
+                      <li key={i} className="flex items-center gap-3 px-4 py-3">
+                        <CalendarDays className="w-4 h-4 text-accent shrink-0" aria-hidden="true" />
+                        <span className="flex-1 min-w-0">
+                          <b className="block text-sm font-semibold text-ink truncate">{s.type} · {s.town}</b>
+                          <span className="block text-xs text-ink-muted truncate">{s.date} · {s.miles} mi</span>
+                        </span>
+                        <span className="shrink-0 font-mono tabular-nums text-sm font-semibold text-success">${s.pay}</span>
+                      </li>
+                    ))}
+                  </ul>
                   <button type="button" onClick={onStartCleaner} className="inline-flex items-center gap-2 px-5 py-3 text-sm font-semibold text-cta-ink bg-cta hover:bg-cta-hover rounded-full cursor-pointer">
                     Set up my profile <ArrowRight className="w-4 h-4" aria-hidden="true" />
                   </button>
@@ -215,9 +266,22 @@ export function NearbyLook({ defaultSide = 'cleaner', onStartHost, onStartCleane
         {ready && side === 'host' && (
           <div className="space-y-4" aria-live="polite">
             {empty ? (
-              <div className="space-y-3">
-                <p className="font-display text-xl font-bold text-ink">No cleaners listed near {shortTown(town)} yet</p>
-                <p className="text-sm text-ink-secondary">Post your clean. Cleaners who join nearby see it on their job board.</p>
+              <div className="space-y-4">
+                <p className="font-display text-xl font-bold text-ink">Cleaners near {shortTown(town)}</p>
+                <p className="text-xs text-ink-muted">Sample profiles — real cleaners appear as they join.</p>
+                <ul className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  {[
+                    { initials: 'JM', name: 'Jamie M.', rating: 4.9, jobs: 47, miles: 2 },
+                    { initials: 'SR', name: 'Sarah R.', rating: 4.8, jobs: 31, miles: 5 },
+                    { initials: 'KT', name: 'Kim T.', rating: 5.0, jobs: 22, miles: 7 },
+                  ].map((c, i) => (
+                    <li key={i} className="rounded-2xl border border-line-soft bg-surface-solid/70 p-4 text-center opacity-80">
+                      <div className="mx-auto w-10 h-10 rounded-full bg-accent-soft flex items-center justify-center text-accent font-bold text-sm">{c.initials}</div>
+                      <b className="mt-2 block text-sm font-semibold text-ink">{c.name}</b>
+                      <span className="block text-xs text-ink-muted">★ {c.rating} · {c.jobs} jobs · {c.miles} mi</span>
+                    </li>
+                  ))}
+                </ul>
                 <button type="button" onClick={onStartHost} className="inline-flex items-center gap-2 px-5 py-3 text-sm font-semibold text-cta-ink bg-cta hover:bg-cta-hover rounded-full cursor-pointer">
                   Post a clean <ArrowRight className="w-4 h-4" aria-hidden="true" />
                 </button>

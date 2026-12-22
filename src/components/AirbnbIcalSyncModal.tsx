@@ -77,10 +77,13 @@ export function AirbnbIcalSyncModal({
   onClose,
 }: AirbnbIcalSyncModalProps) {
   const dialogRef = useDialogA11y<HTMLDivElement>(onClose);
-  const rentalProperties = useMemo(() => {
-    const str = properties.filter((p) => p.propertyType === 'airbnb_str');
-    return str.length > 0 ? str : properties;
-  }, [properties]);
+  // Only short-term rentals can take a booking calendar. Falling back to every
+  // property let a residential home be wired to an iCal feed, and the nightly
+  // sweep then created Airbnb turnover jobs for it.
+  const rentalProperties = useMemo(
+    () => properties.filter((p) => p.propertyType === 'airbnb_str'),
+    [properties]
+  );
 
   const [selectedPropId, setSelectedPropId] = useState<string>(() => {
     if (initialPropertyId && rentalProperties.some((p) => p.id === initialPropertyId)) {

@@ -27,6 +27,7 @@ import {
 } from '../types/linx';
 import { todayIsoDate } from '../lib/ical';
 import { evaluateInstantBookingEligibility } from '../lib/bookingEligibility';
+import { suggestPropertyRateUsd } from '../lib/turnoverPricing';
 import { TownInput, isValidTownValue, TOWN_INPUT_HINT } from './TownInput';
 import { RoomPhotoAttachmentEditor } from './RoomPhotoAttachmentEditor';
 
@@ -122,7 +123,7 @@ export function PostJobModal({
     initialPreset?.propertyName || matchedProp?.name || ''
   );
   const [town, setTown] = useState(
-    initialPreset?.town || matchedProp?.town || (isStr ? 'Kennebunkport, ME' : 'Boston, MA')
+    initialPreset?.town || matchedProp?.town || ''
   );
   const [beds, setBeds] = useState(String(initialPreset?.beds ?? matchedProp?.beds ?? 3));
   const [baths, setBaths] = useState(String(initialPreset?.baths ?? matchedProp?.baths ?? 2));
@@ -133,9 +134,29 @@ export function PostJobModal({
   const [scheduledDate, setScheduledDate] = useState(
     initialPreset?.scheduledDate || todayIsoDate(3)
   );
-  const [timeWindow, setTimeWindow] = useState(
-    initialPreset?.timeWindow || (isStr ? '10:30 AM – 3:30 PM' : '09:30 AM – 1:30 PM')
-  );
+  const parseTimeWindow = (tw: string): [string, string] => {
+    const m = tw.match(/(\d{1,2}:\d{2})\s*(AM|PM)?\s*[–-]\s*(\d{1,2}:\d{2})\s*(AM|PM)?/i);
+    if (!m) return ['10:30', '15:30'];
+    const to24 = (t: string, ampm?: string) => {
+      let [h, min] = t.split(':').map(Number);
+      if (ampm?.toUpperCase() === 'PM' && h < 12) h += 12;
+      if (ampm?.toUpperCase() === 'AM' && h === 12) h = 0;
+      return `${String(h).padStart(2, '0')}:${String(min).padStart(2, '0')}`;
+    };
+    return [to24(m[1], m[2]), to24(m[3], m[4])];
+  };
+  const defaultTw = initialPreset?.timeWindow || (isStr ? '10:30 AM – 3:30 PM' : '09:30 AM – 1:30 PM');
+  const [twParsed] = useState(() => parseTimeWindow(defaultTw));
+  const [timeStart, setTimeStart] = useState(twParsed[0]);
+  const [timeEnd, setTimeEnd] = useState(twParsed[1]);
+  const fmt12 = (t: string) => {
+    let [h, min] = t.split(':').map(Number);
+    const ampm = h >= 12 ? 'PM' : 'AM';
+    if (h > 12) h -= 12;
+    if (h === 0) h = 12;
+    return `${h}:${String(min).padStart(2, '0')} ${ampm}`;
+  };
+  const timeWindow = `${fmt12(timeStart)} – ${fmt12(timeEnd)}`;
   const [urgency, setUrgency] = useState<JobUrgency>(
     initialPreset?.urgency || (isStr ? 'same_day' : 'standard')
   );
@@ -581,6 +602,12 @@ export function PostJobModal({
             </div>
           )}
 
+          {/* ── Property Details ── */}
+          <div className="pt-1">
+            <h3 className="text-xs font-bold uppercase tracking-wider text-ink-muted">Property Details</h3>
+            <div className="mt-1 border-t border-line-soft" />
+          </div>
+
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label className="block text-xs font-semibold text-ink-secondary mb-1">
@@ -649,6 +676,12 @@ export function PostJobModal({
             </div>
           </div>
 
+          {/* ── Scheduling ── */}
+          <div className="pt-1">
+            <h3 className="text-xs font-bold uppercase tracking-wider text-ink-muted">Scheduling</h3>
+            <div className="mt-1 border-t border-line-soft" />
+          </div>
+
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div>
               <label className="block text-xs font-semibold text-ink-secondary mb-1">Service category</label>
@@ -691,18 +724,32 @@ export function PostJobModal({
             </div>
           </div>
 
+          {/* ── Pricing ── */}
+          <div className="pt-1">
+            <h3 className="text-xs font-bold uppercase tracking-wider text-ink-muted">Pricing</h3>
+            <div className="mt-1 border-t border-line-soft" />
+          </div>
+
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label className="block text-xs font-semibold text-ink-secondary mb-1">Time window</label>
-              <input
-                type="text"
-                required
-                maxLength={60}
-                value={timeWindow}
-                onChange={(e) => setTimeWindow(e.target.value)}
-                placeholder="10:30 AM – 2:30 PM"
-                className="w-full px-3.5 py-2.5 text-base sm:text-sm bg-surface-subtle border border-line-strong rounded-xl text-ink"
-              />
+              <div className="flex items-center gap-2">
+                <input
+                  type="time"
+                  required
+                  value={timeStart}
+                  onChange={(e) => setTimeStart(e.target.value)}
+                  className="flex-1 px-3 py-2.5 text-base sm:text-sm bg-surface-subtle border border-line-strong rounded-xl text-ink"
+                />
+                <span className="text-xs text-ink-muted shrink-0">to</span>
+                <input
+                  type="time"
+                  required
+                  value={timeEnd}
+                  onChange={(e) => setTimeEnd(e.target.value)}
+                  className="flex-1 px-3 py-2.5 text-base sm:text-sm bg-surface-subtle border border-line-strong rounded-xl text-ink"
+                />
+              </div>
             </div>
             <div>
               <label className="block text-xs font-semibold text-ink-secondary mb-1">
@@ -717,6 +764,19 @@ export function PostJobModal({
                 onChange={(e) => setPostedPrice(e.target.value)}
                 className="w-full px-3.5 py-2.5 text-base sm:text-sm font-mono tabular-nums bg-surface-subtle border border-line-strong rounded-xl text-ink"
               />
+              {(() => {
+                const suggested = suggestPropertyRateUsd(Number(beds) || 0, Number(baths) || 0, Number(sqft) || 0, cleanType);
+                const price = Number(postedPrice) || 0;
+                if (price > 0 && price < suggested * 0.75) {
+                  return (
+                    <p className="mt-1.5 text-xs text-warning font-medium flex items-center gap-1">
+                      <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                      This is below the estimated market rate of ${suggested} for this property. Low prices may get fewer applicants.
+                    </p>
+                  );
+                }
+                return null;
+              })()}
             </div>
           </div>
 
@@ -799,6 +859,12 @@ export function PostJobModal({
             onChange={setPhotos}
             disabled={submitting}
           />
+
+          {/* ── Access & Notes ── */}
+          <div className="pt-1">
+            <h3 className="text-xs font-bold uppercase tracking-wider text-ink-muted">Access &amp; Notes</h3>
+            <div className="mt-1 border-t border-line-soft" />
+          </div>
 
           {/* Isolated Private Access Block */}
           <div className="bg-accent-soft/65 backdrop-blur-sm border border-accent-line rounded-2xl p-4 space-y-3">
