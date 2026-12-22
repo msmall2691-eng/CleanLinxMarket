@@ -1685,6 +1685,34 @@ export function createLinxApp(options: CreateLinxAppOptions = {}) {
   return app;
 }
 
+/**
+ * Serves the built site from distDir behind the API routes. Exported so the
+ * routing order (legal pages, assets, unknown API paths, SPA catch-all) can be
+ * tested without starting the real server.
+ */
+export function mountProductionStatic(app: express.Express, distDir: string): void {
+  if (!fs.existsSync(path.join(distDir, 'index.html'))) return;
+  app.use(createStaticAssetMiddleware(distDir));
+  // The legal pages cross-link as /legal/terms, /legal/privacy, /legal/sms
+  // (no extension). Serve legal/<name>.html for those so the SPA catch-all
+  // below does not swallow them. The .html URLs keep working.
+  app.use('/legal', express.static(path.join(distDir, 'legal'), { extensions: ['html'] }));
+  app.use(express.static(distDir));
+  // A file from an older deploy is gone: answer 404, not the HTML page,
+  // so the browser reports a load error and the app can reload itself.
+  app.use('/assets', (_req: Request, res: Response) => {
+    res.status(404).end();
+  });
+  // An unknown API path is an error, not the app page.
+  app.all('/api/*', (_req: Request, res: Response) => {
+    res.status(404).json({ code: 'NOT_FOUND', error: 'Unknown API route.', reasons: [] });
+  });
+  app.get('*', (_req: Request, res: Response) => {
+    res.setHeader('Cache-Control', 'no-cache');
+    res.sendFile(path.join(distDir, 'index.html'));
+  });
+}
+
 async function startServer() {
   const app = createLinxApp();
   const port = Number(process.env.PORT) || 3000;
@@ -1695,26 +1723,11 @@ async function startServer() {
       server: { middlewareMode: true },
       appType: 'spa',
     });
+    // Same extensionless /legal/<name> handling as production, so dev matches.
+    app.use('/legal', express.static(path.join(__dirname, 'public', 'legal'), { extensions: ['html'] }));
     app.use(vite.middlewares);
   } else {
-    const distDir = path.join(__dirname, 'dist');
-    if (fs.existsSync(path.join(distDir, 'index.html'))) {
-      app.use(createStaticAssetMiddleware(distDir));
-      app.use(express.static(distDir));
-      // A file from an older deploy is gone: answer 404, not the HTML page,
-      // so the browser reports a load error and the app can reload itself.
-      app.use('/assets', (_req: Request, res: Response) => {
-        res.status(404).end();
-      });
-      // An unknown API path is an error, not the app page.
-      app.all('/api/*', (_req: Request, res: Response) => {
-        res.status(404).json({ code: 'NOT_FOUND', error: 'Unknown API route.', reasons: [] });
-      });
-      app.get('*', (_req: Request, res: Response) => {
-        res.setHeader('Cache-Control', 'no-cache');
-        res.sendFile(path.join(distDir, 'index.html'));
-      });
-    }
+    mountProductionStatic(app, path.join(__dirname, 'dist'));
   }
 
   const httpServer = app.listen(port, '0.0.0.0', () => {
