@@ -5,6 +5,24 @@
   --font-display: var(--linx-font-display);
   --font-sans: var(--linx-font-sans);
   --font-mono: var(--linx-font-mono);
+  /* Small steps below Tailwind's text-xs, used by dense UI (phone mockups,
+     chips, captions). Declared here so components use the scale, not one-offs. */
+  --text-2xs: 0.625rem;
+  --text-2xs--line-height: 0.875rem;
+  --text-xxs: 0.6875rem;
+  --text-xxs--line-height: 1rem;
+  --text-smd: 0.8125rem;
+  --text-smd--line-height: 1.25rem;
+  --text-md: 0.9375rem;
+  --text-md--line-height: 1.5rem;
+  --text-xl2: 1.375rem;
+  --text-xl2--line-height: 1.75rem;
+  /* Fluid display sizes for landing headings: one place to tune them. */
+  --text-hero: clamp(2.6rem, 6vw, 4.8rem);
+  --text-hero-sm: clamp(2.6rem, 6vw, 4.5rem);
+  --text-section-lg: clamp(1.8rem, 4vw, 2.8rem);
+  --text-section: clamp(1.75rem, 3.4vw, 2.25rem);
+  --text-section-sm: clamp(1.6rem, 3.6vw, 2.4rem);
 
   --color-canvas: var(--linx-canvas);
   --color-surface: var(--linx-surface);

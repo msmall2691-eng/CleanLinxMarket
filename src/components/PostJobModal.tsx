@@ -27,7 +27,7 @@ import {
 } from '../types/linx';
 import { todayIsoDate } from '../lib/ical';
 import { evaluateInstantBookingEligibility } from '../lib/bookingEligibility';
-import { suggestPropertyRateUsd } from '../lib/turnoverPricing';
+import { suggestPropertyRateUsd, suggestedPriceUsd, suggestedPropertyPriceUsd } from '../lib/turnoverPricing';
 import { TownInput, isValidTownValue, TOWN_INPUT_HINT } from './TownInput';
 import { RoomPhotoAttachmentEditor } from './RoomPhotoAttachmentEditor';
 
@@ -162,8 +162,18 @@ export function PostJobModal({
   );
   const [recurrence, setRecurrence] = useState<JobRecurrence>('one_time');
   const [flexibility, setFlexibility] = useState<SchedulingFlexibility>('exact');
-  const [postedPrice, setPostedPrice] = useState(
-    String(initialPreset?.postedPrice ?? matchedProp?.defaultPrice ?? (isStr ? 210 : 225))
+  const [postedPrice, setPostedPrice] = useState(() =>
+    String(
+      initialPreset?.postedPrice ??
+        (matchedProp?.defaultPrice && matchedProp.defaultPrice > 0
+          ? matchedProp.defaultPrice
+          : suggestedPriceUsd({
+              beds: Number(initialPreset?.beds ?? matchedProp?.beds ?? 3),
+              baths: Number(initialPreset?.baths ?? matchedProp?.baths ?? 2),
+              sqft: Number(initialPreset?.sqft ?? matchedProp?.sqft ?? 1600),
+              cleanType: initialPreset?.cleanType || (isStr ? 'turnover' : 'standard'),
+            }))
+    )
   );
   const [allowBids, setAllowBids] = useState(true);
   const [invitedCleanerId, setInvitedCleanerId] = useState(initialCleanerId);
@@ -296,7 +306,8 @@ export function PostJobModal({
     setBeds(String(prop.beds));
     setBaths(String(prop.baths));
     setSqft(String(prop.sqft));
-    setPostedPrice(String(prop.defaultPrice));
+    // A host-set rate wins; otherwise fall back to the shared suggestion for this home.
+    setPostedPrice(String(prop.defaultPrice > 0 ? prop.defaultPrice : suggestedPropertyPriceUsd(prop)));
     setStreetAddress(prop.streetAddress);
     setGateCode(prop.gateCode);
     setAccessNotes(prop.accessNotes);

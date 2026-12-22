@@ -73,6 +73,8 @@ import {
   confirmCheckoutSessionForHost,
   createSubscriptionCheckoutSession,
   getStripeReadiness,
+  reconcileAllStrProSubscriptions,
+  reconcileStrProSubscriptionQuantity,
   processVerifiedStripeWebhook,
   refundStripeJobPayment,
   resolveSafeReturnOrigin,
@@ -191,8 +193,8 @@ export interface CreateLinxAppOptions {
 }
 
 /** Scheduled calendar sweep that also posts turnover jobs and alerts cleaners like a manual post. */
-function runIcalSweepWithJobs(db: Firestore) {
-  return runScheduledIcalSyncSweep(db, {
+async function runIcalSweepWithJobs(db: Firestore) {
+  const summary = await runScheduledIcalSyncSweep(db, {
     adapter: new AdminMarketplaceAdapter(db),
     onJobCreated: (result) => {
       if (result.bookingType === 'direct_request') {
@@ -202,6 +204,13 @@ function runIcalSweepWithJobs(db: Firestore) {
       }
     },
   });
+  // Property adds/removes/disconnects happen from the app directly, so once an
+  // hour bring every STR Pro quantity back in line with the listing count.
+  const billing = await reconcileAllStrProSubscriptions(db).catch((err) => {
+    console.warn('[billing] STR Pro quantity sweep failed:', err instanceof Error ? err.message : String(err));
+    return null;
+  });
+  return { ...(summary as object), strProBilling: billing };
 }
 
 export function createLinxApp(options: CreateLinxAppOptions = {}) {
@@ -1298,19 +1307,37 @@ export function createLinxApp(options: CreateLinxAppOptions = {}) {
       const idToken = extractBearerToken(req);
       if (!enforceRateLimit(mutateUserLimiter, `tok:${hashTokenKey(idToken)}`, res, 'user')) return;
       const identity = await getBookingAdapter().verifyIdToken(idToken);
-      const body = (req.body || {}) as { plan?: 'str_pro' | 'home_pass'; propertyCount?: number };
+      const body = (req.body || {}) as { plan?: 'str_pro' | 'home_pass' };
       const plan = body.plan === 'home_pass' ? 'home_pass' : 'str_pro';
       const returnOrigin = resolveSafeReturnOrigin(req.header('origin'), allowedOrigins);
+      // STR Pro quantity is derived server-side from the host's connected listings.
       const session = await createSubscriptionCheckoutSession({
         db: getAdminFirestore(),
         uid: identity.uid,
         plan,
-        propertyCount: body.propertyCount,
         returnOrigin,
       });
       res.status(200).json(session);
     } catch (err: unknown) {
       handleBookingError(err, res, 'Unable to start subscription checkout.');
+    }
+  });
+
+  // The app calls this after adding, removing or (dis)connecting a property so
+  // the STR Pro listing count on Stripe follows what the host actually has.
+  app.post('/api/billing/subscription/reconcile', async (req: Request, res: Response) => {
+    if (!enforceRateLimit(mutateIpLimiter, `ip:${getClientIp(req)}`, res, 'ip')) return;
+    try {
+      const idToken = extractBearerToken(req);
+      if (!enforceRateLimit(mutateUserLimiter, `tok:${hashTokenKey(idToken)}`, res, 'user')) return;
+      const identity = await getBookingAdapter().verifyIdToken(idToken);
+      const result = await reconcileStrProSubscriptionQuantity({
+        db: getAdminFirestore(),
+        uid: identity.uid,
+      });
+      res.status(200).json(result);
+    } catch (err: unknown) {
+      handleBookingError(err, res, 'Unable to update subscription quantity.');
     }
   });
 
@@ -1388,6 +1415,10 @@ export function createLinxApp(options: CreateLinxAppOptions = {}) {
         propertyId: paramValue(req, 'propertyId'),
         icalUrlOverride: icalUrl,
       });
+      // A newly connected calendar may change the host's billable listing count.
+      reconcileStrProSubscriptionQuantity({ db: getAdminFirestore(), uid: identity.uid }).catch((err) =>
+        console.warn('[billing] STR Pro quantity reconcile after iCal sync failed:', err instanceof Error ? err.message : String(err))
+      );
       res.status(200).json(result);
     } catch (err: unknown) {
       handleBookingError(err, res, 'Unable to sync iCal feed right now.');
@@ -1685,6 +1716,34 @@ export function createLinxApp(options: CreateLinxAppOptions = {}) {
   return app;
 }
 
+/**
+ * Serves the built site from distDir behind the API routes. Exported so the
+ * routing order (legal pages, assets, unknown API paths, SPA catch-all) can be
+ * tested without starting the real server.
+ */
+export function mountProductionStatic(app: express.Express, distDir: string): void {
+  if (!fs.existsSync(path.join(distDir, 'index.html'))) return;
+  app.use(createStaticAssetMiddleware(distDir));
+  // The legal pages cross-link as /legal/terms, /legal/privacy, /legal/sms
+  // (no extension). Serve legal/<name>.html for those so the SPA catch-all
+  // below does not swallow them. The .html URLs keep working.
+  app.use('/legal', express.static(path.join(distDir, 'legal'), { extensions: ['html'] }));
+  app.use(express.static(distDir));
+  // A file from an older deploy is gone: answer 404, not the HTML page,
+  // so the browser reports a load error and the app can reload itself.
+  app.use('/assets', (_req: Request, res: Response) => {
+    res.status(404).end();
+  });
+  // An unknown API path is an error, not the app page.
+  app.all('/api/*', (_req: Request, res: Response) => {
+    res.status(404).json({ code: 'NOT_FOUND', error: 'Unknown API route.', reasons: [] });
+  });
+  app.get('*', (_req: Request, res: Response) => {
+    res.setHeader('Cache-Control', 'no-cache');
+    res.sendFile(path.join(distDir, 'index.html'));
+  });
+}
+
 async function startServer() {
   const app = createLinxApp();
   const port = Number(process.env.PORT) || 3000;
@@ -1695,26 +1754,11 @@ async function startServer() {
       server: { middlewareMode: true },
       appType: 'spa',
     });
+    // Same extensionless /legal/<name> handling as production, so dev matches.
+    app.use('/legal', express.static(path.join(__dirname, 'public', 'legal'), { extensions: ['html'] }));
     app.use(vite.middlewares);
   } else {
-    const distDir = path.join(__dirname, 'dist');
-    if (fs.existsSync(path.join(distDir, 'index.html'))) {
-      app.use(createStaticAssetMiddleware(distDir));
-      app.use(express.static(distDir));
-      // A file from an older deploy is gone: answer 404, not the HTML page,
-      // so the browser reports a load error and the app can reload itself.
-      app.use('/assets', (_req: Request, res: Response) => {
-        res.status(404).end();
-      });
-      // An unknown API path is an error, not the app page.
-      app.all('/api/*', (_req: Request, res: Response) => {
-        res.status(404).json({ code: 'NOT_FOUND', error: 'Unknown API route.', reasons: [] });
-      });
-      app.get('*', (_req: Request, res: Response) => {
-        res.setHeader('Cache-Control', 'no-cache');
-        res.sendFile(path.join(distDir, 'index.html'));
-      });
-    }
+    mountProductionStatic(app, path.join(__dirname, 'dist'));
   }
 
   const httpServer = app.listen(port, '0.0.0.0', () => {

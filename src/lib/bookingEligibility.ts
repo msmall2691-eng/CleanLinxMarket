@@ -263,6 +263,47 @@ export function parseAvailabilityWindow(
   return { available: true, startMinutes, endMinutes };
 }
 
+/**
+ * Why a cleaner can't take a job on `scheduledDate` from their own weekly hours or
+ * blocked dates, worded to the cleaner. Null when the day is open. Shared by the
+ * apply form, the job card and the server so all three agree before an offer is
+ * ever sent.
+ */
+export function describeCleanerDayOff(
+  cleaner: Pick<CleanerProfile, 'availability' | 'blockedDates'> | null | undefined,
+  scheduledDate: string
+): { reason: 'blocked_date' | 'weekly_off'; dayName: string; message: string } | null {
+  if (!cleaner) return null;
+  const dayKey = getDayKeyFromIsoDate(scheduledDate);
+  if (!dayKey) return null;
+  const dayNames: Record<DayKey, string> = {
+    sun: 'Sunday',
+    mon: 'Monday',
+    tue: 'Tuesday',
+    wed: 'Wednesday',
+    thu: 'Thursday',
+    fri: 'Friday',
+    sat: 'Saturday',
+  };
+  const dayName = dayNames[dayKey];
+  if (Array.isArray(cleaner.blockedDates) && cleaner.blockedDates.includes(scheduledDate.trim())) {
+    return {
+      reason: 'blocked_date',
+      dayName,
+      message: `You blocked ${scheduledDate.trim()} on your calendar. Unblock it in your profile to apply.`,
+    };
+  }
+  if (!cleaner.availability) return null;
+  if (!parseAvailabilityWindow(cleaner.availability[dayKey]).available) {
+    return {
+      reason: 'weekly_off',
+      dayName,
+      message: `You're marked Off on ${dayName}s. Update your hours in your profile to apply.`,
+    };
+  }
+  return null;
+}
+
 export function isCleanerActiveInMarketplace(
   cleaner: Pick<CleanerProfile, 'marketplaceActive'> | null | undefined
 ): boolean {

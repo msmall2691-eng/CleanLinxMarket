@@ -22,6 +22,7 @@ import type { PostJobInput } from './PostJobModal';
 import { SafeImage } from './SafeImage';
 import { TownInput, isValidTownValue, TOWN_INPUT_HINT } from './TownInput';
 import { formatReadableDate, todayIsoDate } from '../lib/ical';
+import { suggestedPropertyPriceUsd } from '../lib/turnoverPricing';
 
 interface BookAgainQuickCardProps {
   hostType: HostType;
@@ -171,7 +172,8 @@ export function BookAgainQuickCard({
         ? hist.lastJob.agreedPrice > 0
           ? hist.lastJob.agreedPrice
           : hist.lastJob.postedPrice
-        : matchedProp?.defaultPrice || Math.max(120, Math.round(cleaner.hourlyGuide * 3.5));
+        : matchedProp?.defaultPrice ||
+          (matchedProp ? suggestedPropertyPriceUsd(matchedProp) : Math.max(120, Math.round(cleaner.hourlyGuide * 3.5)));
 
     setSelectedCleanerUid(cleaner.uid);
     setSelectedPropertyId(matchedProp?.id || '');
@@ -194,8 +196,8 @@ export function BookAgainQuickCard({
   const handlePropertyChange = (nextPropId: string) => {
     setSelectedPropertyId(nextPropId);
     const prop = properties.find((p) => p.id === nextPropId);
-    if (prop && prop.defaultPrice > 0) {
-      setPrice(prop.defaultPrice);
+    if (prop) {
+      setPrice(prop.defaultPrice > 0 ? prop.defaultPrice : suggestedPropertyPriceUsd(prop));
     }
   };
 
@@ -374,7 +376,9 @@ export function BookAgainQuickCard({
                   : hist.lastJob.postedPrice
                 : hist?.defaultProperty?.defaultPrice ||
                   properties[0]?.defaultPrice ||
-                  Math.max(120, Math.round(cleaner.hourlyGuide * 3.5));
+                  (hist?.defaultProperty || properties[0]
+                    ? suggestedPropertyPriceUsd((hist?.defaultProperty || properties[0])!)
+                    : Math.max(120, Math.round(cleaner.hourlyGuide * 3.5)));
 
             return (
               <div

@@ -33,6 +33,7 @@ import {
   type WeeklyAvailability,
 } from '../src/types/linx.ts';
 import {
+  describeCleanerDayOff,
   evaluateInstantBookingEligibility,
   getDayKeyFromIsoDate,
   parseAvailabilityWindow,
@@ -52,6 +53,8 @@ import {
   isValidCalendarIsoDate,
   resolvePropertyTimezone,
 } from '../src/lib/timezone.ts';
+import { getExecutionWindowOpensAt, shiftIsoDate } from '../src/lib/executionWindow.ts';
+import { formatReadableDate } from '../src/lib/ical.ts';
 import {
   asFirestoreTimestamp,
   InstantBookingError,
@@ -2296,6 +2299,14 @@ export async function submitJobBidOnBackend(
   }
   assertCleanerIdApproved(cleaner);
 
+  // A cleaner who is Off that day could apply, win the offer, and then fail the
+  // accept-time availability check, leaving the host waiting on an offer that can
+  // never be accepted. Refuse at apply time instead, in the cleaner's own words.
+  const dayOff = describeCleanerDayOff(cleaner, job.scheduledDate);
+  if (dayOff) {
+    throw new InstantBookingError(422, 'CLEANER_UNAVAILABLE_ON_DAY', dayOff.message);
+  }
+
   let bidType: 'take_posted' | 'custom_bid' =
     raw.bidType === 'custom_bid' ? 'custom_bid' : 'take_posted';
   let bidAmount = Math.round(Number(raw.bidAmount) || job.postedPrice);
@@ -2953,6 +2964,22 @@ export async function updateCleanerExecutionStatusOnBackend(
       409,
       'INVALID_STATUS_TRANSITION',
       `Job must be "${expectedCurrentStatus}" before marking "${nextStatus}".`
+    );
+  }
+
+  // Check-in cannot start days ahead of the clean. The window opens at midnight
+  // (property time) the day before the scheduled date; check-out already needs a
+  // prior check-in via the transition table above. Running-late messages and
+  // reschedules go through their own endpoints and are not affected.
+  const ianaTimezone = resolvePropertyTimezone(job.ianaTimezone, job.town);
+  const opensAt = getExecutionWindowOpensAt(job.scheduledDate, ianaTimezone);
+  if (opensAt && now.getTime() < opensAt.getTime()) {
+    const opensDate = shiftIsoDate(job.scheduledDate, -1) || job.scheduledDate;
+    throw new InstantBookingError(
+      409,
+      'CHECK_IN_NOT_OPEN_YET',
+      `This clean is scheduled for ${formatReadableDate(job.scheduledDate)}. Check-in opens ${formatReadableDate(opensDate)}. If plans changed, message the host or ask to reschedule.`,
+      [job.scheduledDate]
     );
   }
 

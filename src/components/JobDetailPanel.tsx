@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import {
   collection,
   limit,
@@ -70,6 +71,9 @@ import {
   type JobPhotoDraft,
 } from '../types/linx';
 import { formatReadableDate } from '../lib/ical';
+import { describeCleanerDayOff } from '../lib/bookingEligibility';
+import { getExecutionWindowOpensAt, shiftIsoDate } from '../lib/executionWindow';
+import { resolvePropertyTimezone } from '../lib/timezone';
 import { estimateCleanMinutes, formatDurationMinutes } from '../lib/turnoverPricing';
 import { formatExpirationCountdown, isTimestampExpired } from '../lib/slotReservation';
 import {
@@ -108,6 +112,12 @@ interface JobDetailPanelProps {
   smsNotifications?: SimulatedSmsNotification[];
   smsPrefs?: SmsPreferences;
   isPendingServerSync?: boolean;
+  /**
+   * Messages already streamed by the parent (WorkspaceShell keeps a live listener on
+   * each active job's thread for the unread badge). When defined, the panel renders
+   * these instead of opening a second listener on the same `jobs/{id}/messages`.
+   */
+  liveMessages?: JobMessage[];
   onStatusSmsTriggered?: (job: Job, event: SmsTriggerEvent) => void;
   onOpenSmsSettings?: () => void;
   onSimulateJobSms?: (job: Job, event: SmsTriggerEvent) => void;
@@ -172,6 +182,7 @@ export function JobDetailPanel({
   smsNotifications = [],
   smsPrefs,
   isPendingServerSync = false,
+  liveMessages,
   onStatusSmsTriggered,
   onOpenSmsSettings,
   onSimulateJobSms,
@@ -203,7 +214,8 @@ export function JobDetailPanel({
   const [selectedInsuranceCleaner, setSelectedInsuranceCleaner] = useState<CleanerProfile | null>(null);
 
   const [bids, setBids] = useState<JobBid[]>([]);
-  const [messages, setMessages] = useState<JobMessage[]>([]);
+  const [ownMessages, setOwnMessages] = useState<JobMessage[]>([]);
+  const messages = liveMessages ?? ownMessages;
   const [photos, setPhotos] = useState<JobPhoto[]>([]);
   const [loadingPhotos, setLoadingPhotos] = useState(false);
   const [chatText, setChatText] = useState('');
@@ -296,10 +308,11 @@ export function JobDetailPanel({
     return unsub;
   }, [job.id, currentUid, isHost, isPendingServerSync]);
 
-  // Live subscription to messages for this job
+  // Live subscription to messages for this job, unless the parent already streams it
+  const parentStreamsMessages = liveMessages !== undefined;
   useEffect(() => {
-    if (!currentUid || !canMessage || isPendingServerSync) {
-      setMessages([]);
+    if (!currentUid || !canMessage || isPendingServerSync || parentStreamsMessages) {
+      setOwnMessages([]);
       return;
     }
     const path = `jobs/${job.id}/messages`;
@@ -312,7 +325,7 @@ export function JobDetailPanel({
     const unsub = onSnapshot(
       q,
       (snap) => {
-        setMessages(
+        setOwnMessages(
           snap.docs
             .map((d) => ({ id: d.id, ...(d.data() as Omit<JobMessage, 'id'>) }))
             .reverse()
@@ -323,7 +336,7 @@ export function JobDetailPanel({
       }
     );
     return unsub;
-  }, [job.id, currentUid, canMessage, isPendingServerSync]);
+  }, [job.id, currentUid, canMessage, isPendingServerSync, parentStreamsMessages]);
 
   // Live subscription / lookup for room & cleaning focus-area photos
   useEffect(() => {
@@ -372,6 +385,26 @@ export function JobDetailPanel({
   }, [job.id, job.status, isHost, isAssignedCleaner, activeView, currentUid, isPendingServerSync]);
 
   const myExistingBid = bids.find((b) => b.cleanerId === currentUid);
+  // The cleaner's own hours block applying, so the host never gets an offer that
+  // can't be accepted. The server enforces the same rule.
+  const dayOff =
+    activeView === 'cleaner' && job.status === 'open'
+      ? describeCleanerDayOff(cleanerProfile, job.scheduledDate)
+      : null;
+  // Day-of controls open at midnight (property time) the day before the clean.
+  // The server enforces the same window.
+  const checkInOpensAt = getExecutionWindowOpensAt(
+    job.scheduledDate,
+    resolvePropertyTimezone(job.ianaTimezone, job.town)
+  );
+  const [clockNow, setClockNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (!checkInOpensAt || clockNow >= checkInOpensAt.getTime()) return;
+    const id = window.setInterval(() => setClockNow(Date.now()), 60_000);
+    return () => window.clearInterval(id);
+  }, [checkInOpensAt, clockNow]);
+  const checkInNotOpenYet = Boolean(checkInOpensAt && clockNow < checkInOpensAt.getTime());
+  const checkInOpensLabel = formatReadableDate(shiftIsoDate(job.scheduledDate, -1) || job.scheduledDate);
 
   const handleBidSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -990,23 +1023,30 @@ export function JobDetailPanel({
         {isAssignedCleaner && ['hired', 'on_the_way', 'arrived'].includes(job.status) && (
           <div className="bg-accent-soft/70 border border-accent-line rounded-2xl p-4 space-y-2.5">
             <p className="text-xs font-semibold text-ink">Day-Of Check-In</p>
+            {checkInNotOpenYet && (
+              <p className="text-xs text-ink-secondary">
+                Opens on <strong className="text-ink">{checkInOpensLabel}</strong> for this{' '}
+                {formatReadableDate(job.scheduledDate)} clean. Running late or need a different day?
+                Message the host below.
+              </p>
+            )}
             <div className="flex flex-wrap gap-2">
               {job.status === 'hired' && (
                 <button
                   type="button"
-                  disabled={submittingAction}
+                  disabled={submittingAction || checkInNotOpenYet}
                   onClick={() => handleStatusStep('on_the_way')}
-                  className="px-4 py-2 text-sm font-semibold text-cta-ink bg-cta rounded-full hover:bg-cta-hover disabled:opacity-50 transition-colors cursor-pointer whitespace-nowrap"
+                  className="px-4 py-2 text-sm font-semibold text-cta-ink bg-cta rounded-full hover:bg-cta-hover disabled:opacity-50 disabled:cursor-not-allowed transition-colors cursor-pointer whitespace-nowrap"
                 >
-                  Tap On My Way
+                  {checkInNotOpenYet ? `Opens ${checkInOpensLabel}` : 'Tap On My Way'}
                 </button>
               )}
               {(job.status === 'hired' || job.status === 'on_the_way') && (
                 <button
                   type="button"
-                  disabled={submittingAction}
+                  disabled={submittingAction || checkInNotOpenYet}
                   onClick={() => handleStatusStep('arrived')}
-                  className="px-4 py-2 text-sm font-semibold text-ink bg-surface border border-cta rounded-full hover:bg-surface-muted disabled:opacity-50 transition-colors cursor-pointer whitespace-nowrap"
+                  className="px-4 py-2 text-sm font-semibold text-ink bg-surface border border-cta rounded-full hover:bg-surface-muted disabled:opacity-50 disabled:cursor-not-allowed transition-colors cursor-pointer whitespace-nowrap"
                 >
                   Check In (Arrived)
                 </button>
@@ -1235,18 +1275,37 @@ export function JobDetailPanel({
                   </p>
                 )}
 
+                {!bookLockHint && dayOff && (
+                  <p className="text-xs text-warning flex items-start gap-1.5">
+                    <Lock className="w-3.5 h-3.5 shrink-0 mt-0.5" aria-hidden="true" />
+                    <span>
+                      {dayOff.reason === 'weekly_off'
+                        ? `You're marked Off on ${dayOff.dayName}s. `
+                        : `You blocked ${job.scheduledDate} on your calendar. `}
+                      <Link to="/cleaner/profile" className="font-semibold underline hover:text-ink">
+                        Update your hours
+                      </Link>{' '}
+                      to apply.
+                    </span>
+                  </p>
+                )}
+
                 <button
                   type="submit"
-                  disabled={submittingAction || Boolean(bookLockHint)}
+                  disabled={submittingAction || Boolean(bookLockHint) || Boolean(dayOff)}
                   className={`w-full px-4 py-2.5 text-sm font-semibold rounded-full disabled:opacity-50 transition-colors ${
-                    bookLockHint
+                    bookLockHint || dayOff
                       ? 'bg-surface-muted text-ink-muted cursor-not-allowed'
                       : 'text-cta-ink bg-cta hover:bg-cta-hover cursor-pointer'
                   }`}
                 >
                   {bookLockHint
                     ? bookLockHint
-                    : submittingAction
+                    : dayOff
+                      ? dayOff.reason === 'weekly_off'
+                        ? `Off on ${dayOff.dayName}s`
+                        : 'Date blocked on your calendar'
+                      : submittingAction
                       ? !job.allowBids && !job.invitedCleanerId
                         ? 'Booking...'
                         : 'Sending...'

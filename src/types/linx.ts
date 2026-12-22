@@ -369,6 +369,8 @@ export interface UserAccount {
   strSubscriptionStatus?: StripeSubscriptionStatus;
   strSubscriptionPlan?: 'str_pro' | 'home_pass' | 'none';
   strSubscriptionCurrentPeriodEnd?: string;
+  /** STR Pro listing count on the Stripe subscription, kept in step by the server. */
+  strSubscriptionQuantity?: number;
   stripeConnectAccountId?: string;
   stripeConnectChargesEnabled?: boolean;
   stripeConnectPayoutsEnabled?: boolean;

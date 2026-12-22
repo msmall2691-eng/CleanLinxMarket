@@ -491,7 +491,7 @@ export function LandingOverview({
                 New England&apos;s cleaning marketplace
               </p>
 
-              <h1 className="linx-hero-title text-[clamp(2.6rem,6vw,4.8rem)] leading-[1] font-extrabold text-ink">
+              <h1 className="linx-hero-title text-hero leading-[1] font-extrabold text-ink">
                 <span className="hero-word inline-block" style={{ animationDelay: '0.15s' }}>Every clean,</span>
                 <br />
                 <span className="hero-word inline-block linx-grad-text" style={{ animationDelay: '0.4s' }}>matched locally.</span>
@@ -614,7 +614,7 @@ export function LandingOverview({
                   <Icon className="w-5 h-5" aria-hidden="true" />
                 </span>
                 <span className="flex-1 min-w-0">
-                  <b className="block font-display text-[22px] font-extrabold tracking-tight text-ink">{title}</b>
+                  <b className="block font-display text-xl2 font-extrabold tracking-tight text-ink">{title}</b>
                   <span className="text-sm text-ink-secondary">{line}</span>
                 </span>
                 <ArrowRight className="w-5 h-5 text-accent transition-transform group-hover:translate-x-1" aria-hidden="true" />
@@ -653,7 +653,7 @@ export function LandingOverview({
           <h2 className="font-display text-3xl sm:text-4xl font-semibold text-ink">
             Simple, clear pricing.
           </h2>
-          <p className="text-[15px] text-ink-secondary">
+          <p className="text-md text-ink-secondary">
             A flat fee per booking or an optional monthly plan, and no hidden agency markups.
           </p>
           <div className="text-sm text-ink-secondary space-y-1 mx-auto max-w-md">

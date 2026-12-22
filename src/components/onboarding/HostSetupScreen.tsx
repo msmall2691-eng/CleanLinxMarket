@@ -5,6 +5,7 @@ import { createProperty } from '../../services/linxFirestore';
 import { TownInput, isValidTownValue } from '../TownInput';
 import { FIELD_LIMITS } from '../../types/linx';
 import { hostTypeForPropertyType } from '../../lib/onboarding';
+import { suggestedPropertyPriceUsd } from '../../lib/turnoverPricing';
 import type { PropertyType } from '../../types/linx';
 
 interface HostSetupScreenProps {
@@ -52,7 +53,9 @@ export function HostSetupScreen({
         baths,
         sqft,
         propertyType,
-        defaultPrice: isStr ? 180 : 120,
+        // Shared suggestion for this home so the post modal, estimator and
+        // low-price warning all start from the same number.
+        defaultPrice: suggestedPropertyPriceUsd({ beds, baths, sqft, propertyType }),
       });
       onDone();
     } catch (err) {

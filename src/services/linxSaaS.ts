@@ -212,13 +212,24 @@ export async function refundJobPayment(
 }
 
 export async function createSubscriptionCheckout(
-  plan: 'str_pro' | 'home_pass',
-  propertyCount = 1
+  plan: 'str_pro' | 'home_pass'
 ): Promise<SubscriptionCheckoutResponse> {
+  // STR Pro quantity is computed on the server from connected listings.
   return apiFetchJson<SubscriptionCheckoutResponse>('/api/billing/subscription/checkout', {
     method: 'POST',
-    body: { plan, propertyCount },
+    body: { plan },
   });
+}
+
+/**
+ * Asks the server to bring the STR Pro listing count on Stripe in line with
+ * the host's properties. Fire-and-forget: a failure here never blocks the
+ * property change, and the hourly server sweep catches up.
+ */
+export function requestStrProQuantityReconcile(): void {
+  apiFetchJson<unknown>('/api/billing/subscription/reconcile', { method: 'POST', body: {} }).catch(
+    () => undefined
+  );
 }
 
 export async function openBillingPortal(): Promise<BillingPortalResponse> {

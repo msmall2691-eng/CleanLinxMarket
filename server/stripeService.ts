@@ -7,6 +7,7 @@ import {
   isCleanerAccountRole,
   isCustomerAccountRole,
   type Job,
+  type Property,
   type StripeSubscriptionStatus,
   type UserAccount,
 } from '../src/types/linx.ts';
@@ -82,7 +83,8 @@ export function resolveSafeReturnOrigin(
 
 export function computeServerJobCheckoutAmounts(params: {
   agreedPriceUsd: number;
-  hasActiveCustomerSubscription: boolean;
+  /** True only when the host's plan covers this kind of job (see hostBookingFeeWaived). */
+  hostBookingFeeWaived: boolean;
 }): {
   agreedPriceCents: number;
   hostBookingFeeCents: number;
@@ -92,7 +94,7 @@ export function computeServerJobCheckoutAmounts(params: {
   customerTotalCents: number;
 } {
   const agreedPriceCents = Math.max(100, Math.round(params.agreedPriceUsd * 100));
-  const hostBookingFeeCents = params.hasActiveCustomerSubscription
+  const hostBookingFeeCents = params.hostBookingFeeWaived
     ? 0
     : Math.round(FIELD_LIMITS.residentialPerJobFee * 100);
   const cleanerPlatformFeeCents = Math.round(
@@ -117,6 +119,36 @@ function hasActiveSubscription(account: UserAccount | null): boolean {
     account?.strSubscriptionStatus === 'active' ||
     account?.strSubscriptionStatus === 'trialing'
   );
+}
+
+/**
+ * A job is an STR turnover when its property is a short-term rental. Jobs do
+ * not store the property type, so the property doc decides; when it is gone,
+ * the job's own clean type / calendar source stand in.
+ */
+export function isStrJob(
+  job: Pick<Job, 'cleanType' | 'source'>,
+  property: Pick<Property, 'propertyType'> | null
+): boolean {
+  if (property) return property.propertyType === 'airbnb_str';
+  return job.cleanType === 'turnover' || job.source === 'airbnb_ical';
+}
+
+/**
+ * The per-booking fee is waived only by the plan that covers that kind of job:
+ * Home Pass covers residential cleans, STR Pro covers short-term-rental
+ * turnovers. Any other combination, or no live subscription, pays the fee.
+ */
+export function hostBookingFeeWaived(account: UserAccount | null, jobIsStr: boolean): boolean {
+  if (!hasActiveSubscription(account)) return false;
+  const plan = account?.strSubscriptionPlan;
+  return jobIsStr ? plan === 'str_pro' : plan === 'home_pass';
+}
+
+async function loadJobProperty(db: Firestore, job: Job): Promise<Property | null> {
+  if (!job.propertyId) return null;
+  const snap = await db.collection('properties').doc(job.propertyId).get();
+  return fromAdminSnapshot<Property>(snap);
 }
 
 async function ensureStripeCustomerId(
@@ -325,9 +357,10 @@ export async function createJobPaymentCheckoutSession(params: {
   const cleanerSnap = await params.db.collection('users').doc(job.assignedCleanerId).get();
   const cleanerAccount = fromAdminSnapshot<UserAccount>(cleanerSnap);
 
+  const jobProperty = await loadJobProperty(params.db, job);
   const amounts = computeServerJobCheckoutAmounts({
     agreedPriceUsd: job.agreedPrice || job.postedPrice,
-    hasActiveCustomerSubscription: hasActiveSubscription(hostAccount),
+    hostBookingFeeWaived: hostBookingFeeWaived(hostAccount, isStrJob(job, jobProperty)),
   });
 
   const customerId = await ensureStripeCustomerId(params.db, stripe, hostAccount);
@@ -620,11 +653,34 @@ export async function createJobTipCheckoutSession(params: {
   return { checkoutUrl: session.url, sessionId: session.id, tipCents };
 }
 
+/** STR Pro quantity bounds: Stripe rejects 0, and 50 is the per-host property cap. */
+export const STR_PRO_MIN_QUANTITY = 1;
+export const STR_PRO_MAX_QUANTITY = 50;
+
+/**
+ * The number of listings an STR Pro host is billed for: short-term-rental
+ * properties with a connected calendar. This is the same count the host sees
+ * in the billing panel (LedgerView), so the invoice matches the screen.
+ */
+export async function countBillableStrProperties(db: Firestore, uid: string): Promise<number> {
+  const snap = await db
+    .collection('properties')
+    .where('hostId', '==', uid)
+    .where('propertyType', '==', 'airbnb_str')
+    .where('icalConnected', '==', true)
+    .get();
+  return snap.size;
+}
+
+export function clampStrProQuantity(count: number): number {
+  const n = Math.floor(Number(count) || 0);
+  return Math.max(STR_PRO_MIN_QUANTITY, Math.min(STR_PRO_MAX_QUANTITY, n));
+}
+
 export async function createSubscriptionCheckoutSession(params: {
   db: Firestore;
   uid: string;
   plan: 'str_pro' | 'home_pass';
-  propertyCount?: number;
   returnOrigin: string;
 }): Promise<{ checkoutUrl: string; sessionId: string }> {
   const stripe = getStripeClient();
@@ -654,9 +710,11 @@ export async function createSubscriptionCheckoutSession(params: {
   }
 
   const customerId = await ensureStripeCustomerId(params.db, stripe, account);
+  // The client used to send this count; the server now derives it, so a host
+  // cannot subscribe for 1 listing while running 10.
   const quantity =
     params.plan === 'str_pro'
-      ? Math.max(1, Math.min(50, Math.floor(Number(params.propertyCount) || 1)))
+      ? clampStrProQuantity(await countBillableStrProperties(params.db, params.uid))
       : 1;
 
   if (await hasLiveSubscriptionForPlan(stripe, customerId, params.plan, priceId)) {
@@ -693,6 +751,132 @@ export async function createSubscriptionCheckoutSession(params: {
   }
 
   return { checkoutUrl: session.url, sessionId: session.id };
+}
+
+type StripeSubscriptionsClient = Pick<Stripe, 'subscriptions'>;
+
+const LIVE_SUBSCRIPTION_STATUSES = new Set(['active', 'trialing', 'past_due']);
+
+/** The host's live STR Pro subscription, by plan metadata or by price id. */
+export function pickStrProSubscription(
+  subs: Stripe.Subscription[],
+  strPriceId: string
+): Stripe.Subscription | null {
+  return (
+    subs.find((sub) => {
+      if (!LIVE_SUBSCRIPTION_STATUSES.has(sub.status)) return false;
+      if (sub.metadata?.plan === 'str_pro') return true;
+      if (sub.metadata?.plan === 'home_pass') return false;
+      return Boolean(strPriceId) && (sub.items?.data || []).some((it) => it.price?.id === strPriceId);
+    }) || null
+  );
+}
+
+export type StrProQuantityReconcileResult =
+  | { outcome: 'skipped'; reason: 'no_str_pro_subscription' | 'no_stripe_customer' | 'stripe_not_configured' | 'subscription_not_found' }
+  | { outcome: 'unchanged'; subscriptionId: string; quantity: number; billableCount: number }
+  | { outcome: 'updated'; subscriptionId: string; previousQuantity: number; quantity: number; billableCount: number };
+
+/**
+ * Keeps the STR Pro quantity equal to the host's billable listing count.
+ *
+ * Safe to call from anywhere properties change: it does nothing for hosts
+ * without a live STR Pro subscription, and nothing when the quantity already
+ * matches. The quantity never drops below 1 (Stripe rejects 0); a host with
+ * no connected listings stays at 1 until they cancel in the billing portal.
+ * A change is prorated so the host pays only for the days each listing was on.
+ */
+export async function reconcileStrProSubscriptionQuantity(params: {
+  db: Firestore;
+  uid: string;
+  stripe?: StripeSubscriptionsClient;
+  logger?: Pick<Console, 'log' | 'warn'>;
+}): Promise<StrProQuantityReconcileResult> {
+  const logger = params.logger || console;
+  const userSnap = await params.db.collection('users').doc(params.uid).get();
+  const account = fromAdminSnapshot<UserAccount>(userSnap);
+  if (!account || !hasActiveSubscription(account) || account.strSubscriptionPlan !== 'str_pro') {
+    return { outcome: 'skipped', reason: 'no_str_pro_subscription' };
+  }
+  if (!account.stripeCustomerId) {
+    return { outcome: 'skipped', reason: 'no_stripe_customer' };
+  }
+
+  let stripe = params.stripe;
+  if (!stripe) {
+    try {
+      stripe = getStripeClient();
+    } catch {
+      return { outcome: 'skipped', reason: 'stripe_not_configured' };
+    }
+  }
+
+  const strPriceId = (process.env.STRIPE_STR_PRICE_ID || '').trim();
+  const list = await stripe.subscriptions.list({
+    customer: account.stripeCustomerId,
+    status: 'all',
+    limit: 100,
+  });
+  const sub = pickStrProSubscription(list.data, strPriceId);
+  const item = sub?.items?.data?.[0];
+  if (!sub || !item) {
+    return { outcome: 'skipped', reason: 'subscription_not_found' };
+  }
+
+  const billableCount = await countBillableStrProperties(params.db, params.uid);
+  const desired = clampStrProQuantity(billableCount);
+  const current = typeof item.quantity === 'number' ? item.quantity : 1;
+
+  if (current === desired) {
+    return { outcome: 'unchanged', subscriptionId: sub.id, quantity: current, billableCount };
+  }
+
+  await stripe.subscriptions.update(
+    sub.id,
+    {
+      items: [{ id: item.id, quantity: desired }],
+      proration_behavior: 'create_prorations',
+    },
+    // Keyed on the transition, so a retry of the same change is a no-op but
+    // a later move back to this quantity is still applied.
+    { idempotencyKey: `linx:subqty:${stableHash(`${sub.id}|${current}->${desired}`)}` }
+  );
+  await params.db.collection('users').doc(params.uid).set(
+    { strSubscriptionQuantity: desired, updatedAt: FieldValue.serverTimestamp() },
+    { merge: true }
+  );
+  logger.log(
+    `[billing] STR Pro quantity for ${params.uid} (${sub.id}): ${current} -> ${desired} (billable listings: ${billableCount})`
+  );
+  return { outcome: 'updated', subscriptionId: sub.id, previousQuantity: current, quantity: desired, billableCount };
+}
+
+/**
+ * Hourly safety net: reconciles every host with a live STR Pro subscription,
+ * catching property changes made directly from the app (create, delete,
+ * calendar disconnect) that did not go through a server route.
+ */
+export async function reconcileAllStrProSubscriptions(
+  db: Firestore,
+  options: { stripe?: StripeSubscriptionsClient; logger?: Pick<Console, 'log' | 'warn'> } = {}
+): Promise<{ hosts: number; updated: number; failed: number }> {
+  const logger = options.logger || console;
+  const snap = await db.collection('users').where('strSubscriptionPlan', '==', 'str_pro').get();
+  let updated = 0;
+  let failed = 0;
+  for (const doc of snap.docs) {
+    try {
+      const result = await reconcileStrProSubscriptionQuantity({ db, uid: doc.id, stripe: options.stripe, logger });
+      if (result.outcome === 'updated') updated += 1;
+    } catch (err) {
+      failed += 1;
+      logger.warn(
+        `[billing] STR Pro quantity reconcile failed for ${doc.id}:`,
+        err instanceof Error ? err.message : String(err)
+      );
+    }
+  }
+  return { hosts: snap.size, updated, failed };
 }
 
 export async function createCustomerBillingPortalSession(params: {
@@ -842,9 +1026,13 @@ async function applyJobPaymentCaptured(
 
     const hostSnap = await tx.get(db.collection('users').doc(job.hostId));
     const hostAccount = fromAdminSnapshot<UserAccount>(hostSnap);
+    const propertySnap = job.propertyId
+      ? await tx.get(db.collection('properties').doc(job.propertyId))
+      : null;
+    const jobProperty = propertySnap ? fromAdminSnapshot<Property>(propertySnap) : null;
     const amounts = computeServerJobCheckoutAmounts({
       agreedPriceUsd: job.agreedPrice || job.postedPrice,
-      hasActiveCustomerSubscription: hasActiveSubscription(hostAccount),
+      hostBookingFeeWaived: hostBookingFeeWaived(hostAccount, isStrJob(job, jobProperty)),
     });
 
     tx.update(jobRef, {
@@ -1201,11 +1389,13 @@ export async function handleVerifiedStripeEvent(
       const periodEndIso =
         typeof periodEndUnix === 'number' ? new Date(periodEndUnix * 1000).toISOString() : '';
 
+      const quantity = sub.items?.data?.[0]?.quantity;
       await params.db.collection('users').doc(uid).set(
         {
           strSubscriptionStatus: subStatus,
           strSubscriptionPlan: plan,
           strSubscriptionCurrentPeriodEnd: periodEndIso,
+          ...(typeof quantity === 'number' ? { strSubscriptionQuantity: quantity } : {}),
           updatedAt: FieldValue.serverTimestamp(),
         },
         { merge: true }
