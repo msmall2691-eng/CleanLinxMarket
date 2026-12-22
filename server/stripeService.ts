@@ -7,6 +7,7 @@ import {
   isCleanerAccountRole,
   isCustomerAccountRole,
   type Job,
+  type Property,
   type StripeSubscriptionStatus,
   type UserAccount,
 } from '../src/types/linx.ts';
@@ -82,7 +83,8 @@ export function resolveSafeReturnOrigin(
 
 export function computeServerJobCheckoutAmounts(params: {
   agreedPriceUsd: number;
-  hasActiveCustomerSubscription: boolean;
+  /** True only when the host's plan covers this kind of job (see hostBookingFeeWaived). */
+  hostBookingFeeWaived: boolean;
 }): {
   agreedPriceCents: number;
   hostBookingFeeCents: number;
@@ -92,7 +94,7 @@ export function computeServerJobCheckoutAmounts(params: {
   customerTotalCents: number;
 } {
   const agreedPriceCents = Math.max(100, Math.round(params.agreedPriceUsd * 100));
-  const hostBookingFeeCents = params.hasActiveCustomerSubscription
+  const hostBookingFeeCents = params.hostBookingFeeWaived
     ? 0
     : Math.round(FIELD_LIMITS.residentialPerJobFee * 100);
   const cleanerPlatformFeeCents = Math.round(
@@ -117,6 +119,36 @@ function hasActiveSubscription(account: UserAccount | null): boolean {
     account?.strSubscriptionStatus === 'active' ||
     account?.strSubscriptionStatus === 'trialing'
   );
+}
+
+/**
+ * A job is an STR turnover when its property is a short-term rental. Jobs do
+ * not store the property type, so the property doc decides; when it is gone,
+ * the job's own clean type / calendar source stand in.
+ */
+export function isStrJob(
+  job: Pick<Job, 'cleanType' | 'source'>,
+  property: Pick<Property, 'propertyType'> | null
+): boolean {
+  if (property) return property.propertyType === 'airbnb_str';
+  return job.cleanType === 'turnover' || job.source === 'airbnb_ical';
+}
+
+/**
+ * The per-booking fee is waived only by the plan that covers that kind of job:
+ * Home Pass covers residential cleans, STR Pro covers short-term-rental
+ * turnovers. Any other combination, or no live subscription, pays the fee.
+ */
+export function hostBookingFeeWaived(account: UserAccount | null, jobIsStr: boolean): boolean {
+  if (!hasActiveSubscription(account)) return false;
+  const plan = account?.strSubscriptionPlan;
+  return jobIsStr ? plan === 'str_pro' : plan === 'home_pass';
+}
+
+async function loadJobProperty(db: Firestore, job: Job): Promise<Property | null> {
+  if (!job.propertyId) return null;
+  const snap = await db.collection('properties').doc(job.propertyId).get();
+  return fromAdminSnapshot<Property>(snap);
 }
 
 async function ensureStripeCustomerId(
@@ -325,9 +357,10 @@ export async function createJobPaymentCheckoutSession(params: {
   const cleanerSnap = await params.db.collection('users').doc(job.assignedCleanerId).get();
   const cleanerAccount = fromAdminSnapshot<UserAccount>(cleanerSnap);
 
+  const jobProperty = await loadJobProperty(params.db, job);
   const amounts = computeServerJobCheckoutAmounts({
     agreedPriceUsd: job.agreedPrice || job.postedPrice,
-    hasActiveCustomerSubscription: hasActiveSubscription(hostAccount),
+    hostBookingFeeWaived: hostBookingFeeWaived(hostAccount, isStrJob(job, jobProperty)),
   });
 
   const customerId = await ensureStripeCustomerId(params.db, stripe, hostAccount);
@@ -842,9 +875,13 @@ async function applyJobPaymentCaptured(
 
     const hostSnap = await tx.get(db.collection('users').doc(job.hostId));
     const hostAccount = fromAdminSnapshot<UserAccount>(hostSnap);
+    const propertySnap = job.propertyId
+      ? await tx.get(db.collection('properties').doc(job.propertyId))
+      : null;
+    const jobProperty = propertySnap ? fromAdminSnapshot<Property>(propertySnap) : null;
     const amounts = computeServerJobCheckoutAmounts({
       agreedPriceUsd: job.agreedPrice || job.postedPrice,
-      hasActiveCustomerSubscription: hasActiveSubscription(hostAccount),
+      hostBookingFeeWaived: hostBookingFeeWaived(hostAccount, isStrJob(job, jobProperty)),
     });
 
     tx.update(jobRef, {

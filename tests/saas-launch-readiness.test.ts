@@ -52,7 +52,7 @@ async function withServer(
 test('computeServerJobCheckoutAmounts calculates 10% cleaner fee + $6 residential booking fee accurately', () => {
   const residential = computeServerJobCheckoutAmounts({
     agreedPriceUsd: 180,
-    hasActiveCustomerSubscription: false,
+    hostBookingFeeWaived: false,
   });
   assert.equal(residential.agreedPriceCents, 18000);
   assert.equal(residential.hostBookingFeeCents, 600);
@@ -63,7 +63,7 @@ test('computeServerJobCheckoutAmounts calculates 10% cleaner fee + $6 residentia
 
   const subscriber = computeServerJobCheckoutAmounts({
     agreedPriceUsd: 180,
-    hasActiveCustomerSubscription: true,
+    hostBookingFeeWaived: true,
   });
   assert.equal(subscriber.hostBookingFeeCents, 0);
   assert.equal(subscriber.cleanerPlatformFeeCents, 1800);
