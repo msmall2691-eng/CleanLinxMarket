@@ -33,6 +33,7 @@ import {
   type WeeklyAvailability,
 } from '../src/types/linx.ts';
 import {
+  describeCleanerDayOff,
   evaluateInstantBookingEligibility,
   getDayKeyFromIsoDate,
   parseAvailabilityWindow,
@@ -2295,6 +2296,14 @@ export async function submitJobBidOnBackend(
     );
   }
   assertCleanerIdApproved(cleaner);
+
+  // A cleaner who is Off that day could apply, win the offer, and then fail the
+  // accept-time availability check, leaving the host waiting on an offer that can
+  // never be accepted. Refuse at apply time instead, in the cleaner's own words.
+  const dayOff = describeCleanerDayOff(cleaner, job.scheduledDate);
+  if (dayOff) {
+    throw new InstantBookingError(422, 'CLEANER_UNAVAILABLE_ON_DAY', dayOff.message);
+  }
 
   let bidType: 'take_posted' | 'custom_bid' =
     raw.bidType === 'custom_bid' ? 'custom_bid' : 'take_posted';

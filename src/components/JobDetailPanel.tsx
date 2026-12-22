@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import {
   collection,
   limit,
@@ -70,6 +71,7 @@ import {
   type JobPhotoDraft,
 } from '../types/linx';
 import { formatReadableDate } from '../lib/ical';
+import { describeCleanerDayOff } from '../lib/bookingEligibility';
 import { estimateCleanMinutes, formatDurationMinutes } from '../lib/turnoverPricing';
 import { formatExpirationCountdown, isTimestampExpired } from '../lib/slotReservation';
 import {
@@ -372,6 +374,12 @@ export function JobDetailPanel({
   }, [job.id, job.status, isHost, isAssignedCleaner, activeView, currentUid, isPendingServerSync]);
 
   const myExistingBid = bids.find((b) => b.cleanerId === currentUid);
+  // The cleaner's own hours block applying, so the host never gets an offer that
+  // can't be accepted. The server enforces the same rule.
+  const dayOff =
+    activeView === 'cleaner' && job.status === 'open'
+      ? describeCleanerDayOff(cleanerProfile, job.scheduledDate)
+      : null;
 
   const handleBidSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -1235,18 +1243,37 @@ export function JobDetailPanel({
                   </p>
                 )}
 
+                {!bookLockHint && dayOff && (
+                  <p className="text-xs text-warning flex items-start gap-1.5">
+                    <Lock className="w-3.5 h-3.5 shrink-0 mt-0.5" aria-hidden="true" />
+                    <span>
+                      {dayOff.reason === 'weekly_off'
+                        ? `You're marked Off on ${dayOff.dayName}s. `
+                        : `You blocked ${job.scheduledDate} on your calendar. `}
+                      <Link to="/cleaner/profile" className="font-semibold underline hover:text-ink">
+                        Update your hours
+                      </Link>{' '}
+                      to apply.
+                    </span>
+                  </p>
+                )}
+
                 <button
                   type="submit"
-                  disabled={submittingAction || Boolean(bookLockHint)}
+                  disabled={submittingAction || Boolean(bookLockHint) || Boolean(dayOff)}
                   className={`w-full px-4 py-2.5 text-sm font-semibold rounded-full disabled:opacity-50 transition-colors ${
-                    bookLockHint
+                    bookLockHint || dayOff
                       ? 'bg-surface-muted text-ink-muted cursor-not-allowed'
                       : 'text-cta-ink bg-cta hover:bg-cta-hover cursor-pointer'
                   }`}
                 >
                   {bookLockHint
                     ? bookLockHint
-                    : submittingAction
+                    : dayOff
+                      ? dayOff.reason === 'weekly_off'
+                        ? `Off on ${dayOff.dayName}s`
+                        : 'Date blocked on your calendar'
+                      : submittingAction
                       ? !job.allowBids && !job.invitedCleanerId
                         ? 'Booking...'
                         : 'Sending...'

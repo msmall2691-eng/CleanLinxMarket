@@ -1235,6 +1235,43 @@ describe('Government ID is required before a cleaner can work; background check 
     }
   });
 
+  test('a cleaner marked Off on the job day is refused at apply time, in second person', async () => {
+    const adapter = seedMarketplaceAdapter();
+    const { jobId, close } = await openJob(adapter); // 2026-07-20 is a Monday
+    try {
+      const base = makeCleaner('cleaner_hana');
+      adapter.cleaners.set(
+        'cleaner_hana',
+        makeCleaner('cleaner_hana', { availability: { ...base.availability, mon: 'Off' } })
+      );
+      await assert.rejects(
+        () => submitJobBidOnBackend(jobId, { bidAmount: 200, bidType: 'take_posted' }, 'tok_cleaner', adapter),
+        (err: unknown) =>
+          err instanceof InstantBookingError &&
+          err.statusCode === 422 &&
+          err.code === 'CLEANER_UNAVAILABLE_ON_DAY' &&
+          /You're marked Off on Mondays/.test(err.message)
+      );
+      assert.equal(adapter.bids.get(jobId)?.size ?? 0, 0);
+
+      // A date blocked on the cleaner's (private) calendar is refused the same way.
+      adapter.cleaners.set('cleaner_hana', makeCleaner('cleaner_hana'));
+      const priv = adapter.privateVerifs.get('cleaner_hana')!;
+      adapter.privateVerifs.set('cleaner_hana', { ...priv, blockedDates: ['2026-07-20'] });
+      await assert.rejects(
+        () => submitJobBidOnBackend(jobId, { bidAmount: 200, bidType: 'take_posted' }, 'tok_cleaner', adapter),
+        (err: unknown) => err instanceof InstantBookingError && err.code === 'CLEANER_UNAVAILABLE_ON_DAY'
+      );
+
+      // Open that day again and the same application goes through.
+      adapter.privateVerifs.set('cleaner_hana', priv);
+      const bid = await submitJobBidOnBackend(jobId, { bidAmount: 200, bidType: 'take_posted' }, 'tok_cleaner', adapter);
+      assert.ok(adapter.bids.get(jobId)!.get(bid.bidId));
+    } finally {
+      await close();
+    }
+  });
+
   test('instant booking eligibility refuses a cleaner whose ID is not approved', () => {
     const input = {
       town: 'Portland, ME', scheduledDate: '2026-07-20', timeWindow: '10:00 AM - 12:00 PM',
