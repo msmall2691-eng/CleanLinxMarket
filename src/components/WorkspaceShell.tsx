@@ -698,6 +698,12 @@ export function WorkspaceShell({
     setLoadingData(true);
     loadStaticCollections().finally(() => setLoadingData(false));
 
+    // Only the account's own role subscribes. A host never renders the open board
+    // or the assigned/invited lists; a cleaner never renders `hostId == uid`. There is
+    // no admin role in AccountRole (see types/linx.ts), so the split is two-way: an
+    // account without a role yet is treated as a host, matching `activeView`.
+    const isCleaner = isCleanerAccountRole(accountRole);
+
     const openQuery = query(
       collection(db, 'jobs'),
       where('status', '==', 'open'),
@@ -751,41 +757,58 @@ export function WorkspaceShell({
       });
     };
 
-    const unsubOpen = onSnapshot(
-      openQuery,
-      (snap) => {
-        updatePendingFromSnap('open', snap.docs);
-        setFsOpenJobs(snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<Job, 'id'>) })));
-      },
-      (err) => handleFirestoreError(err, OperationType.LIST, 'jobs(open)')
-    );
+    const unsubs: Array<() => void> = [];
 
-    const unsubHost = onSnapshot(
-      hostQuery,
-      (snap) => {
-        updatePendingFromSnap('host', snap.docs);
-        setFsHostJobs(snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<Job, 'id'>) })));
-      },
-      (err) => handleFirestoreError(err, OperationType.LIST, 'jobs(host)')
-    );
+    if (isCleaner) {
+      // Lists the cleaner never sees must not linger from a previous role.
+      setFsHostJobs([]);
+      updatePendingFromSnap('host', []);
 
-    const unsubAssigned = onSnapshot(
-      assignedQuery,
-      (snap) => {
-        updatePendingFromSnap('assigned', snap.docs);
-        setFsAssignedJobs(snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<Job, 'id'>) })));
-      },
-      (err) => handleFirestoreError(err, OperationType.LIST, 'jobs(assigned)')
-    );
+      unsubs.push(
+        onSnapshot(
+          openQuery,
+          (snap) => {
+            updatePendingFromSnap('open', snap.docs);
+            setFsOpenJobs(snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<Job, 'id'>) })));
+          },
+          (err) => handleFirestoreError(err, OperationType.LIST, 'jobs(open)')
+        ),
+        onSnapshot(
+          assignedQuery,
+          (snap) => {
+            updatePendingFromSnap('assigned', snap.docs);
+            setFsAssignedJobs(snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<Job, 'id'>) })));
+          },
+          (err) => handleFirestoreError(err, OperationType.LIST, 'jobs(assigned)')
+        ),
+        onSnapshot(
+          invitedQuery,
+          (snap) => {
+            updatePendingFromSnap('invited', snap.docs);
+            setFsInvitedJobs(snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<Job, 'id'>) })));
+          },
+          (err) => handleFirestoreError(err, OperationType.LIST, 'jobs(invited)')
+        )
+      );
+    } else {
+      setFsOpenJobs([]);
+      setFsAssignedJobs([]);
+      setFsInvitedJobs([]);
+      updatePendingFromSnap('open', []);
+      updatePendingFromSnap('assigned', []);
+      updatePendingFromSnap('invited', []);
 
-    const unsubInvited = onSnapshot(
-      invitedQuery,
-      (snap) => {
-        updatePendingFromSnap('invited', snap.docs);
-        setFsInvitedJobs(snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<Job, 'id'>) })));
-      },
-      (err) => handleFirestoreError(err, OperationType.LIST, 'jobs(invited)')
-    );
+      unsubs.push(
+        onSnapshot(
+          hostQuery,
+          (snap) => {
+            updatePendingFromSnap('host', snap.docs);
+            setFsHostJobs(snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<Job, 'id'>) })));
+          },
+          (err) => handleFirestoreError(err, OperationType.LIST, 'jobs(host)')
+        )
+      );
+    }
 
     const unsubReviews = onSnapshot(
       reviewsQuery,
@@ -797,12 +820,11 @@ export function WorkspaceShell({
       (err) => handleFirestoreError(err, OperationType.LIST, 'reviews')
     );
 
+    // Reviews back both the host's cleaner directory and the cleaner's own profile.
+    unsubs.push(unsubReviews);
+
     return () => {
-      unsubOpen();
-      unsubHost();
-      unsubAssigned();
-      unsubInvited();
-      unsubReviews();
+      unsubs.forEach((unsub) => unsub());
     };
   }, [authReady, uid, accountRole]);
 
@@ -3067,6 +3089,7 @@ export function WorkspaceShell({
                   >
                     <JobDetailPanel
                       job={selectedJob}
+                      liveMessages={fsActiveMessagesByJobId[selectedJob.id]}
                       currentUid={uid}
                       currentUserName={displayName}
                       activeView={activeView}
@@ -3214,6 +3237,7 @@ export function WorkspaceShell({
                   >
                     <JobDetailPanel
                       job={selectedJob}
+                      liveMessages={fsActiveMessagesByJobId[selectedJob.id]}
                       currentUid={uid}
                       currentUserName={displayName}
                       activeView={activeView}
@@ -3679,6 +3703,7 @@ export function WorkspaceShell({
                   >
                     <JobDetailPanel
                       job={selectedJob}
+                      liveMessages={fsActiveMessagesByJobId[selectedJob.id]}
                       currentUid={uid}
                       currentUserName={displayName}
                       activeView={activeView}

@@ -112,6 +112,12 @@ interface JobDetailPanelProps {
   smsNotifications?: SimulatedSmsNotification[];
   smsPrefs?: SmsPreferences;
   isPendingServerSync?: boolean;
+  /**
+   * Messages already streamed by the parent (WorkspaceShell keeps a live listener on
+   * each active job's thread for the unread badge). When defined, the panel renders
+   * these instead of opening a second listener on the same `jobs/{id}/messages`.
+   */
+  liveMessages?: JobMessage[];
   onStatusSmsTriggered?: (job: Job, event: SmsTriggerEvent) => void;
   onOpenSmsSettings?: () => void;
   onSimulateJobSms?: (job: Job, event: SmsTriggerEvent) => void;
@@ -176,6 +182,7 @@ export function JobDetailPanel({
   smsNotifications = [],
   smsPrefs,
   isPendingServerSync = false,
+  liveMessages,
   onStatusSmsTriggered,
   onOpenSmsSettings,
   onSimulateJobSms,
@@ -207,7 +214,8 @@ export function JobDetailPanel({
   const [selectedInsuranceCleaner, setSelectedInsuranceCleaner] = useState<CleanerProfile | null>(null);
 
   const [bids, setBids] = useState<JobBid[]>([]);
-  const [messages, setMessages] = useState<JobMessage[]>([]);
+  const [ownMessages, setOwnMessages] = useState<JobMessage[]>([]);
+  const messages = liveMessages ?? ownMessages;
   const [photos, setPhotos] = useState<JobPhoto[]>([]);
   const [loadingPhotos, setLoadingPhotos] = useState(false);
   const [chatText, setChatText] = useState('');
@@ -300,10 +308,11 @@ export function JobDetailPanel({
     return unsub;
   }, [job.id, currentUid, isHost, isPendingServerSync]);
 
-  // Live subscription to messages for this job
+  // Live subscription to messages for this job, unless the parent already streams it
+  const parentStreamsMessages = liveMessages !== undefined;
   useEffect(() => {
-    if (!currentUid || !canMessage || isPendingServerSync) {
-      setMessages([]);
+    if (!currentUid || !canMessage || isPendingServerSync || parentStreamsMessages) {
+      setOwnMessages([]);
       return;
     }
     const path = `jobs/${job.id}/messages`;
@@ -316,7 +325,7 @@ export function JobDetailPanel({
     const unsub = onSnapshot(
       q,
       (snap) => {
-        setMessages(
+        setOwnMessages(
           snap.docs
             .map((d) => ({ id: d.id, ...(d.data() as Omit<JobMessage, 'id'>) }))
             .reverse()
@@ -327,7 +336,7 @@ export function JobDetailPanel({
       }
     );
     return unsub;
-  }, [job.id, currentUid, canMessage, isPendingServerSync]);
+  }, [job.id, currentUid, canMessage, isPendingServerSync, parentStreamsMessages]);
 
   // Live subscription / lookup for room & cleaning focus-area photos
   useEffect(() => {

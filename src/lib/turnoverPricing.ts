@@ -195,28 +195,61 @@ export function calculateTurnoverWindow(
   };
 }
 
+/** The clean type a property's posts default to when the host has not picked one. */
+export function defaultCleanTypeForProperty(propertyType: PropertyType | undefined): CleanType {
+  return propertyType === 'airbnb_str'
+    ? 'turnover'
+    : propertyType === 'commercial'
+      ? 'commercial'
+      : 'standard';
+}
+
+export interface SuggestedPriceInput {
+  beds: number;
+  baths: number;
+  sqft: number;
+  cleanType?: CleanType;
+  frequency?: CleanFrequency;
+}
+
+/**
+ * THE single source of a suggested clean price for a home of a given size.
+ * Every default, prefill, "Est. $X" button, estimator headline and low-price
+ * warning in the app must derive from this so a host never sees two numbers
+ * for one property. It is the estimator's recommended figure with no
+ * surcharges (same-day, linens, pets) applied.
+ */
+export function suggestedPriceUsd(input: SuggestedPriceInput): number {
+  return calculateInstantQuote({
+    beds: input.beds,
+    baths: input.baths,
+    sqft: input.sqft,
+    cleanType: input.cleanType ?? 'standard',
+    frequency: input.frequency ?? 'one_time',
+  }).recommendedUsd;
+}
+
+/** Suggested price for a saved property, keyed on its own size and type. */
+export function suggestedPropertyPriceUsd(
+  prop: { beds: number; baths: number; sqft: number; propertyType?: PropertyType },
+  cleanType?: CleanType
+): number {
+  return suggestedPriceUsd({
+    beds: prop.beds,
+    baths: prop.baths,
+    sqft: prop.sqft,
+    cleanType: cleanType ?? defaultCleanTypeForProperty(prop.propertyType),
+  });
+}
+
+/** Positional alias of suggestedPriceUsd kept for existing call sites. */
 export function suggestPropertyRateUsd(
   beds: number,
   baths: number,
   sqft: number,
   cleanType: CleanType = 'turnover'
 ): number {
-  const safeBeds = Math.max(0, Math.min(20, Number(beds) || 0));
-  const safeBaths = Math.max(0, Math.min(20, Number(baths) || 0));
-  const safeSqft = Math.max(150, Math.min(30000, Number(sqft) || 1200));
-
-  const base = 75 + safeBeds * 25 + safeBaths * 22 + Math.round((safeSqft / 500) * 12);
-  const typeFactor =
-    cleanType === 'deep' || cleanType === 'move_out'
-      ? 1.3
-      : cleanType === 'commercial'
-        ? 1.15
-        : cleanType === 'standard'
-          ? 0.95
-          : 1.0;
-
-  const rounded5 = Math.round((base * typeFactor) / 5) * 5;
-  return Math.max(85, Math.min(2500, rounded5));
+  return suggestedPriceUsd({ beds, baths, sqft, cleanType });
 }
 
 export function calculatePropertyPricing(
