@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { Check, Mail, MessageSquare, Smartphone, X } from 'lucide-react';
+import { Check, MessageSquare, Smartphone, X } from 'lucide-react';
 import type { Job, UserNotificationPreferences } from '../types/linx';
 import {
   formatSmsEventLabel,
@@ -12,6 +12,7 @@ import {
   fetchNotificationPreferences,
   updateNotificationPreferences,
 } from '../services/linxSaaS';
+import { LinxMark } from './brand/LinxMark';
 
 interface SmsSimulationToastProps {
   sms: SimulatedSmsNotification | null;
@@ -203,7 +204,7 @@ export function SmsInboxModal({
       setLivePrefs(res.preferences);
       setLiveProviders(res.readiness);
       setLivePhone(res.preferences.phoneE164 || '');
-      setLiveNotice('Live SMS & email notification preferences saved.');
+      setLiveNotice('Alert settings saved.');
     } catch (err) {
       setLiveError(
         err instanceof Error ? err.message : 'Unable to save live notification preferences.'
@@ -264,33 +265,35 @@ export function SmsInboxModal({
               onSubmit={handleSaveLivePrefs}
               className="bg-accent-soft/60 border border-accent-line rounded-2xl p-4 space-y-3"
             >
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <Mail className="w-4 h-4 text-accent" aria-hidden="true" />
-                  <p className="text-sm font-bold text-ink">
-                    Live SMS &amp; Email Delivery
+              <div className="flex items-center gap-2.5">
+                <LinxMark className="w-7 h-7 rounded-lg shrink-0" />
+                <div className="min-w-0">
+                  <p className="text-sm font-bold text-ink">LINX text alerts</p>
+                  <p className="text-xs text-ink-muted">
+                    {audience === 'cleaner'
+                      ? 'New jobs, booking requests, offers and backup requests'
+                      : 'Cleaner booked, on the way, arrived and finished'}
                   </p>
                 </div>
-                {liveProviders && (
-                  <span className="text-xs font-mono text-ink-muted">
-                    SMS: {liveProviders.smsConfigured ? 'Active' : 'Server env needed'} · Email:{' '}
-                    {liveProviders.emailConfigured ? 'Active' : 'Server env needed'}
-                  </span>
-                )}
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-end">
                 <div>
-                  <label className="block text-xs font-medium text-ink-secondary mb-1">
-                    Verified mobile number (US/E.164)
+                  <label
+                    htmlFor="linx-sms-phone"
+                    className="block text-xs font-medium text-ink-secondary mb-1"
+                  >
+                    Mobile phone number
                   </label>
                   <input
+                    id="linx-sms-phone"
                     type="tel"
+                    autoComplete="tel"
                     maxLength={24}
                     value={livePhone}
                     onChange={(e) => setLivePhone(e.target.value)}
-                    placeholder="+12075550148"
-                    className="w-full px-3 py-2 text-xs font-mono tabular-nums bg-surface-solid border border-line-strong rounded-xl text-ink"
+                    placeholder="(207) 555-0148"
+                    className="w-full px-3 py-2 text-sm tabular-nums bg-surface-solid border border-line-strong rounded-xl text-ink"
                   />
                 </div>
                 <button
@@ -298,36 +301,64 @@ export function SmsInboxModal({
                   disabled={savingLive}
                   className="px-4 py-2 text-xs font-semibold text-cta-ink bg-cta rounded-full hover:bg-cta-hover disabled:opacity-60 transition-colors cursor-pointer"
                 >
-                  {savingLive ? 'Saving...' : 'Save Live Alert Settings'}
+                  {savingLive ? 'Saving...' : 'Save alert settings'}
                 </button>
               </div>
 
-              <div className="flex flex-wrap items-center gap-4 text-xs text-ink">
-                <label className="inline-flex items-center gap-2 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={liveSmsOptIn}
-                    onChange={(e) => setLiveSmsOptIn(e.target.checked)}
-                    className="accent-accent cursor-pointer"
-                  />
-                  <span>Opt in to live SMS alerts</span>
-                </label>
-                <label className="inline-flex items-center gap-2 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={liveEmailOptIn}
-                    onChange={(e) => setLiveEmailOptIn(e.target.checked)}
-                    className="accent-accent cursor-pointer"
-                  />
-                  <span>Transactional email alerts</span>
-                </label>
-              </div>
+              <label className="flex items-start gap-2 text-xs text-ink cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={liveSmsOptIn}
+                  onChange={(e) => setLiveSmsOptIn(e.target.checked)}
+                  className="accent-accent cursor-pointer mt-0.5"
+                />
+                <span>
+                  <strong>Yes, text me LINX alerts at this number.</strong> I agree to receive
+                  automated text messages from LINX about{' '}
+                  {audience === 'cleaner'
+                    ? 'new jobs near me, booking requests, offers and backup requests'
+                    : 'my bookings: when a cleaner applies or books, is on the way, arrives and finishes'}
+                  . Message frequency varies. Msg &amp; data rates may apply. Reply{' '}
+                  <strong>STOP</strong> to opt out, <strong>HELP</strong> for help. Consent is not
+                  a condition of booking or using LINX.{' '}
+                  <a
+                    href="/legal/sms.html"
+                    target="_blank"
+                    rel="noopener"
+                    className="underline hover:text-accent"
+                  >
+                    SMS terms
+                  </a>{' '}
+                  ·{' '}
+                  <a
+                    href="/legal/privacy.html"
+                    target="_blank"
+                    rel="noopener"
+                    className="underline hover:text-accent"
+                  >
+                    Privacy policy
+                  </a>
+                </span>
+              </label>
 
-              <p className="text-xs text-ink-muted leading-relaxed">
-                By opting in, you agree to receive automated job alerts and status SMS updates from LINX. Msg
-                &amp; data rates may apply. Reply <strong>STOP</strong> at any time to unsubscribe.
-                {livePrefs?.smsOptedOutViaStop ? ' (Currently opted out via STOP.)' : ''}
-              </p>
+              <label className="inline-flex items-center gap-2 text-xs text-ink cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={liveEmailOptIn}
+                  onChange={(e) => setLiveEmailOptIn(e.target.checked)}
+                  className="accent-accent cursor-pointer"
+                />
+                <span>Email me the same alerts</span>
+              </label>
+
+              {livePrefs?.smsOptedOutViaStop && (
+                <p className="text-xs text-ink-muted">
+                  You replied STOP, so texts are off. Tick the box and save to turn them back on.
+                </p>
+              )}
+              {liveProviders && !liveProviders.smsConfigured && (
+                <p className="text-xs text-ink-muted">Texts are not switched on for LINX yet.</p>
+              )}
 
               {liveNotice && (
                 <p className="text-xs font-medium text-success">
