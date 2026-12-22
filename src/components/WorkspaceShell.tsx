@@ -45,6 +45,7 @@ import { db, handleFirestoreError, OperationType } from '../lib/firebase';
 import { useAuth } from '../context/AuthContext';
 import {
   claimJob,
+  submitJobBid,
   createJobWithAccess,
   deleteUserCalendarRule,
   listCleanerProfiles,
@@ -2055,6 +2056,45 @@ export function WorkspaceShell({
       setClaimingJobId(null);
     }
   };
+  // Card "Apply" on an open-to-applicants job: the same posted-price application the
+  // detail panel sends, so the button does what its label says.
+  const handleApplyAtPostedPrice = async (job: Job) => {
+    if (claimingJobId) return;
+    setClaimingJobId(job.id);
+    setClaimNotice(null);
+    try {
+      await submitJobBid(
+        job,
+        {
+          uid,
+          displayName: cleanerProfile?.displayName || displayName,
+          idVerified: cleanerProfile?.idVerified ?? false,
+          backgroundChecked: cleanerProfile?.backgroundCheckStatus === 'verified',
+          isInsured: cleanerProfile?.insuranceStatus === 'verified',
+          insuranceBonded: Boolean(cleanerProfile?.insuranceBonded),
+          insuranceCarrier: cleanerProfile?.insuranceCarrier,
+          insuranceCoverageLimit: cleanerProfile?.insuranceCoverageLimit,
+          yearsExperience: cleanerProfile?.yearsExperience ?? 1,
+          bringsSupplies: cleanerProfile?.bringsSupplies ?? true,
+        },
+        job.postedPrice,
+        'take_posted',
+        'Available during your posted window at the posted price.'
+      );
+      setSelectedJobId(job.id);
+      setClaimNotice({
+        kind: 'ok',
+        text: `Application sent for ${job.propertyName}, ${formatReadableDate(job.scheduledDate)} at $${job.postedPrice}. The host will pick from applicants.`,
+      });
+    } catch (err) {
+      setClaimNotice({
+        kind: 'error',
+        text: err instanceof Error ? err.message : "We couldn't send your application. Please try again.",
+      });
+    } finally {
+      setClaimingJobId(null);
+    }
+  };
   const openIdVerification = () => {
     setCleanerTab('profile');
     window.setTimeout(() => {
@@ -2958,7 +2998,10 @@ export function WorkspaceShell({
                                   locked: Boolean(bookLockHint),
                                   hint: bookLockHint,
                                   busy: claimingJobId === job.id,
-                                  onClick: () => handleClaimJob(job),
+                                  onClick: () =>
+                                    job.allowBids
+                                      ? handleApplyAtPostedPrice(job)
+                                      : handleClaimJob(job),
                                 }
                           }
                         />

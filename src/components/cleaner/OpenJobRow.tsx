@@ -15,8 +15,9 @@ interface OpenJobRowProps {
   /** Hide the host's private notes line (used by the public home page loop). */
   hideNotes?: boolean;
   /**
-   * One-tap booking for fixed-price jobs. When locked, the button is disabled and
-   * the hint says what to finish first.
+   * Primary action for the signed-in cleaner. On a fixed-price job it books in one
+   * tap; on an open-to-applicants job it sends a posted-price application. When
+   * locked, the button is disabled and the hint says what to finish first.
    */
   bookAction?: {
     label?: string;
@@ -155,7 +156,7 @@ export function OpenJobRow({
               disabled={bookAction.locked || bookAction.busy}
               className="px-4 py-2 rounded-full bg-accent text-white text-sm font-semibold shadow-sm active:scale-[0.98] transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed disabled:active:scale-100"
             >
-              {bookAction.busy ? 'Applying...' : 'Apply'}
+              {bookAction.busy ? 'Applying...' : bookAction.label || 'Apply at posted price'}
             </button>
             {bookAction.locked && bookAction.hint && (
               <p className="text-xs text-ink-muted pt-1">{bookAction.hint}</p>
