@@ -56,6 +56,7 @@ import {
 import { GoogleSignInButton } from './GoogleSignInButton';
 import type { PostJobInput } from './PostJobModal';
 import { TownInput, isValidTownValue, TOWN_INPUT_HINT } from './TownInput';
+import { suggestedPriceUsd, suggestedPropertyPriceUsd } from '../lib/turnoverPricing';
 
 interface GoogleCalendarModalProps {
   uid: string;
@@ -216,7 +217,7 @@ export function GoogleCalendarModal({
     String(
       existingRuleForProp?.turnoverRate ||
         strProperties.find((p) => p.id === importPropertyId)?.defaultPrice ||
-        210
+        suggestedPriceUsd({ beds: 3, baths: 2, sqft: 1600, cleanType: 'turnover' })
     )
   );
   const [sameDayBonus, setSameDayBonus] = useState<string>(
@@ -254,7 +255,7 @@ export function GoogleCalendarModal({
     const rule = syncRules.find((r) => r.propertyId === importPropertyId);
     if (prop) {
       setImportTown(prop.town);
-      setImportPrice(String(rule?.turnoverRate || prop.defaultPrice));
+      setImportPrice(String(rule?.turnoverRate || prop.defaultPrice || suggestedPropertyPriceUsd(prop)));
       setPreferredCleanerId(rule?.preferredCleanerId ?? prop.defaultCleanerId ?? '');
     }
     if (rule) {
@@ -624,7 +625,10 @@ export function GoogleCalendarModal({
       const prop = strProperties.find((p) => p.id === importPropertyId);
       const basePay = Math.max(
         30,
-        Math.min(5000, Number(importPrice) || prop?.defaultPrice || 185)
+        Math.min(
+          5000,
+          Number(importPrice) || prop?.defaultPrice || (prop ? suggestedPropertyPriceUsd(prop) : 185)
+        )
       );
       const bonus = Math.max(0, Math.min(500, Number(sameDayBonus) || 0));
 

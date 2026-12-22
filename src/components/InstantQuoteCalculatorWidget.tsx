@@ -89,18 +89,22 @@ export function InstantQuoteCalculatorWidget({
       setInternalExpanded((prev) => !prev);
     }
   };
-  const [selectedPropertyId, setSelectedPropertyId] = useState<string>('custom');
+  // Start on the host's first saved property so the estimate matches the home
+  // they will actually post for, rather than a generic 1,650 sq ft placeholder.
+  const initialProp = properties[0];
+  const initialIsStr = initialProp ? initialProp.propertyType === 'airbnb_str' : isStr;
+  const [selectedPropertyId, setSelectedPropertyId] = useState<string>(initialProp?.id ?? 'custom');
 
   // Core dimensional inputs
-  const [sqft, setSqft] = useState<number>(1650);
-  const [beds, setBeds] = useState<number>(3);
-  const [baths, setBaths] = useState<number>(2);
+  const [sqft, setSqft] = useState<number>(initialProp?.sqft ?? 1650);
+  const [beds, setBeds] = useState<number>(initialProp?.beds ?? 3);
+  const [baths, setBaths] = useState<number>(initialProp?.baths ?? 2);
 
   // Service configuration
-  const [cleanType, setCleanType] = useState<CleanType>(isStr ? 'turnover' : 'standard');
+  const [cleanType, setCleanType] = useState<CleanType>(initialIsStr ? 'turnover' : 'standard');
   const [frequency, setFrequency] = useState<CleanFrequency>('one_time');
-  const [sameDayFlip, setSameDayFlip] = useState<boolean>(isStr);
-  const [linensHandling, setLinensHandling] = useState<boolean>(isStr);
+  const [sameDayFlip, setSameDayFlip] = useState<boolean>(initialIsStr);
+  const [linensHandling, setLinensHandling] = useState<boolean>(initialIsStr);
   const [heavyTrafficOrPets, setHeavyTrafficOrPets] = useState<boolean>(false);
   const [showFeeBreakdown, setShowFeeBreakdown] = useState<boolean>(true);
   const cleanerKeepPct = 100 - FIELD_LIMITS.flatCleanerFeePct;

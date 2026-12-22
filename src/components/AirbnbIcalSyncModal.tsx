@@ -22,6 +22,7 @@ import {
   todayIsoDate,
 } from '../lib/ical';
 import { syncPropertyIcalOnServer } from '../services/linxSaaS';
+import { suggestedPriceUsd, suggestedPropertyPriceUsd } from '../lib/turnoverPricing';
 
 export interface IcalSyncRuleConfig {
   platform: 'airbnb' | 'vrbo' | 'other';
@@ -106,7 +107,15 @@ export function AirbnbIcalSyncModal({
   );
   const [defaultTimeWindow, setDefaultTimeWindow] = useState<string>('10:30 AM – 3:30 PM');
   const [turnoverRate, setTurnoverRate] = useState<string>(
-    String(selectedProp?.defaultPrice ?? 210)
+    String(
+      selectedProp?.defaultPrice ||
+        suggestedPriceUsd({
+          beds: selectedProp?.beds ?? 3,
+          baths: selectedProp?.baths ?? 2,
+          sqft: selectedProp?.sqft ?? 1600,
+          cleanType: 'turnover',
+        })
+    )
   );
   const [sameDayBonus, setSameDayBonus] = useState<string>('25');
   const [allowBids, setAllowBids] = useState<boolean>(true);
@@ -131,7 +140,7 @@ export function AirbnbIcalSyncModal({
     if (savedUrl.toLowerCase().includes('vrbo')) setPlatform('vrbo');
     else if (savedUrl.toLowerCase().includes('airbnb')) setPlatform('airbnb');
     else setPlatform('other');
-    setTurnoverRate(String(selectedProp.defaultPrice || 210));
+    setTurnoverRate(String(selectedProp.defaultPrice || suggestedPropertyPriceUsd(selectedProp)));
     setPreferredCleanerId(selectedProp.defaultCleanerId || '');
     setRawIcsInput('');
     setFetchNote(null);

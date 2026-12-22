@@ -45,6 +45,7 @@ import {
   calculatePropertyPricing,
   calculateTurnoverWindow,
   suggestPropertyRateUsd,
+  suggestedPriceUsd,
 } from '../lib/turnoverPricing';
 import type { GoogleCalendarSyncRule } from '../lib/googleCalendar';
 import type { PostJobInput } from './PostJobModal';
@@ -143,7 +144,16 @@ export function PropertiesCalendarView({
   const [propertyType, setPropertyType] = useState<PropertyType>(
     isStr ? 'airbnb_str' : 'residential'
   );
-  const [defaultPrice, setDefaultPrice] = useState(isStr ? '210' : '225');
+  const [defaultPrice, setDefaultPrice] = useState(() =>
+    String(
+      suggestedPriceUsd({
+        beds: 3,
+        baths: 2,
+        sqft: 1650,
+        cleanType: isStr ? 'turnover' : 'standard',
+      })
+    )
+  );
   const [icalUrl, setIcalUrl] = useState('');
   const [savingProp, setSavingProp] = useState(false);
 
@@ -403,7 +413,7 @@ export function PropertiesCalendarView({
         sqft: Number(sqft) || 1200,
         propertyType,
         icalUrl: isStr ? icalUrl : '',
-        defaultPrice: Number(defaultPrice) || 185,
+        defaultPrice: Number(defaultPrice) || addFormSuggestedRate,
       };
       await createProperty(hostId, payload);
       setName('');
@@ -496,13 +506,6 @@ export function PropertiesCalendarView({
         ? 'commercial'
         : 'standard';
 
-  const addFormSuggestedRate = suggestPropertyRateUsd(
-    Number(beds) || 2,
-    Number(baths) || 1,
-    Number(sqft) || 1200,
-    addFormCleanType
-  );
-
   const addFormQuote = useMemo(() => {
     return calculateInstantQuote({
       beds: Number(beds) || 2,
@@ -511,6 +514,9 @@ export function PropertiesCalendarView({
       cleanType: addFormCleanType,
     });
   }, [beds, baths, sqft, addFormCleanType]);
+  // The estimate shown, the "Use $X" button, the save fallback and the low-rate
+  // warning all read this one number.
+  const addFormSuggestedRate = addFormQuote.recommendedUsd;
 
   return (
     <div className="space-y-6">
@@ -817,7 +823,7 @@ export function PropertiesCalendarView({
                 <p className="text-xs font-semibold text-ink">
                   Instant Cleaning Cost Estimate:{' '}
                   <span className="font-mono tabular-nums text-success font-semibold text-sm">
-                    ${addFormQuote.recommendedUsd}
+                    ${addFormSuggestedRate}
                   </span>
                   <span className="text-ink-muted font-normal ml-2 font-mono text-xs">
                     (${addFormQuote.rangeLowUsd} – ${addFormQuote.rangeHighUsd} market range)
@@ -831,10 +837,10 @@ export function PropertiesCalendarView({
 
             <button
               type="button"
-              onClick={() => setDefaultPrice(String(addFormQuote.recommendedUsd))}
+              onClick={() => setDefaultPrice(String(addFormSuggestedRate))}
               className="px-3 py-1.5 text-xs font-semibold text-accent bg-accent-soft border border-accent-line rounded-xl hover:bg-surface-solid cursor-pointer"
             >
-              Use ${addFormQuote.recommendedUsd} as Default Pay
+              Use ${addFormSuggestedRate} as Default Pay
             </button>
           </div>
 
