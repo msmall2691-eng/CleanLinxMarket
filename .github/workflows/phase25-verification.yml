@@ -40,13 +40,9 @@ jobs:
         env:
           GOOGLE_APPLICATION_CREDENTIALS: tests/fixtures/dummy-service-account.json
         run: |
-          npx tsx --test \
-            tests/phase0-phase1-verification.test.ts \
-            tests/phase2-booking-architecture.test.ts \
-            tests/phase2-hardening.test.ts \
-            tests/phase25-backend.test.ts \
-            tests/funnel-analytics.test.ts \
-            tests/job-alerts.test.ts
+          # Every unit/integration test file. The only exclusion is the Firestore
+          # rules test, which needs the emulator and runs in the next step.
+          npx tsx --test $(ls tests/*.test.ts | grep -v 'firestore-rules.emulator.test.ts')
 
       - name: Run live Firestore security rules tests against Firestore Emulator
         env:

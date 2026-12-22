@@ -139,7 +139,7 @@ export function NearbyLook({ defaultSide = 'cleaner', onStartHost, onStartCleane
       <div className="rounded-[32px] p-5 sm:p-7 bg-glass backdrop-blur-2xl border border-white/90 dark:border-white/10 shadow-[0_30px_60px_-36px_rgba(15,23,32,0.4)] space-y-5">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div className="space-y-1">
-            <h2 id="near-title" className="font-display text-[clamp(1.75rem,3.4vw,2.25rem)] font-extrabold tracking-tight text-ink leading-none">
+            <h2 id="near-title" className="font-display text-section font-extrabold tracking-tight text-ink leading-none">
               Look near you
             </h2>
             <p className="text-sm text-ink-secondary">Real listings within 25 miles. Town only, never an address.</p>
