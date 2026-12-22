@@ -45,6 +45,7 @@ import { db, handleFirestoreError, OperationType } from '../lib/firebase';
 import { useAuth } from '../context/AuthContext';
 import {
   claimJob,
+  submitJobBid,
   createJobWithAccess,
   deleteUserCalendarRule,
   listCleanerProfiles,
@@ -92,6 +93,7 @@ import {
   type WeeklyAvailability,
 } from '../types/linx';
 import { formatReadableDate, getDayKeyFromDate, todayIsoDate } from '../lib/ical';
+import { describeCleanerDayOff } from '../lib/bookingEligibility';
 import { estimateCleanMinutes, formatDurationMinutes } from '../lib/turnoverPricing';
 import {
   evaluateInstantBookingEligibility,
@@ -1106,8 +1108,9 @@ export function WorkspaceShell({
   const hostOriginPoint = townLocations[hostRadiusOriginTown];
 
   // Filtered cleaner open job board (honors New England state + city + weekly hours + distance radius)
-  const filteredOpenJobs = useMemo(() => {
-    return openJobs
+  const openJobBoard = useMemo(() => {
+    let hiddenByHoursCount = 0;
+    const visible = openJobs
       .filter((job) => {
         if (stateFilter !== 'ALL' && getStateFromLocation(job.town) !== stateFilter) return false;
         if (townFilter !== 'All' && job.town !== townFilter) return false;
@@ -1124,11 +1127,6 @@ export function WorkspaceShell({
           const dayKey = getDayKeyFromDate(job.scheduledDate);
           if (dayKey !== cleanerWeekdayFilter) return false;
         }
-        if (matchWeeklyHours && cleanerProfile?.availability) {
-          const dayKey = getDayKeyFromDate(job.scheduledDate);
-          const hours = (cleanerProfile.availability[dayKey] || '').trim().toLowerCase();
-          if (hours === 'off' || hours === '') return false;
-        }
         if (radiusMiles > 0 && cleanerOriginPoint) {
           const jobPoint = townLocations[job.town];
           if (jobPoint) {
@@ -1136,9 +1134,19 @@ export function WorkspaceShell({
             if (dist !== null && dist > radiusMiles) return false;
           }
         }
+        // Hours last, so the count only covers jobs the other filters would show.
+        if (matchWeeklyHours && cleanerProfile?.availability) {
+          const dayKey = getDayKeyFromDate(job.scheduledDate);
+          const hours = (cleanerProfile.availability[dayKey] || '').trim().toLowerCase();
+          if (hours === 'off' || hours === '') {
+            hiddenByHoursCount += 1;
+            return false;
+          }
+        }
         return true;
       })
       .sort((a, b) => a.scheduledDate.localeCompare(b.scheduledDate));
+    return { visible, hiddenByHoursCount };
   }, [
     openJobs,
     stateFilter,
@@ -1153,6 +1161,8 @@ export function WorkspaceShell({
     townLocations,
     geometryLib,
   ]);
+  const filteredOpenJobs = openJobBoard.visible;
+  const openJobsHiddenByHours = openJobBoard.hiddenByHoursCount;
 
   // Filtered solo cleaners for host directory (honors New England state + town + distance radius + min rating)
   const filteredCleaners = useMemo(() => {
@@ -2055,6 +2065,54 @@ export function WorkspaceShell({
       setClaimingJobId(null);
     }
   };
+  // Short lock hint for the job card when the cleaner's own hours block the day.
+  // The detail panel shows the same rule with a link to edit hours.
+  const cardDayOffHint = (job: Job): string => {
+    const dayOff = describeCleanerDayOff(cleanerProfile, job.scheduledDate);
+    if (!dayOff) return '';
+    return dayOff.reason === 'weekly_off'
+      ? `You're Off on ${dayOff.dayName}s. Edit hours in Profile to apply.`
+      : 'You blocked this date. Edit your calendar in Profile to apply.';
+  };
+  // Card "Apply" on an open-to-applicants job: the same posted-price application the
+  // detail panel sends, so the button does what its label says.
+  const handleApplyAtPostedPrice = async (job: Job) => {
+    if (claimingJobId) return;
+    setClaimingJobId(job.id);
+    setClaimNotice(null);
+    try {
+      await submitJobBid(
+        job,
+        {
+          uid,
+          displayName: cleanerProfile?.displayName || displayName,
+          idVerified: cleanerProfile?.idVerified ?? false,
+          backgroundChecked: cleanerProfile?.backgroundCheckStatus === 'verified',
+          isInsured: cleanerProfile?.insuranceStatus === 'verified',
+          insuranceBonded: Boolean(cleanerProfile?.insuranceBonded),
+          insuranceCarrier: cleanerProfile?.insuranceCarrier,
+          insuranceCoverageLimit: cleanerProfile?.insuranceCoverageLimit,
+          yearsExperience: cleanerProfile?.yearsExperience ?? 1,
+          bringsSupplies: cleanerProfile?.bringsSupplies ?? true,
+        },
+        job.postedPrice,
+        'take_posted',
+        'Available during your posted window at the posted price.'
+      );
+      setSelectedJobId(job.id);
+      setClaimNotice({
+        kind: 'ok',
+        text: `Application sent for ${job.propertyName}, ${formatReadableDate(job.scheduledDate)} at $${job.postedPrice}. The host will pick from applicants.`,
+      });
+    } catch (err) {
+      setClaimNotice({
+        kind: 'error',
+        text: err instanceof Error ? err.message : "We couldn't send your application. Please try again.",
+      });
+    } finally {
+      setClaimingJobId(null);
+    }
+  };
   const openIdVerification = () => {
     setCleanerTab('profile');
     window.setTimeout(() => {
@@ -2798,12 +2856,22 @@ export function WorkspaceShell({
                       {!loadingData && filteredOpenJobs.length === 0 && (
                         <div className="glass-panel rounded-2xl px-5 py-3.5 flex flex-wrap items-center justify-between gap-3 text-xs text-ink-muted">
                           <span>
-                            No open jobs near you yet
-                            {stateFilter !== 'ALL' ? ` in ${getStateLabel(stateFilter)}` : ''}
-                            {radiusMiles > 0
-                              ? ` within ${radiusMiles} mi of ${radiusOriginTown}`
-                              : ''}
-                            .
+                            {openJobsHiddenByHours > 0 ? (
+                              <>
+                                {openJobsHiddenByHours === 1
+                                  ? '1 job is hidden because it falls on a day you\u2019re Off.'
+                                  : `${openJobsHiddenByHours} jobs are hidden because they fall on days you\u2019re Off.`}
+                              </>
+                            ) : (
+                              <>
+                                No open jobs near you yet
+                                {stateFilter !== 'ALL' ? ` in ${getStateLabel(stateFilter)}` : ''}
+                                {radiusMiles > 0
+                                  ? ` within ${radiusMiles} mi of ${radiusOriginTown}`
+                                  : ''}
+                                .
+                              </>
+                            )}
                           </span>
                           <div className="flex flex-wrap items-center gap-2">
                             {(stateFilter !== 'ALL' || townFilter !== 'All') && (
@@ -2863,12 +2931,29 @@ export function WorkspaceShell({
                     <div className="glass-panel rounded-3xl p-8 text-center space-y-3">
                       <LinxBuddy className="w-20 h-auto mx-auto text-ink" />
                       <p className="text-base font-semibold text-ink">
-                        No open jobs near you yet
+                        {openJobsHiddenByHours > 0
+                          ? openJobsHiddenByHours === 1
+                            ? '1 job is hidden by your hours'
+                            : `${openJobsHiddenByHours} jobs are hidden by your hours`
+                          : 'No open jobs near you yet'}
                       </p>
                       <p className="text-sm text-ink-muted max-w-md mx-auto">
-                        Widen your state, city, or distance filters to see more jobs.
+                        {openJobsHiddenByHours > 0
+                          ? openJobsHiddenByHours === 1
+                            ? 'It falls on a day you\u2019re marked Off. Show all days to see it, or update your hours in your profile.'
+                            : 'They fall on days you\u2019re marked Off. Show all days to see them, or update your hours in your profile.'
+                          : 'Widen your state, city, or distance filters to see more jobs.'}
                       </p>
                       <div className="flex flex-wrap justify-center gap-3 pt-1">
+                        {openJobsHiddenByHours > 0 && matchWeeklyHours && (
+                          <button
+                            type="button"
+                            onClick={() => setMatchWeeklyHours(false)}
+                            className="px-5 py-2.5 text-sm font-semibold text-cta-ink bg-cta rounded-full hover:bg-cta-hover active:scale-[0.98] transition-all shadow-sm cursor-pointer"
+                          >
+                            Show all days
+                          </button>
+                        )}
                         {(stateFilter !== 'ALL' || townFilter !== 'All' || searchText.trim()) && (
                           <button
                             type="button"
@@ -2891,7 +2976,7 @@ export function WorkspaceShell({
                             Any distance
                           </button>
                         )}
-                        {matchWeeklyHours && (
+                        {matchWeeklyHours && openJobsHiddenByHours === 0 && (
                           <button
                             type="button"
                             onClick={() => setMatchWeeklyHours(false)}
@@ -2910,7 +2995,11 @@ export function WorkspaceShell({
                           setRadiusMiles(0);
                           setMatchWeeklyHours(false);
                         }}
-                        className="mt-1 px-5 py-2.5 text-sm font-semibold text-cta-ink bg-cta rounded-full hover:bg-cta-hover active:scale-[0.98] transition-all shadow-sm cursor-pointer"
+                        className={`mt-1 px-5 py-2.5 text-sm font-semibold rounded-full active:scale-[0.98] transition-all cursor-pointer ${
+                          openJobsHiddenByHours > 0
+                            ? 'text-ink bg-surface-subtle border border-line-strong hover:border-accent-line'
+                            : 'text-cta-ink bg-cta hover:bg-cta-hover shadow-sm'
+                        }`}
                       >
                         Browse all jobs
                       </button>
@@ -2955,10 +3044,13 @@ export function WorkspaceShell({
                             job.invitedCleanerId
                               ? undefined
                               : {
-                                  locked: Boolean(bookLockHint),
-                                  hint: bookLockHint,
+                                  locked: Boolean(bookLockHint || cardDayOffHint(job)),
+                                  hint: bookLockHint || cardDayOffHint(job),
                                   busy: claimingJobId === job.id,
-                                  onClick: () => handleClaimJob(job),
+                                  onClick: () =>
+                                    job.allowBids
+                                      ? handleApplyAtPostedPrice(job)
+                                      : handleClaimJob(job),
                                 }
                           }
                         />

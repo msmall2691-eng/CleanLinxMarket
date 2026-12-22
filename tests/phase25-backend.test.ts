@@ -27,10 +27,12 @@ import {
   submitCleanerReviewOnBackend,
   submitCleanerIdDocumentOnBackend,
   submitJobBidOnBackend,
+  updateCleanerExecutionStatusOnBackend,
   updateCleanerProfileOnBackend,
   type MarketplaceAdapter,
 } from '../server/marketplaceService.ts';
 import { evaluateInstantBookingEligibility } from '../src/lib/bookingEligibility.ts';
+import { getExecutionWindowOpensAt, isExecutionWindowOpen } from '../src/lib/executionWindow.ts';
 import { runPhase25Migration } from '../server/legacyMigration.ts';
 import { type ExpirationSweepAdapter } from '../server/expirationService.ts';
 import type {
@@ -1233,6 +1235,113 @@ describe('Government ID is required before a cleaner can work; background check 
     } finally {
       await close();
     }
+  });
+
+  test('a cleaner marked Off on the job day is refused at apply time, in second person', async () => {
+    const adapter = seedMarketplaceAdapter();
+    const { jobId, close } = await openJob(adapter); // 2026-07-20 is a Monday
+    try {
+      const base = makeCleaner('cleaner_hana');
+      adapter.cleaners.set(
+        'cleaner_hana',
+        makeCleaner('cleaner_hana', { availability: { ...base.availability, mon: 'Off' } })
+      );
+      await assert.rejects(
+        () => submitJobBidOnBackend(jobId, { bidAmount: 200, bidType: 'take_posted' }, 'tok_cleaner', adapter),
+        (err: unknown) =>
+          err instanceof InstantBookingError &&
+          err.statusCode === 422 &&
+          err.code === 'CLEANER_UNAVAILABLE_ON_DAY' &&
+          /You're marked Off on Mondays/.test(err.message)
+      );
+      assert.equal(adapter.bids.get(jobId)?.size ?? 0, 0);
+
+      // A date blocked on the cleaner's (private) calendar is refused the same way.
+      adapter.cleaners.set('cleaner_hana', makeCleaner('cleaner_hana'));
+      const priv = adapter.privateVerifs.get('cleaner_hana')!;
+      adapter.privateVerifs.set('cleaner_hana', { ...priv, blockedDates: ['2026-07-20'] });
+      await assert.rejects(
+        () => submitJobBidOnBackend(jobId, { bidAmount: 200, bidType: 'take_posted' }, 'tok_cleaner', adapter),
+        (err: unknown) => err instanceof InstantBookingError && err.code === 'CLEANER_UNAVAILABLE_ON_DAY'
+      );
+
+      // Open that day again and the same application goes through.
+      adapter.privateVerifs.set('cleaner_hana', priv);
+      const bid = await submitJobBidOnBackend(jobId, { bidAmount: 200, bidType: 'take_posted' }, 'tok_cleaner', adapter);
+      assert.ok(adapter.bids.get(jobId)!.get(bid.bidId));
+    } finally {
+      await close();
+    }
+  });
+
+  test('check-in opens at midnight property time the day before the clean, not earlier', async () => {
+    const adapter = seedMarketplaceAdapter();
+    const { jobId, close } = await openJob(adapter); // Portland, ME · 2026-07-20 (EDT, UTC-4)
+    try {
+      const job = adapter.jobs.get(jobId)!;
+      adapter.jobs.set(jobId, {
+        ...job,
+        status: 'hired',
+        assignedCleanerId: 'cleaner_hana',
+        assignedCleanerName: 'Hana Solberg',
+      });
+
+      // Two days before: 2026-07-18 23:59 EDT = 03:59Z on Jul 19
+      await assert.rejects(
+        () =>
+          updateCleanerExecutionStatusOnBackend(
+            jobId, 'on_the_way', 'tok_cleaner', adapter, new Date('2026-07-19T03:59:00.000Z')
+          ),
+        (err: unknown) =>
+          err instanceof InstantBookingError &&
+          err.statusCode === 409 &&
+          err.code === 'CHECK_IN_NOT_OPEN_YET' &&
+          err.reasons[0] === '2026-07-20' &&
+          /scheduled for Mon, Jul 20/.test(err.message) &&
+          /opens Sun, Jul 19/.test(err.message)
+      );
+      assert.equal(adapter.jobs.get(jobId)!.status, 'hired');
+
+      // The day before at 00:00 EDT (04:00Z): open
+      await updateCleanerExecutionStatusOnBackend(
+        jobId, 'on_the_way', 'tok_cleaner', adapter, new Date('2026-07-19T04:00:00.000Z')
+      );
+      assert.equal(adapter.jobs.get(jobId)!.status, 'on_the_way');
+
+      // Check-out still needs a check-in first (transition table), whatever the clock says.
+      await assert.rejects(
+        () =>
+          updateCleanerExecutionStatusOnBackend(
+            jobId, 'completed', 'tok_cleaner', adapter, new Date('2026-07-20T15:00:00.000Z')
+          ),
+        (err: unknown) => err instanceof InstantBookingError && err.code === 'INVALID_STATUS_TRANSITION'
+      );
+      await updateCleanerExecutionStatusOnBackend(
+        jobId, 'arrived', 'tok_cleaner', adapter, new Date('2026-07-20T13:00:00.000Z')
+      );
+      await updateCleanerExecutionStatusOnBackend(
+        jobId, 'completed', 'tok_cleaner', adapter, new Date('2026-07-20T15:00:00.000Z')
+      );
+      assert.equal(adapter.jobs.get(jobId)!.status, 'completed');
+    } finally {
+      await close();
+    }
+  });
+
+  test('execution window helper handles DST and calendar boundaries', () => {
+    // Jan 1 clean: opens Dec 31 00:00 EST = 05:00Z
+    assert.equal(
+      getExecutionWindowOpensAt('2027-01-01', 'America/New_York')?.toISOString(),
+      '2026-12-31T05:00:00.000Z'
+    );
+    // Day after the spring-forward (Mar 8 2026): opens Mar 8 00:00 EST (still -5 at midnight)
+    assert.equal(
+      getExecutionWindowOpensAt('2026-03-09', 'America/New_York')?.toISOString(),
+      '2026-03-08T05:00:00.000Z'
+    );
+    assert.equal(getExecutionWindowOpensAt('not-a-date', 'America/New_York'), null);
+    assert.equal(isExecutionWindowOpen('2026-07-20', 'America/New_York', new Date('2026-07-19T03:59:00Z')), false);
+    assert.equal(isExecutionWindowOpen('2026-07-20', 'America/New_York', new Date('2026-07-19T04:00:00Z')), true);
   });
 
   test('instant booking eligibility refuses a cleaner whose ID is not approved', () => {
