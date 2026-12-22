@@ -73,6 +73,8 @@ import {
   confirmCheckoutSessionForHost,
   createSubscriptionCheckoutSession,
   getStripeReadiness,
+  reconcileAllStrProSubscriptions,
+  reconcileStrProSubscriptionQuantity,
   processVerifiedStripeWebhook,
   refundStripeJobPayment,
   resolveSafeReturnOrigin,
@@ -191,8 +193,8 @@ export interface CreateLinxAppOptions {
 }
 
 /** Scheduled calendar sweep that also posts turnover jobs and alerts cleaners like a manual post. */
-function runIcalSweepWithJobs(db: Firestore) {
-  return runScheduledIcalSyncSweep(db, {
+async function runIcalSweepWithJobs(db: Firestore) {
+  const summary = await runScheduledIcalSyncSweep(db, {
     adapter: new AdminMarketplaceAdapter(db),
     onJobCreated: (result) => {
       if (result.bookingType === 'direct_request') {
@@ -202,6 +204,13 @@ function runIcalSweepWithJobs(db: Firestore) {
       }
     },
   });
+  // Property adds/removes/disconnects happen from the app directly, so once an
+  // hour bring every STR Pro quantity back in line with the listing count.
+  const billing = await reconcileAllStrProSubscriptions(db).catch((err) => {
+    console.warn('[billing] STR Pro quantity sweep failed:', err instanceof Error ? err.message : String(err));
+    return null;
+  });
+  return { ...(summary as object), strProBilling: billing };
 }
 
 export function createLinxApp(options: CreateLinxAppOptions = {}) {
@@ -1298,19 +1307,37 @@ export function createLinxApp(options: CreateLinxAppOptions = {}) {
       const idToken = extractBearerToken(req);
       if (!enforceRateLimit(mutateUserLimiter, `tok:${hashTokenKey(idToken)}`, res, 'user')) return;
       const identity = await getBookingAdapter().verifyIdToken(idToken);
-      const body = (req.body || {}) as { plan?: 'str_pro' | 'home_pass'; propertyCount?: number };
+      const body = (req.body || {}) as { plan?: 'str_pro' | 'home_pass' };
       const plan = body.plan === 'home_pass' ? 'home_pass' : 'str_pro';
       const returnOrigin = resolveSafeReturnOrigin(req.header('origin'), allowedOrigins);
+      // STR Pro quantity is derived server-side from the host's connected listings.
       const session = await createSubscriptionCheckoutSession({
         db: getAdminFirestore(),
         uid: identity.uid,
         plan,
-        propertyCount: body.propertyCount,
         returnOrigin,
       });
       res.status(200).json(session);
     } catch (err: unknown) {
       handleBookingError(err, res, 'Unable to start subscription checkout.');
+    }
+  });
+
+  // The app calls this after adding, removing or (dis)connecting a property so
+  // the STR Pro listing count on Stripe follows what the host actually has.
+  app.post('/api/billing/subscription/reconcile', async (req: Request, res: Response) => {
+    if (!enforceRateLimit(mutateIpLimiter, `ip:${getClientIp(req)}`, res, 'ip')) return;
+    try {
+      const idToken = extractBearerToken(req);
+      if (!enforceRateLimit(mutateUserLimiter, `tok:${hashTokenKey(idToken)}`, res, 'user')) return;
+      const identity = await getBookingAdapter().verifyIdToken(idToken);
+      const result = await reconcileStrProSubscriptionQuantity({
+        db: getAdminFirestore(),
+        uid: identity.uid,
+      });
+      res.status(200).json(result);
+    } catch (err: unknown) {
+      handleBookingError(err, res, 'Unable to update subscription quantity.');
     }
   });
 
@@ -1388,6 +1415,10 @@ export function createLinxApp(options: CreateLinxAppOptions = {}) {
         propertyId: paramValue(req, 'propertyId'),
         icalUrlOverride: icalUrl,
       });
+      // A newly connected calendar may change the host's billable listing count.
+      reconcileStrProSubscriptionQuantity({ db: getAdminFirestore(), uid: identity.uid }).catch((err) =>
+        console.warn('[billing] STR Pro quantity reconcile after iCal sync failed:', err instanceof Error ? err.message : String(err))
+      );
       res.status(200).json(result);
     } catch (err: unknown) {
       handleBookingError(err, res, 'Unable to sync iCal feed right now.');

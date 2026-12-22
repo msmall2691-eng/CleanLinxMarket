@@ -22,6 +22,7 @@ import {
   updatePropertyDefaultPrice,
   updatePropertyIcal,
 } from '../services/linxFirestore';
+import { requestStrProQuantityReconcile } from '../services/linxSaaS';
 import {
   CLEAN_TYPE_LABELS,
   FIELD_LIMITS,
@@ -406,6 +407,7 @@ export function PropertiesCalendarView({
         defaultPrice: Number(defaultPrice) || 185,
       };
       await createProperty(hostId, payload);
+      requestStrProQuantityReconcile();
       setName('');
       setStreetAddress('');
       setGateCode('');
@@ -444,6 +446,7 @@ export function PropertiesCalendarView({
     try {
       const toCreate = parsedEvents.slice(0, 3);
       await updatePropertyIcal(prop.id, syncIcalUrl, true);
+      requestStrProQuantityReconcile();
       for (const evt of toCreate) {
         await createJobWithAccess(hostId, hostName, {
           propertyId: prop.id,
@@ -486,6 +489,7 @@ export function PropertiesCalendarView({
 
   const handleDeleteProp = async (propId: string) => {
     await deleteHostProperty(propId);
+    requestStrProQuantityReconcile();
     await onRefresh();
   };
 

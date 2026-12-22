@@ -162,7 +162,7 @@ export function StripeBillingPanel({
     setExternalUrl(null);
     try {
       const quantity = plan === 'str_pro' ? Math.max(1, strPropertiesCount) : 1;
-      const res = await createSubscriptionCheckout(plan, quantity);
+      const res = await createSubscriptionCheckout(plan);
       setExternalUrl({
         label:
           plan === 'str_pro'
