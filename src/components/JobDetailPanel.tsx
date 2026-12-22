@@ -72,6 +72,8 @@ import {
 } from '../types/linx';
 import { formatReadableDate } from '../lib/ical';
 import { describeCleanerDayOff } from '../lib/bookingEligibility';
+import { getExecutionWindowOpensAt, shiftIsoDate } from '../lib/executionWindow';
+import { resolvePropertyTimezone } from '../lib/timezone';
 import { estimateCleanMinutes, formatDurationMinutes } from '../lib/turnoverPricing';
 import { formatExpirationCountdown, isTimestampExpired } from '../lib/slotReservation';
 import {
@@ -380,6 +382,20 @@ export function JobDetailPanel({
     activeView === 'cleaner' && job.status === 'open'
       ? describeCleanerDayOff(cleanerProfile, job.scheduledDate)
       : null;
+  // Day-of controls open at midnight (property time) the day before the clean.
+  // The server enforces the same window.
+  const checkInOpensAt = getExecutionWindowOpensAt(
+    job.scheduledDate,
+    resolvePropertyTimezone(job.ianaTimezone, job.town)
+  );
+  const [clockNow, setClockNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (!checkInOpensAt || clockNow >= checkInOpensAt.getTime()) return;
+    const id = window.setInterval(() => setClockNow(Date.now()), 60_000);
+    return () => window.clearInterval(id);
+  }, [checkInOpensAt, clockNow]);
+  const checkInNotOpenYet = Boolean(checkInOpensAt && clockNow < checkInOpensAt.getTime());
+  const checkInOpensLabel = formatReadableDate(shiftIsoDate(job.scheduledDate, -1) || job.scheduledDate);
 
   const handleBidSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -998,23 +1014,30 @@ export function JobDetailPanel({
         {isAssignedCleaner && ['hired', 'on_the_way', 'arrived'].includes(job.status) && (
           <div className="bg-accent-soft/70 border border-accent-line rounded-2xl p-4 space-y-2.5">
             <p className="text-xs font-semibold text-ink">Day-Of Check-In</p>
+            {checkInNotOpenYet && (
+              <p className="text-xs text-ink-secondary">
+                Opens on <strong className="text-ink">{checkInOpensLabel}</strong> for this{' '}
+                {formatReadableDate(job.scheduledDate)} clean. Running late or need a different day?
+                Message the host below.
+              </p>
+            )}
             <div className="flex flex-wrap gap-2">
               {job.status === 'hired' && (
                 <button
                   type="button"
-                  disabled={submittingAction}
+                  disabled={submittingAction || checkInNotOpenYet}
                   onClick={() => handleStatusStep('on_the_way')}
-                  className="px-4 py-2 text-sm font-semibold text-cta-ink bg-cta rounded-full hover:bg-cta-hover disabled:opacity-50 transition-colors cursor-pointer whitespace-nowrap"
+                  className="px-4 py-2 text-sm font-semibold text-cta-ink bg-cta rounded-full hover:bg-cta-hover disabled:opacity-50 disabled:cursor-not-allowed transition-colors cursor-pointer whitespace-nowrap"
                 >
-                  Tap On My Way
+                  {checkInNotOpenYet ? `Opens ${checkInOpensLabel}` : 'Tap On My Way'}
                 </button>
               )}
               {(job.status === 'hired' || job.status === 'on_the_way') && (
                 <button
                   type="button"
-                  disabled={submittingAction}
+                  disabled={submittingAction || checkInNotOpenYet}
                   onClick={() => handleStatusStep('arrived')}
-                  className="px-4 py-2 text-sm font-semibold text-ink bg-surface border border-cta rounded-full hover:bg-surface-muted disabled:opacity-50 transition-colors cursor-pointer whitespace-nowrap"
+                  className="px-4 py-2 text-sm font-semibold text-ink bg-surface border border-cta rounded-full hover:bg-surface-muted disabled:opacity-50 disabled:cursor-not-allowed transition-colors cursor-pointer whitespace-nowrap"
                 >
                   Check In (Arrived)
                 </button>
