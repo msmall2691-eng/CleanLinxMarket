@@ -1,3 +1,4 @@
+import {zipMarket} from './server/zipMarket.ts';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -49,6 +50,7 @@ import {
   migrateUserAccountRole,
   releaseJobPaymentOnBackend,
   savePropertyBackupCleanersOnBackend,
+  matchOpenJob,
   sendCustomerOfferOnBackend,
   submitCleanerReviewOnBackend,
   submitJobBidOnBackend,
@@ -881,6 +883,40 @@ export function createLinxApp(options: CreateLinxAppOptions = {}) {
       res.status(200).json({ ok: true, status: 'withdrawn' });
     } catch (err: unknown) {
       handleBookingError(err, res, 'Unable to withdraw application.');
+    }
+  });
+
+  app.get('/api/market/:zip', async (req, res) => {
+    if (!enforceRateLimit(mutateIpLimiter, `market:${getClientIp(req)}`, res, 'ip')) return;
+    try {
+      await getBookingAdapter().verifyIdToken(extractBearerToken(req));
+      res.json(await zipMarket(getAdminFirestore(), paramValue(req, 'zip')));
+    } catch (err) {
+      handleBookingError(err, res, 'Market data unavailable.');
+    }
+  });
+
+  app.post('/api/jobs/:jobId/match', async (req, res) => {
+    if (!enforceRateLimit(mutateIpLimiter, `ip:${getClientIp(req)}`, res, 'ip')) return;
+    try {
+      const jobId = paramValue(req, 'jobId'),
+        cleanerId = String(req.body?.cleanerId || '');
+      const result = await matchOpenJob(
+        getAdminFirestore(),
+        getMarketplaceAdapter(),
+        extractBearerToken(req),
+        jobId,
+        cleanerId,
+      );
+      queueCleanerWorkAlert(getAdminFirestore, {
+        jobId,
+        cleanerId,
+        kind: 'direct_request',
+        ...result,
+      });
+      res.json(result);
+    } catch (err) {
+      handleBookingError(err, res, 'Could not send the request.');
     }
   });
 

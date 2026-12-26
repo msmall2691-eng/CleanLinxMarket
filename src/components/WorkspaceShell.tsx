@@ -1,3 +1,5 @@
+import {QuickMarket} from './QuickMarket';
+import {leadFit} from '../lib/leadFit';
 import { RepeatVisits } from './host/RepeatVisits';
 import {ownerWorkflow, type OwnerWorkflow} from '../services/ownerWorkflow';
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
@@ -531,7 +533,7 @@ export function WorkspaceShell({
     if (launchAction === 'post_job') {
       setHostTab('jobs');
       setPostPreset(undefined);
-      setShowPostModal(true);
+      setShowPostModal(false);
     } else if (launchAction === 'ical_sync') {
       setHostTab('properties');
       setIcalSyncPropId(null);
@@ -1118,6 +1120,10 @@ export function WorkspaceShell({
   const hostOriginPoint = townLocations[hostRadiusOriginTown];
 
   // Filtered cleaner open job board (honors New England state + city + weekly hours + distance radius)
+  const [bestOnly,setBestOnly]=useState(false);
+  const fits = useMemo(() => new Map(openJobs.map(job => [
+    job.id, cleanerProfile ? leadFit(cleanerProfile, job).score : 0,
+  ])), [openJobs, cleanerProfile]);
   const filteredOpenJobs = useMemo(() => {
     return openJobs
       .filter((job) => {
@@ -1150,9 +1156,10 @@ export function WorkspaceShell({
         }
         return true;
       })
-      .sort((a, b) => a.scheduledDate.localeCompare(b.scheduledDate));
+      .filter(j=>!bestOnly || fits.get(j.id)===7)
+      .sort((a,b)=>(fits.get(b.id)||0)-(fits.get(a.id)||0)||a.scheduledDate.localeCompare(b.scheduledDate));
   }, [
-    openJobs,
+    openJobs,bestOnly,fits,
     stateFilter,
     townFilter,
     cleanTypeFilter,
@@ -1398,7 +1405,7 @@ export function WorkspaceShell({
     setShowPostModal(true);
   };
 
-  const handleQuickBookProperty = (prop: Property) => {
+  const handleQuickBookProperty = (prop: Property, date?:string, price?:number) => {
     setPostPreset({
       propertyId: prop.id,
       propertyName: prop.name,
@@ -1412,7 +1419,8 @@ export function WorkspaceShell({
           : prop.propertyType === 'commercial'
             ? 'commercial'
             : 'standard',
-      postedPrice: prop.defaultPrice,
+      postedPrice: price || prop.defaultPrice,
+      scheduledDate: date || undefined,
       notes: '',
       invitedCleanerId: '',
       access: {
@@ -2185,7 +2193,6 @@ export function WorkspaceShell({
             setShowPostModal(false);
             setShowIcalSyncModal(false);
             if (sync && props.length) openIcalSyncModal(props[0]);
-            else if (props.length === 1) handleQuickBookProperty(props[0]);
           }).catch(() => setWorkflowError('Property saved. Refresh to load your property.'))
             .finally(() => setLoadingData(false));
         }}
@@ -2520,8 +2527,13 @@ export function WorkspaceShell({
               <button
                 type="button"
                 onClick={() => {
-                  setPostPreset(undefined);
-                  setShowPostModal(true);
+                  if (properties.length) {
+                    openHostJobs();
+                    window.scrollTo({top:0});
+                  } else {
+                    setPostPreset(undefined);
+                    setShowPostModal(true);
+                  }
                 }}
                 aria-label="Post New Cleaning Job"
                 className="inline-flex items-center justify-center gap-1.5 h-10 w-10 sm:w-auto sm:h-auto sm:px-4 sm:py-2 text-xs font-semibold text-cta-ink bg-cta hover:bg-cta-hover rounded-full active:scale-[0.98] shadow-[0_2px_12px_-2px_rgba(37,99,235,0.4)] transition-all whitespace-nowrap shrink-0 cursor-pointer"
@@ -2571,9 +2583,10 @@ export function WorkspaceShell({
       <main className="flex-1 w-full max-w-[1320px] mx-auto px-4 sm:px-6 py-6 sm:py-8 pb-[calc(7.5rem+env(safe-area-inset-bottom))] lg:pb-12">
         {activeView === 'host' && (
           <section aria-label="Owner shortcuts" className="mb-5 rounded-3xl border border-line bg-surface-solid p-4 space-y-3">
+            {hostTab==='jobs' && properties.length>0 && <QuickMarket properties={properties} jobs={hostJobs} cleaners={allCleaners} publish={handleTwoClickBook} advanced={handleQuickBookProperty} profile={setSelectedViewerCleaner}/>}
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <button type="button" onClick={() => { setPostPreset(undefined); setShowPostModal(true); }}
-                className="rounded-full bg-cta text-cta-ink px-5 py-3 text-sm font-bold w-full sm:w-auto">+ Post New Cleaning Job</button>
+              {(hostTab!=='jobs'||!properties.length) && <button type="button" onClick={() => { setPostPreset(undefined); setShowPostModal(true); }}
+                className="rounded-full bg-cta text-cta-ink px-5 py-3 text-sm font-bold w-full sm:w-auto">+ Post New Cleaning Job</button>}
               {isStrHost && <button type="button" onClick={() => openIcalSyncModal(null)}
                 className="text-accent text-sm font-semibold py-2">{hostSyncedIcalCount ? 'Manage checkout sync' : 'Automate Airbnb cleanings with iCal'} →</button>}
             </div>
@@ -2651,8 +2664,9 @@ export function WorkspaceShell({
 
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <h1 className="font-display text-2xl sm:text-3xl leading-tight font-semibold text-ink">
-                  Open jobs
+                  Live Lead Feed
                 </h1>
+                {cleanerProfile && <label className="rounded-2xl bg-accent-soft p-3 text-sm cursor-pointer"><input type="checkbox" checked={bestOnly} onChange={e=>setBestOnly(e.target.checked)}/> Best matches only · {Array.from(fits.values()).filter(x=>x===7).length} fit your area, hours and estimated net rate (${cleanerProfile.hourlyGuide}/hr)</label>}
 
                 <div className="flex flex-wrap items-center gap-2.5">
                   <label
@@ -2981,6 +2995,7 @@ export function WorkspaceShell({
                     <div className="glass-panel rounded-3xl overflow-hidden divide-y divide-line-soft">
                       {filteredOpenJobs.map((job) => (
                         <OpenJobRow
+                          bestMatch={fits.get(job.id) === 7}
                           key={job.id}
                           job={job}
                           distanceMiles={
@@ -3335,6 +3350,7 @@ export function WorkspaceShell({
                 }}
               />
 
+              <details className="space-y-4" open={quoteWidgetExpanded || undefined}><summary className="cursor-pointer text-accent font-semibold py-2">Planning tools · Calendar, estimates and rebooking</summary>
               <div className="order-last md:order-none empty:hidden">
                 <HostCockpitBento
                   hostType={hasStrProperties ? 'str_host' : 'residential'}
@@ -3446,6 +3462,7 @@ export function WorkspaceShell({
                 />
               </div>
 
+              </details>
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <h1 className="font-display text-2xl sm:text-3xl leading-tight font-semibold text-ink">
                   Scheduled cleans

@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import {MarketGuide,useMarket} from '../MarketGuide';
+import { useEffect,useState } from 'react';
 import { OnboardingProgress } from './OnboardingProgress';
 import { SetupHeader } from './SetupHeader';
 import { createProperty } from '../../services/linxFirestore';
@@ -39,6 +40,9 @@ export function HostSetupScreen({
 
   const isStr = propertyType === 'airbnb_str';
 
+  const guide=useMarket(streetAddress,town,beds,baths,sqft,isStr?'turnover':propertyType==='commercial'?'commercial':'standard');
+  const [manualTown,editTown]=useState(false);
+  useEffect(()=>{if(!manualTown)setTown(guide.area?.town||'')},[manualTown,guide.area]);
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!isValidTownValue(town)) return;
@@ -56,7 +60,7 @@ export function HostSetupScreen({
         baths,
         sqft,
         propertyType,
-        defaultPrice: isStr ? 180 : 120,
+        defaultPrice: guide.price,
       });
       onDone(isStr && useSync);
     } catch (err) {
@@ -94,6 +98,22 @@ export function HostSetupScreen({
           </div>
 
           <div>
+            <label htmlFor="setup-street" className="block text-xs font-semibold text-ink-secondary mb-1">Street address *</label>
+            <input
+              id="setup-street" required
+              type="text"
+              autoComplete="street-address"
+              maxLength={FIELD_LIMITS.streetAddress}
+              value={streetAddress}
+              onChange={(e) => setStreetAddress(e.target.value)}
+              placeholder="12 Harbor Rd, Portland, ME 04101"
+              className="w-full px-3.5 py-2.5 text-base sm:text-sm bg-surface-solid/90 border border-line-strong rounded-xl text-ink"
+            />
+            <p className="text-xs text-ink-muted mt-1">Include your ZIP to look up the town and local pricing.</p>
+          </div>
+
+          <MarketGuide guide={guide}/>
+          <div>
             <label htmlFor="setup-property-name" className="block text-xs font-semibold text-ink-secondary mb-1">Property name</label>
             <input id="setup-property-name"
               type="text"
@@ -107,22 +127,7 @@ export function HostSetupScreen({
 
           <div>
             <label htmlFor="setup-town" className="block text-xs font-semibold text-ink-secondary mb-1">Town *</label>
-            <TownInput id="setup-town" required value={town} onChange={setTown} />
-          </div>
-
-          <div>
-            <label htmlFor="setup-street" className="block text-xs font-semibold text-ink-secondary mb-1">Street address *</label>
-            <input
-              id="setup-street" required
-              type="text"
-              autoComplete="street-address"
-              maxLength={FIELD_LIMITS.streetAddress}
-              value={streetAddress}
-              onChange={(e) => setStreetAddress(e.target.value)}
-              placeholder="12 Harbor Rd"
-              className="w-full px-3.5 py-2.5 text-base sm:text-sm bg-surface-solid/90 border border-line-strong rounded-xl text-ink"
-            />
-            <p className="text-xs text-ink-muted mt-1">Optional now — you can add it when you post a job.</p>
+            <TownInput id="setup-town" required value={town} onChange={x=>{editTown(true);setTown(x)}} />
           </div>
 
           <div className="grid grid-cols-3 gap-4">

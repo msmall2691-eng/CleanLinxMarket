@@ -1,3 +1,4 @@
+import {MarketGuide,useMarket} from './MarketGuide';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
@@ -133,7 +134,7 @@ export function PropertiesCalendarView({
   const [showCostEstimator, setShowCostEstimator] = useState(false);
   const [showAddForm, setShowAddForm] = useState(false);
   const [name, setName] = useState('');
-  const [town, setTown] = useState(isStr ? 'Kennebunkport, ME' : 'Boston, MA');
+  const [town, setTown] = useState('');
   const [streetAddress, setStreetAddress] = useState('');
   const [gateCode, setGateCode] = useState('');
   const [accessNotes, setAccessNotes] = useState('');
@@ -406,7 +407,7 @@ export function PropertiesCalendarView({
       };
       await createProperty(hostId, payload);
       setName('');
-      setStreetAddress('');
+      setStreetAddress('');editTown(false);setTown('');
       setGateCode('');
       setAccessNotes('');
       setIcalUrl('');
@@ -495,22 +496,10 @@ export function PropertiesCalendarView({
         ? 'commercial'
         : 'standard';
 
-  const addFormSuggestedRate = suggestPropertyRateUsd(
-    Number(beds) || 2,
-    Number(baths) || 1,
-    Number(sqft) || 1200,
-    addFormCleanType
-  );
-
-  const addFormQuote = useMemo(() => {
-    return calculateInstantQuote({
-      beds: Number(beds) || 2,
-      baths: Number(baths) || 1,
-      sqft: Number(sqft) || 1200,
-      cleanType: addFormCleanType,
-    });
-  }, [beds, baths, sqft, addFormCleanType]);
-
+  const guide=useMarket(streetAddress,town,Number(beds),Number(baths),Number(sqft),addFormCleanType);
+  const addFormSuggestedRate=guide.price;
+  const [manualTown,editTown]=useState(false);
+  useEffect(()=>{if(!manualTown)setTown(guide.area?.town||'')},[manualTown,guide.area]);
   return (
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -664,52 +653,6 @@ export function PropertiesCalendarView({
             {propertyType === 'airbnb_str' ? 'Add a Rental Listing' : 'Add Your Home'}
           </h2>
 
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            <div>
-              <label className="block text-xs font-semibold text-ink-secondary mb-1">
-                {propertyType === 'airbnb_str' ? 'Listing nickname *' : 'Home nickname *'}
-              </label>
-              <input
-                type="text"
-                required
-                maxLength={FIELD_LIMITS.propertyName}
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                placeholder={isStr ? 'Harbor View Cottage' : 'Maple Street Family Home'}
-                className="w-full px-3.5 py-2 text-sm bg-surface-solid/90 border border-line-strong rounded-xl text-ink"
-              />
-            </div>
-            <div>
-              <label htmlFor="add-property-town" className="block text-xs font-semibold text-ink-secondary mb-1">City</label>
-              <TownInput
-                id="add-property-town"
-                required
-                value={town}
-                onChange={setTown}
-                extraLocations={properties.map((p) => p.town)}
-                inputClassName="w-full px-3.5 py-2 text-base sm:text-sm bg-surface-solid/90 border border-line-strong rounded-xl text-ink placeholder:text-ink-muted"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-ink-secondary mb-1">Property mode</label>
-              <select
-                value={propertyType}
-                onChange={(e) => setPropertyType(e.target.value as PropertyType)}
-                className="w-full px-3.5 py-2 text-sm bg-surface-solid/90 border border-line-strong rounded-xl text-ink"
-              >
-                <option value="airbnb_str">
-                  Airbnb / Vacation Rental (${FIELD_LIMITS.strMonthlyFeePerProperty}/mo calendar sync)
-                </option>
-                <option value="residential">
-                  Residential ($0/mo · ${FIELD_LIMITS.residentialPerJobFee}/clean)
-                </option>
-                <option value="commercial">
-                  Commercial / Office Space ($0/mo · ${FIELD_LIMITS.residentialPerJobFee}/clean)
-                </option>
-              </select>
-            </div>
-          </div>
-
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label className="block text-xs font-semibold text-ink-secondary mb-1">
@@ -743,6 +686,52 @@ export function PropertiesCalendarView({
                 placeholder={isStr ? 'Keypad #9042' : 'Garage pad 7732#'}
                 className="w-full px-3.5 py-2 text-sm font-mono bg-surface-solid/90 border border-line-strong rounded-xl text-ink"
               />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div>
+              <label className="block text-xs font-semibold text-ink-secondary mb-1">
+                {propertyType === 'airbnb_str' ? 'Listing nickname *' : 'Home nickname *'}
+              </label>
+              <input
+                type="text"
+                required
+                maxLength={FIELD_LIMITS.propertyName}
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                placeholder={isStr ? 'Harbor View Cottage' : 'Maple Street Family Home'}
+                className="w-full px-3.5 py-2 text-sm bg-surface-solid/90 border border-line-strong rounded-xl text-ink"
+              />
+            </div>
+            <div>
+              <label htmlFor="add-property-town" className="block text-xs font-semibold text-ink-secondary mb-1">City</label>
+              <TownInput
+                id="add-property-town"
+                required
+                value={town}
+                onChange={x=>{editTown(true);setTown(x)}}
+                extraLocations={properties.map((p) => p.town)}
+                inputClassName="w-full px-3.5 py-2 text-base sm:text-sm bg-surface-solid/90 border border-line-strong rounded-xl text-ink placeholder:text-ink-muted"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-ink-secondary mb-1">Property mode</label>
+              <select
+                value={propertyType}
+                onChange={(e) => setPropertyType(e.target.value as PropertyType)}
+                className="w-full px-3.5 py-2 text-sm bg-surface-solid/90 border border-line-strong rounded-xl text-ink"
+              >
+                <option value="airbnb_str">
+                  Airbnb / Vacation Rental (${FIELD_LIMITS.strMonthlyFeePerProperty}/mo calendar sync)
+                </option>
+                <option value="residential">
+                  Residential ($0/mo · ${FIELD_LIMITS.residentialPerJobFee}/clean)
+                </option>
+                <option value="commercial">
+                  Commercial / Office Space ($0/mo · ${FIELD_LIMITS.residentialPerJobFee}/clean)
+                </option>
+              </select>
             </div>
           </div>
 
@@ -806,37 +795,7 @@ export function PropertiesCalendarView({
             </div>
           </div>
 
-          {/* Live Cleaning Cost Estimator Preview */}
-          <div className="bg-surface-subtle border border-line rounded-2xl p-4 flex flex-wrap items-center justify-between gap-4">
-            <div className="flex items-center gap-3">
-              <div className="w-9 h-9 rounded-xl bg-accent-soft text-accent flex items-center justify-center shrink-0">
-                <Calculator className="w-4.5 h-4.5" aria-hidden="true" />
-              </div>
-              <div>
-                <p className="text-xs font-semibold text-ink">
-                  Instant Cleaning Cost Estimate:{' '}
-                  <span className="font-mono tabular-nums text-success font-semibold text-sm">
-                    ${addFormQuote.recommendedUsd}
-                  </span>
-                  <span className="text-ink-muted font-normal ml-2 font-mono text-xs">
-                    (${addFormQuote.rangeLowUsd} – ${addFormQuote.rangeHighUsd} market range)
-                  </span>
-                </p>
-                <p className="text-xs text-ink-muted">
-                  Based on {Number(sqft) || 1200} sq ft · {beds || 2} bd · {baths || 1} ba (~{addFormQuote.estimatedLabel} solo clean duration · Cleaner nets ${addFormQuote.cleanerNetUsd}).
-                </p>
-              </div>
-            </div>
-
-            <button
-              type="button"
-              onClick={() => setDefaultPrice(String(addFormQuote.recommendedUsd))}
-              className="px-3 py-1.5 text-xs font-semibold text-accent bg-accent-soft border border-accent-line rounded-xl hover:bg-surface-solid cursor-pointer"
-            >
-              Use ${addFormQuote.recommendedUsd} as Default Pay
-            </button>
-          </div>
-
+          <MarketGuide guide={guide} offer={Number(defaultPrice)}/>
           <div>
             <label className="block text-xs font-semibold text-ink-secondary mb-1">
               {isStr

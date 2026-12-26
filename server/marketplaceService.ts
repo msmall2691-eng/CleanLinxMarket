@@ -1,3 +1,5 @@
+import {fitsWindow,leadFit} from '../src/lib/leadFit.ts';
+import {zonedWallClockToUtcDate} from '../src/lib/timezone.ts';
 import { randomUUID } from 'node:crypto';
 import { assertCleanerPayoutReady } from './payoutReadiness.ts';
 import { FieldValue, type Firestore } from 'firebase-admin/firestore';
@@ -3269,4 +3271,94 @@ export async function updateRecurringPlanOnBackend(
     hostId: identity.uid,
     patch,
   });
+}
+
+
+
+export async function matchOpenJob(
+  db: Firestore,
+  adapter: MarketplaceAdapter,
+  idToken: string,
+  jobId: string,
+  cleanerId: string,
+) {
+  const { identity } = await authenticateCaller(idToken, adapter, { requireRole: 'customer' });
+  if (
+    ![jobId, cleanerId].every((id) => id && id.length <= 128 && !id.includes('/')) ||
+    cleanerId === identity.uid
+  )
+    throw new InstantBookingError(400, 'INVALID_MATCH', 'Invalid match.');
+  const job = await adapter.getJob(jobId);
+  if (!job || job.hostId !== identity.uid)
+    throw new InstantBookingError(403, 'FORBIDDEN', 'Only the owner can match this job.');
+  const cleaner = await adapter.getCleanerProfile(cleanerId);
+  if (!cleaner?.marketplaceActive || !cleaner.idVerified || !leadFit(cleaner, job).local)
+    throw new InstantBookingError(409, 'UNAVAILABLE', 'Cleaner unavailable in this area.');
+  await assertCleanerPayoutReady((uid) => adapter.getUserAccount(uid), cleanerId, 'host');
+  const availability = await getCleanerPublicAvailability(
+    cleanerId,
+    job.scheduledDate,
+    idToken,
+    adapter,
+  );
+  const now = new Date();
+  const zone = resolvePropertyTimezone(job.ianaTimezone, job.town);
+  const mins = parseTimeWindowStrict(job.timeWindow)?.startMinutes ?? 0;
+  const start = zonedWallClockToUtcDate(job.scheduledDate, Math.floor(mins / 60), mins % 60, zone);
+  const expires = computeAcceptanceExpirationDate(job.scheduledDate, 24, now, zone);
+  const exp = start && start < expires ? start : expires;
+  if (
+    job.scheduledDate < new Intl.DateTimeFormat('sv-SE', { timeZone: zone }).format(now) ||
+    exp <= now ||
+    !fitsWindow(job.timeWindow, availability)
+  )
+    throw new InstantBookingError(409, 'UNAVAILABLE', 'This window is no longer available.');
+  const acceptanceExpiresAt = exp.toISOString();
+  const ref = db.collection('jobs').doc(jobId);
+  await db.runTransaction(async (tx) => {
+    const current = (await tx.get(ref)).data();
+    const bids = await tx.get(ref.collection('bids').where('status', '==', 'pending').limit(1));
+    if (
+      !current ||
+      current.hostId !== identity.uid ||
+      current.status !== 'open' ||
+      current.invitedCleanerId ||
+      current.selectedBidId ||
+      current.applicantCount > 0 ||
+      !bids.empty ||
+      current.postedPrice !== job.postedPrice ||
+      current.scheduledDate !== job.scheduledDate ||
+      current.timeWindow !== job.timeWindow ||
+      current.town !== job.town ||
+      current.cleanType !== job.cleanType
+    )
+      throw new InstantBookingError(
+        409,
+        'JOB_CHANGED',
+        'Review new applications or changes before matching.',
+      );
+    tx.update(ref, {
+      status: 'pending_acceptance',
+      bookingType: 'direct_request',
+      allowBids: false,
+      invitedCleanerId: cleanerId,
+      acceptanceExpiresAt,
+      acceptanceExpiresAtTimestamp: asFirestoreTimestamp(exp),
+      updatedAt: FieldValue.serverTimestamp(),
+    });
+    const notice = db.collection('notifications').doc();
+    tx.set(notice, {
+      notificationId: notice.id,
+      recipientUid: cleanerId,
+      actorUid: identity.uid,
+      type: 'offer_received',
+      jobId,
+      title: 'New cleaning request',
+      body: job.town + ' · ' + job.scheduledDate,
+      read: false,
+      createdAt: FieldValue.serverTimestamp(),
+      updatedAt: FieldValue.serverTimestamp(),
+    });
+  });
+  return { acceptanceExpiresAt };
 }

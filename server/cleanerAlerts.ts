@@ -16,6 +16,7 @@ export type CleanerAlertKind =
   | 'backup_request';
 
 interface JobForAlert {
+  beds?:number; baths?:number; sqft?:number; cleanType?:string;
   propertyName?: string;
   town?: string;
   scheduledDate?: string;
@@ -116,7 +117,7 @@ export function buildCleanerAlertMessage(
     case 'direct_request':
       return {
         subject: `New cleaning request: ${job.propertyName || 'cleaning'}`,
-        body: `LINX: ${host} asked you to clean ${place}${detailText}.${replyBy} Open LINX to respond.`,
+        body: `LINX: ${host} asked you to clean ${place}${detailText}.${replyBy}\n${[job.cleanType,job.beds!=null && job.beds+' beds',job.baths!=null && job.baths+' baths',job.sqft && job.sqft+' sq ft'].filter(Boolean).join(' · ')}\nOpen LINX to respond. https://cleanlinx.pro/cleaner`,
         smsBody,
       };
     case 'offer':

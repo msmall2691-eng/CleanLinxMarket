@@ -11,6 +11,7 @@ interface OpenJobRowProps {
   originTown?: string;
   selected?: boolean;
   invited?: boolean;
+  bestMatch?: boolean;
   onSelect?: () => void;
   /** Hide the host's private notes line (used by the public home page loop). */
   hideNotes?: boolean;
@@ -34,6 +35,7 @@ export function OpenJobRow({
   originTown,
   selected = false,
   invited = false,
+  bestMatch,
   onSelect,
   hideNotes = false,
   bookAction,
@@ -121,6 +123,7 @@ export function OpenJobRow({
             )}
           </div>
 
+          {bestMatch && <p className="text-xs font-semibold text-accent">Matches your area, hours and rate</p>}
           {!hideNotes && job.notes && (
             <p className="text-xs text-ink-secondary line-clamp-1 pt-0.5">{job.notes}</p>
           )}
