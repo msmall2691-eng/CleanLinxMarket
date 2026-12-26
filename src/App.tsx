@@ -1,3 +1,4 @@
+import { rememberPreview } from './lib/postPreview';
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { BrowserRouter, useLocation, useNavigate } from 'react-router-dom';
 import {
@@ -232,6 +233,7 @@ function LinxAppShell() {
       if (sync) sessionStorage.setItem('linx-sync-start','1');
       else sessionStorage.removeItem('linx-sync-start');
     } catch {}
+    if (sync || role==='cleaner') rememberPreview(null);
     if (mode === 'signup' && !user) trackFunnel('path_selected', role ?? null);
     if (!hasActiveRateLimit) {
       clearAuthError();
@@ -244,6 +246,7 @@ function LinxAppShell() {
   };
 
   const handleCloseAuthModal = () => {
+    rememberPreview(null);
     try { sessionStorage.removeItem('linx-sync-start'); } catch {}
     if (!hasActiveRateLimit) {
       clearAuthError();

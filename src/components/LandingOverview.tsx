@@ -1,26 +1,16 @@
+import {PostGateway} from './landing/PostGateway';
 import React, { useEffect, useRef, useState, Suspense, type MouseEvent } from 'react';
 import {
   ArrowRight,
-  CalendarSync,
   Check,
-  CreditCard,
-  LayoutGrid,
   MessageCircle,
-  MessageSquareText,
   Home,
   Menu,
   Sparkles,
   X,
 } from 'lucide-react';
-import { PHOTOS } from '../data/assets';
 import { AudiencePage } from './landing/AudiencePage';
 import { LiveNumbersRow } from './landing/LiveNumbersRow';
-import {
-  CardPayoutIcon,
-  DoorKeyIcon,
-  IdShieldIcon,
-  TownPinIcon,
-} from './landing/LinxIcons';
 import {
   FIELD_LIMITS,
   isCleanerAccountRole,
@@ -74,24 +64,6 @@ const PAGE_DESCRIPTIONS: Record<LandingPage, string> = {
   cleaners: 'Join LINX to find cleaning jobs near you. Set your own rates, get paid through Stripe, and build your client base.',
   pricing: 'Transparent pricing for hosts and cleaners. Pay per booking or choose an optional monthly plan — no hidden fees.',
 };
-
-// Each claim here is backed by the app: ID approval is enforced before booking
-// (bookingEligibility + marketplaceService), payments run on Stripe Checkout and
-// Connect, and the access doc (address, door code) is readable only once hired.
-const TRUST_POINTS = [
-  { icon: IdShieldIcon, title: 'ID checked before booking', detail: 'Cleaners need an approved government ID' },
-  { icon: CardPayoutIcon, title: 'Payments through Stripe', detail: 'Card checkout and cleaner payouts' },
-  { icon: DoorKeyIcon, title: 'Door codes stay private', detail: 'Shared only with the cleaner you hire' },
-  { icon: TownPinIcon, title: 'Across New England', detail: 'See who cleans near you' },
-] as const;
-
-// Home page feature tiles. Each one is a working part of the app today.
-const FEATURE_TILES = [
-  { icon: LayoutGrid, title: 'Ready board', line: 'Every place and its clean, at a glance.', pill: 'Airbnb calendar' },
-  { icon: CalendarSync, title: 'Calendar sync', line: 'Airbnb checkouts and Google Calendar events turn into cleans. Homeowners: schedule recurring cleans from your calendar.', pill: 'Google Calendar' },
-  { icon: MessageSquareText, title: 'Text alerts', line: 'On the way, arrived, done. Sent to your phone.', pill: 'SMS alerts' },
-  { icon: CreditCard, title: 'Paid in the app', line: 'Card checkout and cleaner payouts with Stripe.', pill: 'Stripe payments' },
-] as const;
 
 interface LandingOverviewProps {
   isSignedIn: boolean;
@@ -278,6 +250,7 @@ export function LandingOverview({
   const heroCtaRef = useRef<HTMLDivElement>(null);
   const [showPhoneBar, setShowPhoneBar] = useState(false);
   useEffect(() => {
+    setShowPhoneBar(false);
     const node = heroCtaRef.current;
     if (!node || typeof IntersectionObserver === 'undefined') return;
     const io = new IntersectionObserver(
@@ -286,7 +259,7 @@ export function LandingOverview({
     );
     io.observe(node);
     return () => io.disconnect();
-  }, []);
+  }, [page]);
 
   const startAs = (audience: Audience) => {
     if (audience === 'cleaner') {
@@ -471,131 +444,21 @@ export function LandingOverview({
       <main id="main" tabIndex={-1} className="focus:outline-none">
       {page === 'home' && (
         <>
-          {/* Hero: centered, value-first — no fake demo */}
-          <section id="top" className="relative scroll-mt-20 overflow-x-clip">
-            {/* Animated gradient mesh */}
-            <div className="hero-mesh-bg absolute inset-0 motion-reduce:hidden" aria-hidden="true" />
-            {/* Cottage background image */}
-            <div
-              className="hero-bg-image motion-reduce:hidden"
-              style={{ backgroundImage: `url(${PHOTOS.heroCottage.src})` }}
-              aria-hidden="true"
-            />
-            {/* Floating orbs */}
-            <div className="hero-orb hero-orb-1 -top-32 -left-24 motion-reduce:hidden" aria-hidden="true" />
-            <div className="hero-orb hero-orb-2 top-20 -right-16 motion-reduce:hidden" aria-hidden="true" />
-
-            <div className="relative z-10 max-w-[860px] mx-auto px-6 pt-16 pb-10 sm:pt-24 sm:pb-14 text-center">
-              <p className="hero-word inline-flex items-center gap-2 rounded-full bg-accent-soft/60 backdrop-blur-sm px-4 py-1.5 text-xs font-semibold uppercase tracking-[0.14em] text-accent mb-6 w-fit mx-auto" style={{ animationDelay: '0.1s' }}>
-                <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
-                New England&apos;s cleaning marketplace
-              </p>
-
-              <h1 className="linx-hero-title text-hero leading-[1] font-extrabold text-ink">
-                <span className="hero-word inline-block" style={{ animationDelay: '0.15s' }}>Every clean,</span>
-                <br />
-                <span className="hero-word inline-block linx-grad-text" style={{ animationDelay: '0.4s' }}>matched locally.</span>
-              </h1>
-
-              <p className="hero-word mt-5 text-lg sm:text-xl text-ink-secondary leading-relaxed max-w-[36rem] mx-auto" style={{ animationDelay: '0.55s' }}>
-                Airbnb hosts, homeowners, and ID-verified cleaners in one place. Post a turnover or a home clean, hire a pro, message and pay — all in the app.
-              </p>
-
-              <div ref={heroCtaRef} className="hero-word flex flex-wrap items-center justify-center gap-3 mt-8" style={{ animationDelay: '0.65s' }}>
-                <button
-                  type="button"
-                  onClick={() => startAs('host')}
-                  className="inline-flex items-center gap-2.5 px-7 py-4 text-base font-semibold text-cta-ink bg-cta hover:bg-cta-hover rounded-full linx-cta-glow active:scale-[0.98] transition-all whitespace-nowrap cursor-pointer"
-                >
-                  Post a clean
-                </button>
-                <button
-                  type="button"
-                  onClick={() => startAs('cleaner')}
-                  className="inline-flex items-center gap-2.5 px-7 py-4 text-base font-semibold text-ink bg-glass backdrop-blur-xl hover:bg-surface-subtle border border-line rounded-full shadow-2xs transition-colors whitespace-nowrap cursor-pointer"
-                >
-                  Find cleaning jobs
-                </button>
-              </div>
-
-              <button type="button" className="mt-4 inline-flex flex-wrap justify-center gap-x-2 rounded-2xl border border-accent-line bg-accent-soft px-4 py-3 text-sm text-ink"
-                onClick={() => isSignedIn ? onOpenPersona('str_host','ical_sync') : onOpenAuthModal('signup','str_host',true)}>
-                <strong>Sync Airbnb or Vrbo with iCal →</strong>
-                <span>Automatically post a cleaning for every checkout.</span>
-              </button>
-              {isSignedIn && (
-                <p className="mt-3 text-xs text-ink-muted">
-                  Signed in as{' '}
-                  <strong className="font-semibold text-ink">{userDisplayName || 'Member'}</strong>
-                </p>
-              )}
-
-              <ul className="flex flex-wrap justify-center gap-x-5 gap-y-2 mt-8 text-sm font-medium text-ink-secondary">
-                {TRUST_POINTS.slice(0, 3).map((point) => (
-                  <li key={point.title} className="inline-flex items-center gap-2">
-                    <span className="grid place-items-center w-6 h-6 rounded-full bg-accent-soft">
-                      <point.icon className="w-3.5 h-3.5 text-accent" aria-hidden="true" />
-                    </span>
-                    {point.title}
-                  </li>
-                ))}
-              </ul>
-            </div>
-
-            {/* How it works – one connected handoff, not two walls */}
-            <div className="relative z-10 max-w-[900px] mx-auto px-6 pb-10">
-              <div className="rounded-3xl bg-glass backdrop-blur-2xl border border-white/90 dark:border-white/10 p-6 sm:p-8">
-                <h2 className="font-display text-xl sm:text-2xl font-extrabold tracking-tight text-ink text-center mb-8">One loop, three steps</h2>
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-6 sm:gap-4 relative">
-                  {/* Connecting line (desktop) */}
-                  <div className="hidden sm:block absolute top-8 left-[16.7%] right-[16.7%] h-px bg-line-strong" aria-hidden="true" />
-                  {[
-                    {
-                      num: 1,
-                      title: 'Post',
-                      detail: 'Checkout sync or home clean request — date, town, your rate.',
-                    },
-                    {
-                      num: 2,
-                      title: 'Match',
-                      detail: 'A local cleaner claims it with upfront pay. Backup queue if needed.',
-                    },
-                    {
-                      num: 3,
-                      title: 'Finish',
-                      detail: `Door code unlocks after hire. Stripe pays out — cleaners keep ${cleanerKeepPct}%.`,
-                    },
-                  ].map((step) => (
-                    <div key={step.num} className="relative text-center space-y-3">
-                      <span className="relative z-10 inline-grid place-items-center w-10 h-10 rounded-full bg-accent text-white text-base font-bold shadow-md">
-                        {step.num}
-                      </span>
-                      <b className="block font-display text-lg font-extrabold text-ink">{step.title}</b>
-                      <p className="text-sm text-ink-secondary leading-snug max-w-[260px] mx-auto">{step.detail}</p>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </div>
-          </section>
+          <PostGateway cta={heroCtaRef} signedIn={isSignedIn} cleanerAccount={isSignedIn && isCleanerAccountRole(userRole)}
+            cleaner={()=>startAs('cleaner')}
+            host={rental=>{
+              const persona=rental?'str_host':'residential';
+              if(isSignedIn) onOpenPersona(persona,'post_job');
+              else onOpenAuthModal('signup',persona);
+            }}
+            sync={()=>isSignedIn ? onOpenPersona('str_host','ical_sync') : onOpenAuthModal('signup','str_host',true)}
+          />
 
           <LiveNumbersRow />
 
           <Suspense fallback={null}>
             <NearbyLook onStartHost={() => startAs('host')} onStartCleaner={() => startAs('cleaner')} />
           </Suspense>
-
-          {/* Compact integration badges — single row, no duplication with workspace */}
-          <section aria-label="Integrations" className="max-w-[1100px] mx-auto px-6 pb-6">
-            <div className="flex flex-wrap justify-center gap-2">
-              {FEATURE_TILES.map((tile) => (
-                <span key={tile.title} className="inline-flex items-center gap-1.5 rounded-full border border-line bg-surface-solid/60 px-3 py-1.5 text-xs font-medium text-ink-muted">
-                  <tile.icon className="w-3.5 h-3.5 text-accent" aria-hidden="true" />
-                  {tile.pill}
-                </span>
-              ))}
-            </div>
-          </section>
 
           {/* Unified workspace preview — interactive toggle */}
           <WorkspacePreview onAskLinx={() => startAs('host')} />

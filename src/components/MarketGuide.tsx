@@ -4,6 +4,8 @@ import { calculateInstantQuote, estimateCleanMinutes } from '../lib/turnoverPric
 import type { CleanType } from '../types/linx';
 
 interface Area {
+  open?: number | null;
+  capped?: boolean;
   zip: string;
   town: string;
   housing: string;
@@ -17,6 +19,7 @@ export function useMarket(
   baths: number,
   sqft: number,
   cleanType: CleanType,
+  preview = false,
 ) {
   const zip = address.trim().match(/\b(\d{5})(?:-\d{4})?$/)?.[1];
   const [result, set] = useState<Area>();
@@ -24,7 +27,11 @@ export function useMarket(
     if (!zip) return;
     let active = true;
     const timer = setTimeout(() => {
-      apiFetchJson<Area>('/api/market/' + zip, { method: 'GET', maxRetries: 0 })
+      apiFetchJson<Area>((preview ? '/api/public/market/' : '/api/market/') + zip, {
+        method: 'GET',
+        requireAuth: !preview,
+        maxRetries: 0,
+      })
         .then((data) => {
           if (active) set(data);
         })
@@ -36,7 +43,7 @@ export function useMarket(
       active = false;
       clearTimeout(timer);
     };
-  }, [zip]);
+  }, [zip, preview]);
   const area = result?.zip === zip ? result : undefined;
   const hourly =
     area && (!town.trim() || town.trim().toLowerCase() === area.town.toLowerCase())

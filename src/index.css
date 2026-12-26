@@ -1186,3 +1186,43 @@
 @media (prefers-reduced-motion: reduce) {
   .linx-float { animation: none; }
 }
+
+/* Shared blue and teal surfaces across entry, setup and account workspaces. */
+.min-h-screen.bg-canvas, .landing-glass, .min-h-dvh.bg-canvas {
+  background-image: radial-gradient(ellipse 65% 38rem at 93% 5rem, rgb(20 184 166 / .13), transparent),
+                    radial-gradient(ellipse 75% 40rem at 5% 0, rgb(37 99 235 / .12), transparent);
+  background-repeat: no-repeat;
+}
+.glass-panel, .soft-card, .landing-glass .soft-card {
+  background-color: color-mix(in srgb,var(--linx-surface-solid) 92%,transparent);
+  box-shadow: inset 0 1px rgb(255 255 255 / .14), 0 12px 36px -28px rgb(15 52 87 / .30);
+}
+header.sticky.bg-glass, .landing-header {
+  background-color: color-mix(in srgb,var(--linx-surface-solid) 78%,transparent);
+  backdrop-filter: blur(22px);
+}
+.post-glass {
+  color-scheme: dark;
+  background: radial-gradient(ellipse at top right,#12576d,transparent 68%),#0d203b;
+  box-shadow: inset 0 1px 1px rgb(255 255 255 / .28),0 24px 72px -38px #0b5877;
+}
+.post-glass input[type=date] { appearance:none; min-height:3rem; }
+.post-glass input::placeholder {color:#bfdbfe}
+.pulse-ring {
+  width:1.6rem;height:1.6rem;flex:none;border-radius:50%;
+  mask:radial-gradient(circle,transparent 46%,black 50%);
+}
+@keyframes market-scroll {to{transform:translateX(-50%)}}
+@keyframes linx-confirm {from{opacity:.7;transform:translateY(3px)}to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:no-preference){
+  .pulse-track {animation: market-scroll 38s linear infinite}
+  .pulse-track:hover {animation-play-state:paused!important}
+  button:is(.bg-cta,.bg-teal-200):enabled:hover {box-shadow:0 0 0 4px rgb(45 212 191 / .17),0 5px 22px -12px #009ca0}
+  button:is(.bg-cta,.bg-teal-200), .post-glass button {transition:background-color .2s,box-shadow .2s,color .2s}
+  [role=status]:not(:empty){animation:linx-confirm .28s ease-out}
+}
+@media(prefers-reduced-motion:reduce){
+  .pulse-track{width:100%;white-space:normal}
+  .pulse-track span{display:block}
+  .pulse-track [aria-hidden]{display:none}
+}

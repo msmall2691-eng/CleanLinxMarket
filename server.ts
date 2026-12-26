@@ -97,7 +97,7 @@ import {
 } from './server/icalSyncService.ts';
 import { startBackgroundSweeps } from './server/backgroundSweeps.ts';
 import { getPublicStats } from './server/publicStatsService.ts';
-import { getPublicNearby, NEARBY_RADIUS_MILES, type NearbyKind } from './server/publicNearbyService.ts';
+import { publicActivity, getPublicNearby, NEARBY_RADIUS_MILES, type NearbyKind } from './server/publicNearbyService.ts';
 import {
   lookup as lookupTownCoords,
   search as searchTowns,
@@ -454,6 +454,27 @@ export function createLinxApp(options: CreateLinxAppOptions = {}) {
   });
 
   // Public home page numbers: real counts only, each hidden until it is big enough.
+  app.get('/api/public/activity', async (req,res)=>{
+    if (!enforceRateLimit(validateIpLimiter, `ip:${getClientIp(req)}`,res,'ip')) return;
+    try {
+      res.set('Cache-Control','public, max-age=30');
+      res.json(await publicActivity(getAdminFirestore()));
+    } catch {res.status(503).json({error:'Activity unavailable'});}
+  });
+
+  app.get('/api/public/market/:zip', async (req,res)=>{
+    if (!enforceRateLimit(validateIpLimiter, `ip:${getClientIp(req)}`,res,'ip')) return;
+    const zip=paramValue(req,'zip');
+    if(!/^\d{5}$/.test(zip)){res.sendStatus(400);return;}
+    try {
+      const db=getAdminFirestore();
+      const area=await zipMarket(db,zip);
+      const activity=await publicActivity(db,area.town).catch(()=>null);
+      res.set('Cache-Control','public, max-age=120');
+      res.json({...area,count:area.hourly ? area.count : 0,open:activity?.count??null,capped:activity?.capped});
+    } catch {res.status(503).json({error:'Local data unavailable'});}
+  });
+
   app.get('/api/public/stats', async (req: Request, res: Response) => {
     if (!enforceRateLimit(validateIpLimiter, `ip:${getClientIp(req)}`, res, 'ip')) return;
     res.set('Cache-Control', 'public, max-age=300');

@@ -1,3 +1,4 @@
+import { postPreview, rememberPreview } from '../lib/postPreview';
 import { useEffect, useState } from 'react';
 import type { Property, Job, CleanerProfile } from '../types/linx';
 import { getLocalDatePartsInTimezone, resolvePropertyTimezone } from '../lib/timezone';
@@ -19,7 +20,19 @@ interface Props {
 const field =
   'block w-full min-w-0 mt-1 rounded-xl bg-white text-slate-950 p-3 text-base font-semibold';
 export function QuickMarket(props: Props) {
-  const [propertyId, select] = useState('');
+  const [preview] = useState(postPreview);
+  const [propertyId, select] = useState(() =>
+    preview
+      ? props.properties.find(
+          (p) =>
+            (p.postalCode === preview.zip || p.streetAddress?.endsWith(preview.zip)) &&
+            (p.propertyType === 'airbnb_str') === preview.rental,
+        )?.id || ''
+      : '',
+  );
+  useEffect(() => {
+    rememberPreview(null);
+  }, []);
   const [jobId, show] = useState('');
   const [request, confirm] = useState('');
   const p = props.properties.find((x) => x.id === propertyId) || props.properties[0];
@@ -32,6 +45,7 @@ export function QuickMarket(props: Props) {
     <div className="grid lg:grid-cols-2 gap-4">
       <Composer
         key={p.id}
+        initialDate={preview?.date}
         {...props}
         p={p}
         select={(id) => {
@@ -92,6 +106,7 @@ export function QuickMarket(props: Props) {
 }
 
 function Composer({
+  initialDate,
   p,
   properties,
   select,
@@ -99,8 +114,13 @@ function Composer({
   jobs,
   publish,
   advanced,
-}: Props & { p: Property; select: (id: string) => void; show: (id: string) => void }) {
-  const [date, setDate] = useState('');
+}: Props & {
+  initialDate?: string;
+  p: Property;
+  select: (id: string) => void;
+  show: (id: string) => void;
+}) {
+  const [date, setDate] = useState(initialDate || '');
   const [pay, setPay] = useState(String(p.defaultPrice || ''));
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
