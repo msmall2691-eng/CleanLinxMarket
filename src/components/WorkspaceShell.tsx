@@ -2529,8 +2529,8 @@ export function WorkspaceShell({
                 {isPlatformAdmin && (
                   <button
                     type="button"
-                    onClick={() => setShowAdminModal(true)}
-                    title="LINX Operations Console"
+                    onClick={() => navigate('/admin')}
+                    title="LINX SaaS Admin Dashboard"
                     className="inline-flex items-center justify-center gap-1.5 h-10 min-w-10 px-3 text-xs font-semibold text-accent bg-accent-soft border border-accent-line rounded-full hover:bg-cta hover:text-cta-ink transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                   >
                     <ShieldCheck className="w-3.5 h-3.5" aria-hidden="true" />

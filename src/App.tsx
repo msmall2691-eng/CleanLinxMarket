@@ -12,10 +12,17 @@ import type { WorkspaceLaunchAction, WorkspacePersona } from './components/Works
 import { AuthModal, type AuthModalMode } from './components/AuthModal';
 import { LegacyRoleMigrationModal } from './components/LegacyRoleMigrationModal';
 import { isCleanerAccountRole } from './types/linx';
-import { trackFunnel } from './lib/analytics';
+import { trackFunnel, trackPageView } from './lib/analytics';
 import { isChunkLoadError, reloadOnceForNewVersion } from './lib/chunkReload';
 import { LinxMark } from './components/brand/LinxMark';
-import { parseWorkspacePath, workspaceRootPath, type WorkspaceRole } from './lib/workspaceRoutes';
+import {
+  adminTabPath,
+  parseAdminPath,
+  parseWorkspacePath,
+  workspaceRootPath,
+  type WorkspaceRole,
+} from './lib/workspaceRoutes';
+import { fetchPlatformStatus } from './services/linxSaaS';
 
 // The workspace (and Google Maps) is a separate download, so the landing page opens faster.
 const loadWorkspace = () =>
@@ -28,6 +35,10 @@ const loadWorkspace = () =>
   });
 // Named WorkspaceShell here because it is the WorkspaceShell, wrapped with Google Maps.
 const WorkspaceShell = lazy(loadWorkspace);
+
+const AdminDashboardPage = lazy(() =>
+  import('./components/AdminDashboardPage').then((m) => ({ default: m.AdminDashboardPage }))
+);
 
 function WorkspaceLoading() {
   return (
@@ -183,6 +194,39 @@ function LinxAppShell() {
     if (authReady && !user && !inWorkspace) trackFunnel('landing_view');
   }, [authReady, user, inWorkspace]);
 
+  // Track privacy-friendly page views by route for the admin traffic dashboard.
+  useEffect(() => {
+    if (authReady) trackPageView(location.pathname);
+  }, [authReady, location.pathname]);
+
+  const adminRoute = parseAdminPath(location.pathname);
+  const [adminStatus, setAdminStatus] = useState<'idle' | 'checking' | 'allowed' | 'denied'>('idle');
+
+  useEffect(() => {
+    if (!adminRoute) {
+      setAdminStatus('idle');
+      return;
+    }
+    if (!authReady) return;
+    if (!user) {
+      setAdminStatus('denied');
+      setAuthModal({ open: true, mode: 'signin', role: 'str_host' });
+      return;
+    }
+    let active = true;
+    setAdminStatus('checking');
+    fetchPlatformStatus()
+      .then((res) => {
+        if (active) setAdminStatus(res.isAdmin ? 'allowed' : 'denied');
+      })
+      .catch(() => {
+        if (active) setAdminStatus('denied');
+      });
+    return () => {
+      active = false;
+    };
+  }, [adminRoute !== null, authReady, user]);
+
   const handleOpenAuthModal = (mode: AuthModalMode, role?: WorkspacePersona) => {
     if (mode === 'signup' && !user) trackFunnel('path_selected', role ?? null);
     if (!hasActiveRateLimit) {
@@ -324,7 +368,63 @@ function LinxAppShell() {
 
   return (
     <>
-      {inWorkspace && user && userAccount ? (
+      {adminRoute ? (
+        adminStatus === 'checking' || (adminStatus === 'idle' && Boolean(user)) ? (
+          <WorkspaceLoading />
+        ) : adminStatus === 'allowed' && user ? (
+          <Suspense fallback={<WorkspaceLoading />}>
+            <AdminDashboardPage
+              adminEmail={user.email || userAccount?.email || 'msmall2691@gmail.com'}
+              initialTab={adminRoute.tab}
+              onTabChange={(nextTab) => navigate(adminTabPath(nextTab), { replace: true })}
+              onBackToWorkspace={() =>
+                goToWorkspace(accountRole ?? 'host')
+              }
+              onReturnHome={goHome}
+            />
+          </Suspense>
+        ) : (
+          <div className="min-h-screen bg-canvas flex items-center justify-center p-6">
+            <div className="glass-panel rounded-3xl p-8 max-w-md w-full text-center space-y-4">
+              <LinxMark className="w-12 h-12 mx-auto rounded-2xl" />
+              <div className="space-y-1">
+                <h1 className="text-lg font-semibold text-ink">Admin Access Required</h1>
+                <p className="text-sm text-ink-muted">
+                  {user
+                    ? 'This page is restricted to authorized LINX platform administrators.'
+                    : 'Sign in with an authorized administrator account to open the SaaS Admin Dashboard.'}
+                </p>
+              </div>
+              <div className="flex items-center justify-center gap-3 pt-2">
+                {!user ? (
+                  <button
+                    type="button"
+                    onClick={() => handleOpenAuthModal('signin', 'str_host')}
+                    className="px-4 py-2 rounded-xl bg-cta text-cta-ink text-sm font-semibold"
+                  >
+                    Sign In
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => goToWorkspace(accountRole ?? 'host')}
+                    className="px-4 py-2 rounded-xl bg-cta text-cta-ink text-sm font-semibold"
+                  >
+                    Back to Workspace
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={goHome}
+                  className="px-4 py-2 rounded-xl border border-line bg-surface text-sm font-medium text-ink"
+                >
+                  Home
+                </button>
+              </div>
+            </div>
+          </div>
+        )
+      ) : inWorkspace && user && userAccount ? (
         <Suspense fallback={<WorkspaceLoading />}>
           <WorkspaceShell
             initialPersona={selectedPersona}

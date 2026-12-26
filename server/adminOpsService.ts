@@ -116,20 +116,53 @@ export async function getPlatformReadinessStatus(identity: VerifiedAuthIdentity)
 }
 
 export async function getAdminDashboardOverview(db: Firestore) {
-  const [cleanersSnap, activeJobsSnap, disputedSnap, auditSnap] = await Promise.all([
-    db.collection('cleanerProfiles').limit(200).get(),
-    db
-      .collection('jobs')
-      .where('status', 'in', ['open', 'pending_acceptance', 'hired', 'on_the_way', 'arrived'])
-      .limit(200)
-      .get(),
-    db
-      .collection('jobs')
-      .where('paymentStatus', 'in', ['disputed', 'failed'])
-      .limit(100)
-      .get(),
-    db.collection('adminAuditLogs').orderBy('createdAt', 'desc').limit(20).get(),
-  ]);
+  const [usersSnap, cleanersSnap, propertiesSnap, activeJobsSnap, completedJobsSnap, disputedSnap, auditSnap] =
+    await Promise.all([
+      db.collection('users').limit(300).get(),
+      db.collection('cleanerProfiles').limit(300).get(),
+      db.collection('properties').limit(300).get(),
+      db
+        .collection('jobs')
+        .where('status', 'in', ['open', 'pending_acceptance', 'hired', 'on_the_way', 'arrived'])
+        .limit(300)
+        .get(),
+      db
+        .collection('jobs')
+        .where('status', 'in', ['completed', 'paid'])
+        .limit(300)
+        .get(),
+      db
+        .collection('jobs')
+        .where('paymentStatus', 'in', ['disputed', 'failed'])
+        .limit(100)
+        .get(),
+      db.collection('adminAuditLogs').orderBy('createdAt', 'desc').limit(25).get(),
+    ]);
+
+  let totalHosts = 0;
+  let totalCleanerAccounts = 0;
+  let activeSubscriptions = 0;
+  let payoutReadyCleaners = 0;
+  let suspendedUsers = 0;
+
+  for (const d of usersSnap.docs) {
+    const u = fromAdminSnapshot<UserAccount & { accountSuspended?: boolean }>(d);
+    if (!u) continue;
+    if (u.role === 'cleaner') {
+      totalCleanerAccounts += 1;
+      if (u.stripeConnectPayoutsEnabled && u.stripeConnectChargesEnabled) {
+        payoutReadyCleaners += 1;
+      }
+    } else {
+      totalHosts += 1;
+      if (u.strSubscriptionStatus === 'active' || u.strSubscriptionStatus === 'trialing') {
+        activeSubscriptions += 1;
+      }
+    }
+    if (u.accountSuspended) {
+      suspendedUsers += 1;
+    }
+  }
 
   let pendingVerifications = 0;
   let verifiedCleaners = 0;
@@ -152,12 +185,31 @@ export async function getAdminDashboardOverview(db: Firestore) {
     }
   }
 
+  let grossVolumeCents = 0;
+  for (const d of completedJobsSnap.docs) {
+    const j = fromAdminSnapshot<Job>(d);
+    if (!j) continue;
+    const priceUsd = j.agreedPrice > 0 ? j.agreedPrice : j.postedPrice;
+    if (Number.isFinite(priceUsd) && priceUsd > 0) {
+      grossVolumeCents += Math.round(priceUsd * 100);
+    }
+  }
+
   return {
     counts: {
+      totalUsers: usersSnap.size,
+      totalHosts,
+      totalCleanerAccounts,
       totalCleaners: cleanersSnap.size,
       verifiedCleaners,
+      payoutReadyCleaners,
+      activeSubscriptions,
+      suspendedUsers,
+      totalProperties: propertiesSnap.size,
       pendingVerifications,
       activeJobs: activeJobsSnap.size,
+      completedJobs: completedJobsSnap.size,
+      grossVolumeCents,
       disputedOrFailedPayments: disputedSnap.size,
     },
     readiness: {
@@ -414,4 +466,223 @@ export async function getCleanerIdDocumentPath(db: Firestore, cleanerId: string)
     throw new InstantBookingError(404, 'NO_ID_DOCUMENT', 'This cleaner has not uploaded an ID photo.');
   }
   return path;
+}
+
+export type AdminUserHealthStatus = 'healthy' | 'needs_attention' | 'suspended';
+
+export interface AdminUserHealthEntry {
+  uid: string;
+  email: string;
+  displayName: string;
+  role: 'host' | 'cleaner';
+  rawRole: string;
+  hostType?: string;
+  homeTown: string;
+  createdAt?: string;
+  suspended: boolean;
+  setupComplete: boolean;
+  healthStatus: AdminUserHealthStatus;
+  healthIssues: string[];
+  // Host-specific
+  propertyCount: number;
+  icalSyncedCount: number;
+  strSubscriptionStatus: string;
+  strSubscriptionPlan: string;
+  hasStripeCustomer: boolean;
+  // Cleaner-specific
+  serviceTownsCount: number;
+  marketplaceActive: boolean;
+  stripeConnectConnected: boolean;
+  stripeConnectPayoutsEnabled: boolean;
+  stripeConnectChargesEnabled: boolean;
+  idVerified: boolean;
+  backgroundCheckStatus: CleanerBackgroundCheckStatus;
+  insuranceStatus: CleanerInsuranceStatus;
+  // Activity
+  activeJobsCount: number;
+  completedJobsCount: number;
+}
+
+export interface AdminUsersDirectoryResponse {
+  summary: {
+    totalUsers: number;
+    totalHosts: number;
+    totalCleaners: number;
+    healthyAccounts: number;
+    needsAttentionAccounts: number;
+    suspendedAccounts: number;
+    activeSubscriptions: number;
+    payoutReadyCleaners: number;
+  };
+  users: AdminUserHealthEntry[];
+}
+
+export async function listAdminUsers(db: Firestore): Promise<AdminUsersDirectoryResponse> {
+  const [usersSnap, cleanersSnap, propertiesSnap, jobsSnap] = await Promise.all([
+    db.collection('users').limit(300).get(),
+    db.collection('cleanerProfiles').limit(300).get(),
+    db.collection('properties').limit(500).get(),
+    db.collection('jobs').limit(500).get(),
+  ]);
+
+  const cleanerByUid = new Map<string, CleanerProfile>();
+  for (const d of cleanersSnap.docs) {
+    const c = fromAdminSnapshot<CleanerProfile>(d);
+    if (c) cleanerByUid.set(d.id, c);
+  }
+
+  const propStatsByHost = new Map<string, { count: number; icalCount: number }>();
+  for (const d of propertiesSnap.docs) {
+    const data = d.data() as { hostId?: string; icalUrl?: string };
+    const hostId = String(data.hostId || '');
+    if (!hostId) continue;
+    const prev = propStatsByHost.get(hostId) || { count: 0, icalCount: 0 };
+    prev.count += 1;
+    if (data.icalUrl && String(data.icalUrl).trim()) prev.icalCount += 1;
+    propStatsByHost.set(hostId, prev);
+  }
+
+  const jobStatsByUid = new Map<string, { active: number; completed: number }>();
+  const bumpJob = (uid: string | undefined | null, isCompleted: boolean) => {
+    if (!uid) return;
+    const prev = jobStatsByUid.get(uid) || { active: 0, completed: 0 };
+    if (isCompleted) prev.completed += 1;
+    else prev.active += 1;
+    jobStatsByUid.set(uid, prev);
+  };
+  for (const d of jobsSnap.docs) {
+    const j = fromAdminSnapshot<Job>(d);
+    if (!j || j.status === 'cancelled') continue;
+    const isCompleted = j.status === 'completed' || j.status === 'paid';
+    bumpJob(j.hostId, isCompleted);
+    bumpJob(j.assignedCleanerId, isCompleted);
+  }
+
+  const users: AdminUserHealthEntry[] = [];
+  let totalHosts = 0;
+  let totalCleaners = 0;
+  let healthyAccounts = 0;
+  let needsAttentionAccounts = 0;
+  let suspendedAccounts = 0;
+  let activeSubscriptions = 0;
+  let payoutReadyCleaners = 0;
+
+  for (const d of usersSnap.docs) {
+    const u = fromAdminSnapshot<
+      UserAccount & { accountSuspended?: boolean; createdAt?: string }
+    >(d);
+    if (!u) continue;
+
+    const uid = d.id;
+    const isCleaner = u.role === 'cleaner';
+    const suspended = Boolean(u.accountSuspended);
+    const cleaner = isCleaner ? cleanerByUid.get(uid) : undefined;
+    const propStats = propStatsByHost.get(uid) || { count: 0, icalCount: 0 };
+    const jobStats = jobStatsByUid.get(uid) || { active: 0, completed: 0 };
+    const healthIssues: string[] = [];
+
+    let setupComplete = false;
+    if (isCleaner) {
+      totalCleaners += 1;
+      const townsCount = cleaner?.serviceTowns?.length || 0;
+      const payoutsReady = Boolean(u.stripeConnectPayoutsEnabled && u.stripeConnectChargesEnabled);
+      if (payoutsReady) payoutReadyCleaners += 1;
+
+      setupComplete = Boolean(cleaner && (townsCount > 0 || cleaner.marketplaceActive));
+      if (!cleaner) {
+        healthIssues.push('Missing cleaner profile');
+      } else {
+        if (townsCount === 0) healthIssues.push('No service towns configured');
+        if (!cleaner.marketplaceActive) healthIssues.push('Profile hidden from directory');
+        if (!cleaner.idVerified) healthIssues.push('ID not verified');
+        if (cleaner.backgroundCheckStatus === 'pending') healthIssues.push('Background check pending');
+        if (cleaner.insuranceStatus === 'pending') healthIssues.push('Insurance review pending');
+      }
+      if (!payoutsReady) {
+        healthIssues.push(
+          u.stripeConnectAccountId
+            ? 'Stripe payouts incomplete'
+            : 'Stripe payouts not connected'
+        );
+      }
+    } else {
+      totalHosts += 1;
+      if (u.strSubscriptionStatus === 'active' || u.strSubscriptionStatus === 'trialing') {
+        activeSubscriptions += 1;
+      }
+      setupComplete = propStats.count > 0;
+      if (propStats.count === 0) {
+        healthIssues.push('No property added yet');
+      }
+      if (u.strSubscriptionStatus === 'past_due' || u.strSubscriptionStatus === 'unpaid') {
+        healthIssues.push(`Subscription ${u.strSubscriptionStatus}`);
+      }
+    }
+
+    if (u.role === 'both' || u.role === 'host') {
+      healthIssues.push(`Legacy role (${u.role}) pending migration`);
+    }
+
+    const healthStatus: AdminUserHealthStatus = suspended
+      ? 'suspended'
+      : healthIssues.length > 0
+        ? 'needs_attention'
+        : 'healthy';
+
+    if (healthStatus === 'suspended') suspendedAccounts += 1;
+    else if (healthStatus === 'needs_attention') needsAttentionAccounts += 1;
+    else healthyAccounts += 1;
+
+    users.push({
+      uid,
+      email: u.email || '',
+      displayName: u.displayName || cleaner?.displayName || 'Unnamed user',
+      role: isCleaner ? 'cleaner' : 'host',
+      rawRole: u.role || 'customer',
+      hostType: u.hostType,
+      homeTown: cleaner?.homeTown || '',
+      createdAt: typeof u.createdAt === 'string' ? u.createdAt : undefined,
+      suspended,
+      setupComplete,
+      healthStatus,
+      healthIssues,
+      propertyCount: propStats.count,
+      icalSyncedCount: propStats.icalCount,
+      strSubscriptionStatus: u.strSubscriptionStatus || 'none',
+      strSubscriptionPlan: u.strSubscriptionPlan || 'none',
+      hasStripeCustomer: Boolean(u.stripeCustomerId),
+      serviceTownsCount: cleaner?.serviceTowns?.length || 0,
+      marketplaceActive: Boolean(cleaner?.marketplaceActive),
+      stripeConnectConnected: Boolean(u.stripeConnectAccountId),
+      stripeConnectPayoutsEnabled: Boolean(u.stripeConnectPayoutsEnabled),
+      stripeConnectChargesEnabled: Boolean(u.stripeConnectChargesEnabled),
+      idVerified: Boolean(cleaner?.idVerified),
+      backgroundCheckStatus: cleaner?.backgroundCheckStatus || 'none',
+      insuranceStatus: cleaner?.insuranceStatus || 'none',
+      activeJobsCount: jobStats.active,
+      completedJobsCount: Math.max(jobStats.completed, cleaner?.completedJobsCount || 0),
+    });
+  }
+
+  users.sort((a, b) => {
+    const rank = (s: AdminUserHealthStatus) => (s === 'suspended' ? 2 : s === 'needs_attention' ? 1 : 0);
+    if (rank(a.healthStatus) !== rank(b.healthStatus)) {
+      return rank(b.healthStatus) - rank(a.healthStatus);
+    }
+    return (b.createdAt || '').localeCompare(a.createdAt || '');
+  });
+
+  return {
+    summary: {
+      totalUsers: users.length,
+      totalHosts,
+      totalCleaners,
+      healthyAccounts,
+      needsAttentionAccounts,
+      suspendedAccounts,
+      activeSubscriptions,
+      payoutReadyCleaners,
+    },
+    users,
+  };
 }

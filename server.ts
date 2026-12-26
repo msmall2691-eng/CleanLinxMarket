@@ -113,6 +113,7 @@ import {
   getPlatformReadinessStatus,
   isAuthorizedAdmin,
   listAdminPaymentDisputes,
+  listAdminUsers,
   listAdminVerificationQueue,
   setAdminUserSuspension,
   submitAdminVerificationDecision,
@@ -1563,6 +1564,19 @@ export function createLinxApp(options: CreateLinxAppOptions = {}) {
       res.status(200).json(overview);
     } catch (err: unknown) {
       handleBookingError(err, res, 'Unable to load admin overview.');
+    }
+  });
+
+  app.get('/api/admin/users', async (req: Request, res: Response) => {
+    if (!enforceRateLimit(validateIpLimiter, `ip:${getClientIp(req)}`, res, 'ip')) return;
+    try {
+      const idToken = extractBearerToken(req);
+      const identity = await getBookingAdapter().verifyIdToken(idToken);
+      assertAuthorizedAdmin(identity);
+      const directory = await listAdminUsers(getAdminFirestore());
+      res.status(200).json(directory);
+    } catch (err: unknown) {
+      handleBookingError(err, res, 'Unable to load user directory.');
     }
   });
 
