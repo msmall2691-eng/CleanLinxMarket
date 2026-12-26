@@ -1,3 +1,4 @@
+import { PHOTOS } from '../../data/assets';
 import { useRef, useEffect, useState, type RefObject } from 'react';
 import {
   House,
@@ -121,7 +122,11 @@ export function PostGateway({
   const ownerButton = useRef<HTMLButtonElement>(null);
   const formTitle = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
-    if (posting) formTitle.current?.focus({ preventScroll: true });
+    if (posting) {
+      formTitle.current?.focus({ preventScroll: true });
+      if (formTitle.current && formTitle.current.getBoundingClientRect().top < 80)
+        formTitle.current.scrollIntoView({ block: 'start' });
+    }
   }, [posting]);
   const count = g.area?.open;
   const snapshots = useStaggerReveal(3);
@@ -129,25 +134,38 @@ export function PostGateway({
     'block mt-1 rounded-xl p-3 text-base bg-white/10 border border-white/20 w-full min-w-0 text-white focus:border-teal-200';
   return (
     <section id="top" className="relative scroll-mt-20 px-4 sm:px-8 max-w-6xl mx-auto">
-      <div className="grid lg:grid-cols-2 gap-6 lg:gap-14 items-center pt-4 pb-5 sm:py-14 lg:py-20">
-        <div className="text-center lg:text-left">
-          <p className="text-accent font-bold uppercase text-xs tracking-widest">
-            New England cleaning marketplace
-          </p>
-          <h1 className="my-3 sm:my-6 font-display text-3xl sm:text-6xl lg:text-7xl font-bold tracking-tight leading-none">
-            {cleanerAccount ? 'Find cleaning jobs' : 'Find a cleaner'}
-            <br />
-            <span className="linx-grad-text">near you.</span>
-          </h1>
-          <p className="text-ink-secondary text-base sm:text-lg max-w-md mx-auto lg:mx-0">
-            {cleanerAccount
-              ? 'See open jobs that fit your schedule and rates.'
-              : 'Post a job for your home or vacation rental. Compare local cleaners and choose who to hire.'}
-          </p>
+      <div className="grid lg:grid-cols-2 gap-4 lg:gap-10 items-center py-4 sm:py-10">
+        <div
+          className={
+            'market-scene relative overflow-hidden rounded-3xl isolate text-white ' +
+            (posting ? 'hidden lg:flex' : 'flex')
+          }
+        >
+          <img
+            {...PHOTOS.heroCottage}
+            alt=""
+            fetchPriority="high"
+            sizes="(min-width: 1024px) 540px, 100vw"
+            className="absolute inset-0 h-full w-full object-cover -z-20"
+          />
+          <div className="mt-auto p-5 sm:p-9">
+            <p className="text-teal-100 font-semibold uppercase text-xs tracking-widest">
+              New England · LINX
+            </p>
+            <h1 className="my-2 sm:my-4 font-display text-3xl sm:text-5xl lg:text-6xl font-bold tracking-tight leading-none">
+              {cleanerAccount ? 'Cleaning jobs' : 'Local cleaners'}{' '}
+              <span className="text-teal-200">near you.</span>
+            </h1>
+            <p className="text-sm sm:text-lg max-w-md text-white">
+              {cleanerAccount
+                ? 'Find work that fits your hours and rates.'
+                : 'Post a home or rental cleaning. Compare offers and choose your cleaner.'}
+            </p>
+          </div>
         </div>
         <div ref={cta} className="w-full min-w-0 max-w-lg mx-auto">
           {!posting || cleanerAccount ? (
-            <div className="space-y-3">
+            <div className="space-y-3 market-choices">
               {!cleanerAccount && (
                 <button
                   ref={ownerButton}
@@ -203,7 +221,11 @@ export function PostGateway({
               }}
             >
               <div className="flex justify-between items-center">
-                <h2 ref={formTitle} tabIndex={-1} className="text-xl font-semibold outline-none">
+                <h2
+                  ref={formTitle}
+                  tabIndex={-1}
+                  className="text-xl font-semibold outline-none scroll-mt-28"
+                >
                   Estimate your cleaning
                 </h2>
                 <button

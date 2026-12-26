@@ -35,3 +35,17 @@ Owners choose home cleaning or rental turnover at signup. Setup collects the add
 - **Save draft** keeps one private form per owner in the server-managed Firestore collection ownerWorkflows. Photos need to be attached again. Drafts never enter the job feed. Publishing a resumed draft clears its form and records the published job ID. Cadence and iCal preferences are keyed by property. The existing booking and job status values continue to govern publication, acceptance and payment.
 
 The Railway deployment requires the existing Firebase Admin credentials and Resend configuration. No client access to the new collection is needed. Check production delivery using a consenting test cleaner before relying on email. Firestore emulator tests use synthetic records and mock provider calls.
+
+## Polish backlog
+
+Keep the first release focused on getting an owner to a published job and a cleaner to relevant work. Add a feature only after the existing path works well on a phone.
+
+| Priority | Journey | How to verify |
+|---|---|---|
+| This pass | Landing and setup | Both account paths are visible without opening a menu. The owner estimate form replaces the photo on mobile. Setup progress and the next missing field respond to edits. ZIP alone cannot become a private address. Too many service towns produce a warning before saving. |
+| Next | Real signup and returning sessions | Time first visit through Google consent to publication with a test home and a rental. Cancel once and retry. Confirm the date, address, account type and selected property survive. Record separate times for first and repeat jobs. Use the 60-second goal as a target until measured. |
+| Next | Cleaner acceptance | With two test accounts and a controlled inbox, confirm one invitation, correct pay and date, no assignment SMS, and no access details before acceptance. Check what each account sees on decline and expiry. |
+| Next | Calendar reliability | Add, move and cancel a test checkout. Verify both schedules and the public feed after each sync, including a second sync with no changes. |
+| Later | Performance and accessibility | Compare mobile loading times before and after splitting large bundles. Test VoiceOver, keyboard navigation, dark theme and large text on the same journeys. |
+
+Use isolated test accounts and a test calendar. Track completion, time and failed attempts without recording addresses, private notes or credentials.

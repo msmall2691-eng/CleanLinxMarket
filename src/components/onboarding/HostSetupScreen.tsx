@@ -1,3 +1,4 @@
+import { ownerFeedback } from '../../lib/setupFeedback';
 import { postPreview, previewSize } from '../../lib/postPreview';
 import { MarketGuide, useMarket } from '../MarketGuide';
 import { useEffect, useState } from 'react';
@@ -60,9 +61,11 @@ export function HostSetupScreen({
   useEffect(() => {
     if (!manualTown) setTown(guide.area?.town || '');
   }, [manualTown, guide.area]);
+  const hint = ownerFeedback(streetAddress, isValidTownValue(town), zip, address, sqft);
+  const progress = hint ? (streetAddress.trim() || isValidTownValue(town) ? 0.5 : 0) : 1;
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!isValidTownValue(town)) return;
+    if (hint || saving) return;
     setSaving(true);
     setError(null);
     try {
@@ -92,19 +95,18 @@ export function HostSetupScreen({
   return (
     <div className="min-h-screen bg-canvas text-ink">
       <SetupHeader onSignOut={onSignOut} />
-      <div className="max-w-lg mx-auto px-4 py-8 sm:py-12">
+      <div className="max-w-lg mx-auto px-4 py-5 sm:py-10">
         <div className="mb-8">
-          <OnboardingProgress persona="host" current={2} />
+          <OnboardingProgress persona="host" current={2} stepProgress={progress} />
         </div>
         <h2 className="font-display text-2xl font-bold tracking-tight text-ink mb-2">
-          Set up your first property
+          Where is the cleaning?
         </h2>
         <p className="text-sm text-ink-secondary mb-6">
-          Enter these details once. We’ll fill them in for future jobs. Only your hired cleaner sees
-          the address.
+          We’ll save this property for next time. Only your hired cleaner sees the address.
         </p>
 
-        <form onSubmit={handleSave} className="soft-card rounded-3xl p-6 space-y-5">
+        <form onSubmit={handleSave} className="soft-card rounded-3xl p-5 sm:p-6 space-y-4">
           <div>
             <label
               htmlFor="setup-street"
@@ -136,7 +138,7 @@ export function HostSetupScreen({
 
           {preview && (
             <label className="block text-sm">
-              ZIP code
+              ZIP code (optional)
               <input
                 className="block w-full rounded-xl bg-surface-solid border border-line p-3"
                 value={zip}
@@ -241,7 +243,7 @@ export function HostSetupScreen({
                   className="w-full px-3.5 py-2.5 text-base sm:text-sm bg-surface-solid/90 border border-line-strong rounded-xl text-ink"
                 />
               </div>
-            </div>{' '}
+            </div>
             <div>
               <label
                 htmlFor="setup-property-name"
@@ -266,7 +268,7 @@ export function HostSetupScreen({
               />
             </div>
           </details>
-          <MarketGuide guide={guide} />
+          {!hint && <MarketGuide guide={guide} />}
 
           {isStr && (
             <fieldset className="space-y-2 text-sm">
@@ -300,9 +302,13 @@ export function HostSetupScreen({
             </p>
           )}
 
+          <p id="setup-hint" role="status" className="text-sm text-ink-secondary">
+            {saving ? 'Saving…' : hint}
+          </p>
           <button
+            aria-describedby="setup-hint"
             type="submit"
-            disabled={saving || !isValidTownValue(town) || !streetAddress.trim()}
+            disabled={saving || !!hint}
             className="w-full py-3 rounded-full bg-cta hover:bg-cta-hover text-cta-ink font-semibold text-sm shadow-sm active:scale-[0.98] transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed disabled:active:scale-100"
           >
             {saving

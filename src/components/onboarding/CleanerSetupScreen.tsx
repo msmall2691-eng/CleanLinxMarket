@@ -1,3 +1,4 @@
+import { cleanerFeedback } from '../../lib/setupFeedback';
 import { useState } from 'react';
 import { OnboardingProgress } from './OnboardingProgress';
 import { SetupHeader } from './SetupHeader';
@@ -41,15 +42,17 @@ export function CleanerSetupScreen({
   const towns = [
     ...new Set([homeTown, ...serviceTowns, draft].filter((t) => t.trim()).map(formatTownValue)),
   ];
-  const canSubmit =
-    isValidTownValue(homeTown) &&
-    (!draft || isValidTownValue(draft)) &&
-    hourlyRate >= 15 &&
-    hourlyRate <= 300;
+  const hint = cleanerFeedback(
+    isValidTownValue(homeTown),
+    !draft || isValidTownValue(draft),
+    towns.length,
+    hourlyRate,
+  );
+  const progress = hint ? (isValidTownValue(homeTown) || hourlyRate >= 15 ? 0.5 : 0) : 1;
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!canSubmit) return;
+    if (hint || saving) return;
     setSaving(true);
     setError(null);
     try {
@@ -75,18 +78,18 @@ export function CleanerSetupScreen({
   return (
     <div className="min-h-screen bg-canvas text-ink">
       <SetupHeader onSignOut={onSignOut} />
-      <div className="max-w-lg mx-auto px-4 py-8 sm:py-12">
+      <div className="max-w-lg mx-auto px-4 py-5 sm:py-10">
         <div className="mb-8">
-          <OnboardingProgress persona="cleaner" current={2} />
+          <OnboardingProgress persona="cleaner" current={2} stepProgress={progress} />
         </div>
         <h2 className="font-display text-2xl font-bold tracking-tight text-ink mb-2">
-          Set up your cleaner profile
+          Where do you clean?
         </h2>
         <p className="text-sm text-ink-secondary mb-6">
-          Tell us where you work and what you charge. Next: ID check and payouts, then you can claim jobs.
+          Add your town and rate. Next: ID check and payouts, then you can claim jobs.
         </p>
 
-        <form onSubmit={handleSave} className="soft-card rounded-3xl p-6 space-y-5">
+        <form onSubmit={handleSave} className="soft-card rounded-3xl p-5 sm:p-6 space-y-4">
           <div>
             <label
               htmlFor="cleaner-setup-home-town"
@@ -176,11 +179,6 @@ export function CleanerSetupScreen({
                   : 'border-line-strong'
               }`}
             />
-            {hourlyRate > 0 && (hourlyRate < 15 || hourlyRate > 300) && (
-              <p className="text-xs text-danger mt-1">
-                Enter a rate between $15 and $300 per hour.
-              </p>
-            )}
             <p className="text-xs text-ink-muted mt-1">You can change this rate later.</p>
           </div>
 
@@ -193,9 +191,13 @@ export function CleanerSetupScreen({
             </p>
           )}
 
+          <p id="setup-hint" role="status" className="text-sm text-ink-secondary">
+            {saving ? 'Saving…' : hint}
+          </p>
           <button
+            aria-describedby="setup-hint"
             type="submit"
-            disabled={saving || !canSubmit}
+            disabled={saving || !!hint}
             className="w-full py-3 rounded-full bg-cta hover:bg-cta-hover text-cta-ink font-semibold text-sm shadow-sm active:scale-[0.98] transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed disabled:active:scale-100"
           >
             {saving ? 'Saving...' : 'Save & continue'}
