@@ -162,6 +162,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const { account, isNewUser } = await ensureUserAccount(firebaseUser, options?.signup);
 
       // Seamless non-destructive migration for legacy 'host' accounts -> 'customer'
+      // 'both' is handled by LegacyRoleMigrationModal so the user can choose customer or cleaner
       if (!isNewUser && account.role === 'host') {
         const migrated = await migrateLegacyAccountRole(firebaseUser.uid, 'customer');
         account.role = migrated.role;
