@@ -28,6 +28,7 @@ import { useAuth } from '../context/AuthContext';
 import { FeeHelp } from './FeeHelp';
 import { BackupChainTrail } from './BackupCleanersControl';
 import { db, handleFirestoreError, OperationType } from '../lib/firebase';
+import { CleaningVisit } from './cleaner/CleaningVisit';
 import { StreetViewPreview } from './cleaner/StreetViewPreview';
 import {
   addJobPhoto,
@@ -86,7 +87,7 @@ import {
 } from '../lib/smsSimulation';
 import { formatMessageTime } from '../lib/jobMessaging';
 import { JobPhotoGallery } from './JobPhotoGallery';
-import { CleanReportCard } from './host/CleanReportCard';
+import { CleanReportCard, ProofGallery } from './host/CleanReportCard';
 import { RunningLowChips } from './RunningLowChips';
 import { buildRunningLowText } from '../lib/supplyNotes';
 import { PropertyPhotoGalleryViewer } from './PropertyPhotoGalleryViewer';
@@ -97,6 +98,7 @@ import { InsuranceBondingModal } from './InsuranceBondingModal';
 
 interface JobDetailPanelProps {
   job: Job;
+  assignedJobs?: Job[];
   currentUid: string;
   currentUserName: string;
   activeView: ActiveView;
@@ -159,8 +161,14 @@ function formatStatusTime(value: unknown): string {
   });
 }
 
-export function JobDetailPanel({
+export function JobDetailPanel(props: JobDetailPanelProps) {
+  // Never show stale private photos, entry notes or directions while switching jobs.
+  return <JobDetailContents key={JSON.stringify([props.currentUid, props.job.id, props.job.assignedCleanerId])} {...props} />;
+}
+
+function JobDetailContents({
   job,
+  assignedJobs = [],
   currentUid,
   currentUserName,
   activeView,
@@ -183,7 +191,7 @@ export function JobDetailPanel({
   bookLockHint = '',
 }: JobDetailPanelProps) {
   const isHost = job.hostId === currentUid;
-  const isAssignedCleaner = job.assignedCleanerId === currentUid;
+  const isAssignedCleaner = !!currentUid && job.assignedCleanerId === currentUid;
   const isInvitedCleaner = job.invitedCleanerId === currentUid;
   const isStrHost = hostType === 'str_host';
   const canSeeAccess =
@@ -266,6 +274,9 @@ export function JobDetailPanel({
       .then((details) => {
         if (active) setAccessDetails(details);
       })
+      .catch(() => {
+        if (active) setAccessDetails(null);
+      })
       .finally(() => {
         if (active) setLoadingAccess(false);
       });
@@ -347,7 +358,7 @@ export function JobDetailPanel({
       ? query(
           collection(db, 'jobs', job.id, 'photos'),
           orderBy('sortOrder', 'asc'),
-          limit(FIELD_LIMITS.jobPhotosMax)
+          limit(FIELD_LIMITS.jobPhotosMax * 2)
         )
       : query(
           collection(db, 'jobs', job.id, 'photos'),
@@ -371,6 +382,7 @@ export function JobDetailPanel({
     return unsub;
   }, [job.id, job.status, isHost, isAssignedCleaner, activeView, currentUid, isPendingServerSync]);
 
+  const focusPhotos = photos.filter(p => p.photoRole !== 'completion_proof');
   const myExistingBid = bids.find((b) => b.cleanerId === currentUid);
 
   const handleBidSubmit = async (e: React.FormEvent) => {
@@ -554,23 +566,15 @@ export function JobDetailPanel({
       if (next === 'on_the_way' || next === 'arrived') {
         onStatusSmsTriggered?.(job, next);
       }
-      const smsWillSend =
-        smsPrefs?.enabled &&
-        ((next === 'on_the_way' && smsPrefs.notifyOnTheWay) ||
-          (next === 'arrived' && smsPrefs.notifyArrived));
       const labelMap = {
-        on_the_way: smsWillSend
-          ? `Marked On My Way — simulated SMS sent to homeowner (${smsPrefs.phoneNumber}).`
-          : 'Marked On My Way — homeowner sees the live update.',
-        arrived: smsWillSend
-          ? `Checked in at property — simulated arrival SMS sent to homeowner (${smsPrefs.phoneNumber}).`
-          : 'Checked in at property.',
+        on_the_way: 'The owner knows you’re on your way.',
+        arrived: 'Checked in. You can now add photos.',
         completed:
           supplyNote === 'sent'
-            ? 'Checked out as Finished — homeowner notified to release payout, with your running-low note.'
+            ? 'The owner received your supply note and can review the clean.'
             : supplyNote === 'failed'
-              ? "Checked out as Finished — homeowner notified to release payout. Your running-low note didn't send, so please mention it in chat."
-              : 'Checked out as Finished — homeowner notified to release payout.',
+              ? 'Cleaning complete. Your supply note failed to send. Share it in chat.'
+              : 'The owner can now review the clean and release payment.',
       };
       setActionNotice(labelMap[next]);
       onJobUpdated();
@@ -813,6 +817,7 @@ export function JobDetailPanel({
   const isConfirmedLifecycle = ['hired', 'on_the_way', 'arrived', 'completed', 'paid'].includes(
     job.status
   );
+  const cleanerVisit = activeView === 'cleaner' && isAssignedCleaner && !isHost && isConfirmedLifecycle;
   const isCleanerPendingDecision =
     activeView === 'cleaner' &&
     isInvitedCleaner &&
@@ -823,8 +828,15 @@ export function JobDetailPanel({
   return (
     <div className="glass-panel rounded-3xl overflow-hidden flex flex-col">
       {/* Header */}
-      <div className="px-6 py-5 border-b border-line flex items-start justify-between gap-4">
+      <div className="p-4 sm:px-6 border-b border-line flex items-start justify-between gap-2">
         <div className="space-y-1 min-w-0">
+          {cleanerVisit ? (
+            <>
+              <p className="text-xs font-medium text-ink-secondary">{job.town} · {CLEAN_TYPE_LABELS[job.cleanType]}</p>
+              <h2 className="text-lg font-semibold text-ink break-words">{job.propertyName}</h2>
+              <p className="text-sm text-ink-secondary">{formatReadableDate(job.scheduledDate)} · {job.timeWindow}</p>
+            </>
+          ) : <>
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-ink-muted">
             <span className="font-semibold text-ink">{job.town}</span>
             <span aria-hidden="true">·</span>
@@ -888,6 +900,7 @@ export function JobDetailPanel({
               </>
             )}
           </p>
+          </>}
         </div>
 
         <div className="flex items-center gap-1.5 shrink-0">
@@ -895,8 +908,8 @@ export function JobDetailPanel({
             <button
               type="button"
               onClick={() => onOpenMessagingDrawer(job.id)}
-              title="Open real-time coordination drawer for this job"
-              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold text-ink bg-surface-subtle border border-line rounded-xl hover:border-accent-line transition-colors whitespace-nowrap cursor-pointer"
+              aria-label="Open job chat" title="Open job chat"
+              className="inline-flex items-center min-h-11 min-w-11 justify-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold text-ink bg-surface-subtle border border-line rounded-xl hover:border-accent-line transition-colors whitespace-nowrap cursor-pointer"
             >
               <MessageSquare className="w-3.5 h-3.5 text-accent" aria-hidden="true" />
               <span className="hidden sm:inline">Chat</span>
@@ -909,7 +922,7 @@ export function JobDetailPanel({
                 type="button"
                 onClick={() => onOpenGoogleCalendarForJob(job.id)}
                 title="Add or manage this job in Google Calendar"
-                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold text-ink bg-surface-subtle border border-line rounded-xl hover:border-accent-line transition-colors whitespace-nowrap cursor-pointer"
+                className="inline-flex items-center min-h-11 min-w-11 justify-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold text-ink bg-surface-subtle border border-line rounded-xl hover:border-accent-line transition-colors whitespace-nowrap cursor-pointer"
               >
                 <Calendar className="w-3.5 h-3.5 text-accent" aria-hidden="true" />
                 <span className="hidden sm:inline">GCal</span>
@@ -919,7 +932,7 @@ export function JobDetailPanel({
             type="button"
             onClick={onClose}
             aria-label="Close job panel"
-            className="inline-flex items-center justify-center w-10 h-10 text-ink-muted hover:text-ink rounded-full hover:bg-surface-muted transition-colors cursor-pointer"
+            className="inline-flex items-center justify-center w-11 h-11 text-ink-muted hover:text-ink rounded-full hover:bg-surface-muted transition-colors cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
@@ -928,13 +941,13 @@ export function JobDetailPanel({
 
       <div className="p-4 sm:p-6 space-y-6 xl:overflow-y-auto xl:max-h-[calc(100vh-190px)]">
         {actionNotice && (
-          <div className="bg-accent-soft border border-accent-line rounded-xl px-4 py-3 text-xs text-accent font-medium">
+          <div role="status" className="bg-accent-soft border border-accent-line rounded-xl px-4 py-3 text-xs text-accent font-medium">
             {actionNotice}
           </div>
         )}
 
         {actionError && (
-          <div className="bg-danger-soft border border-danger-line rounded-xl px-4 py-3 text-xs text-danger flex items-start gap-2">
+          <div role="alert" className="bg-danger-soft border border-danger-line rounded-xl px-4 py-3 text-xs text-danger flex items-start gap-2">
             <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
             <span>{actionError}</span>
           </div>
@@ -947,8 +960,15 @@ export function JobDetailPanel({
             <CleanReportCard job={job} photos={photos} messages={messages} />
           )}
 
+        {isHost && activeView === 'host' && job.status === 'arrived' && photos.some(p => p.photoRole === 'completion_proof') && (
+          <div className="space-y-2">
+            <h3 className="text-sm font-semibold text-ink">Cleaner photos</h3>
+            <ProofGallery photos={photos} />
+          </div>
+        )}
+
         {/* Live Progress Strip (shown ONLY once confirmed/hired) */}
-        {isConfirmedLifecycle && (
+        {isConfirmedLifecycle && !cleanerVisit && (
           <div className="space-y-2.5">
             <div className="flex items-center justify-between text-xs text-ink-muted">
               <span>Live status</span>
@@ -986,58 +1006,34 @@ export function JobDetailPanel({
           </div>
         )}
 
-        {/* PRIMARY ACTION: CLEANER DAY-OF CONTROLS */}
-        {isAssignedCleaner && ['hired', 'on_the_way', 'arrived'].includes(job.status) && (
-          <div className="bg-accent-soft/70 border border-accent-line rounded-2xl p-4 space-y-2.5">
-            <p className="text-xs font-semibold text-ink">Day-Of Check-In</p>
-            <div className="flex flex-wrap gap-2">
-              {job.status === 'hired' && (
-                <button
-                  type="button"
-                  disabled={submittingAction}
-                  onClick={() => handleStatusStep('on_the_way')}
-                  className="px-4 py-2 text-sm font-semibold text-cta-ink bg-cta rounded-full hover:bg-cta-hover disabled:opacity-50 transition-colors cursor-pointer whitespace-nowrap"
-                >
-                  Tap On My Way
-                </button>
-              )}
-              {(job.status === 'hired' || job.status === 'on_the_way') && (
-                <button
-                  type="button"
-                  disabled={submittingAction}
-                  onClick={() => handleStatusStep('arrived')}
-                  className="px-4 py-2 text-sm font-semibold text-ink bg-surface border border-cta rounded-full hover:bg-surface-muted disabled:opacity-50 transition-colors cursor-pointer whitespace-nowrap"
-                >
-                  Check In (Arrived)
-                </button>
-              )}
-              {job.status === 'arrived' && (
-                <div className="basis-full rounded-2xl bg-surface/70 border border-line p-3">
-                  <RunningLowChips
-                    selected={lowSupplies}
-                    other={lowSupplyOther}
-                    disabled={submittingAction}
-                    onToggle={(item) =>
-                      setLowSupplies((prev) =>
-                        prev.includes(item) ? prev.filter((i) => i !== item) : [...prev, item]
-                      )
-                    }
-                    onOtherChange={setLowSupplyOther}
-                  />
-                </div>
-              )}
-              {job.status === 'arrived' && (
-                <button
-                  type="button"
-                  disabled={submittingAction}
-                  onClick={() => handleStatusStep('completed')}
-                  className="px-4 py-2 text-sm font-semibold text-cta-ink bg-cta rounded-full hover:bg-cta-hover disabled:opacity-50 transition-colors cursor-pointer whitespace-nowrap"
-                >
-                  Check Out (Finished)
-                </button>
-              )}
-            </div>
-          </div>
+        {cleanerVisit && (
+          <CleaningVisit
+            job={job}
+            uid={currentUid}
+            assignedJobs={assignedJobs}
+            access={accessDetails}
+            loadingAccess={loadingAccess}
+            photos={photos}
+            loadingPhotos={loadingPhotos}
+            busy={submittingAction || isPendingServerSync}
+            onStatus={handleStatusStep}
+            onEntry={() => {
+              setIsConfirmationAccessFlow(false);
+              setShowAccessSecurityModal(true);
+            }}
+          >
+            <RunningLowChips
+              selected={lowSupplies}
+              other={lowSupplyOther}
+              disabled={submittingAction}
+              onToggle={(item) =>
+                setLowSupplies((prev) =>
+                  prev.includes(item) ? prev.filter((i) => i !== item) : [...prev, item]
+                )
+              }
+              onOtherChange={setLowSupplyOther}
+            />
+          </CleaningVisit>
         )}
 
         {/* PRIMARY ACTION: CLEANER INCOMING DIRECT REQUEST OR CUSTOMER OFFER */}
@@ -1313,7 +1309,7 @@ export function JobDetailPanel({
                 </div>
                 <button
                   type="button"
-                  onClick={() => onRebookJob(job, accessDetails, photos)}
+                  onClick={() => onRebookJob(job, accessDetails, focusPhotos)}
                   className="px-4 py-2 text-xs font-semibold text-cta-ink bg-cta rounded-full hover:bg-cta-hover transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   Book Again
@@ -1372,7 +1368,7 @@ export function JobDetailPanel({
                 </p>
                 <button
                   type="button"
-                  onClick={() => onRebookJob(job, accessDetails, photos)}
+                  onClick={() => onRebookJob(job, accessDetails, focusPhotos)}
                   className="px-4 py-1.5 text-xs font-semibold text-cta-ink bg-cta rounded-full hover:bg-cta-hover cursor-pointer"
                 >
                   Rebook or Post Open Job
@@ -1621,6 +1617,16 @@ export function JobDetailPanel({
             />
           )}
 
+        <details open={!cleanerVisit} className="space-y-4">
+          <summary className="text-sm font-semibold text-ink cursor-pointer py-3">
+            Pay, property and photos
+          </summary>
+          {cleanerVisit && (
+            <p className="text-sm text-ink-secondary">
+              {job.beds} beds · {job.baths} baths · {job.sqft.toLocaleString()} sq ft · ~{estDurationLabel}
+              <br />{JOB_STATUS_LABELS[job.status]} · {JOB_PAYMENT_STATUS_LABELS[effectivePaymentStatus]}
+            </p>
+          )}
         {/* Payout & Scope Summary */}
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 py-3.5 border-y border-line-soft">
           <div>
@@ -1740,7 +1746,7 @@ export function JobDetailPanel({
         </div>
 
         {/* Job Scope & Guest Turnover Notes */}
-        {(job.guestCheckoutNote || job.notes) && (
+        {(!cleanerVisit || job.status === 'completed' || job.status === 'paid') && (job.guestCheckoutNote || job.notes) && (
           <div className="space-y-2">
             {job.guestCheckoutNote && (
               <p className="text-xs text-warning font-medium bg-warning-soft border border-warning-line rounded-xl px-3.5 py-2">
@@ -1756,7 +1762,7 @@ export function JobDetailPanel({
         {/* Room & Cleaning Focus-Area Photo Gallery */}
         <div className="space-y-4 pt-2">
           <PropertyPhotoGalleryViewer
-            photos={photos}
+            photos={focusPhotos}
             propertyName={job.propertyName}
             town={job.town}
             interactive={canEditHostPhotos}
@@ -1766,7 +1772,7 @@ export function JobDetailPanel({
         </div>
 
         <JobPhotoGallery
-          photos={photos}
+          photos={focusPhotos}
           loading={loadingPhotos}
           canEditHost={canEditHostPhotos}
           jobId={job.id}
@@ -1775,8 +1781,10 @@ export function JobDetailPanel({
           onDeletePhoto={handleDeleteGalleryPhoto}
         />
 
+        </details>
+
         {/* Homeowner SMS Alerts (shown once confirmed/hired) */}
-        {isConfirmedLifecycle && smsPrefs && (
+        {isConfirmedLifecycle && !cleanerVisit && smsPrefs && (
           <div className="pt-3 border-t border-line-soft space-y-2">
             <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
               <span className="inline-flex items-center gap-1.5 font-medium text-ink">
@@ -1921,7 +1929,7 @@ export function JobDetailPanel({
                 value={chatText}
                 onChange={(e) => setChatText(e.target.value)}
                 placeholder="Message..."
-                className="flex-1 px-3 py-2 text-base sm:text-sm bg-surface-solid border border-line-strong rounded-xl text-ink"
+                aria-label="Job message" className="min-w-0 min-h-11 flex-1 px-3 py-2 text-base sm:text-sm bg-surface-solid border border-line-strong rounded-xl text-ink"
               />
               <button
                 type="submit"

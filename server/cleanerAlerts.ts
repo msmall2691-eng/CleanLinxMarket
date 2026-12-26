@@ -1,3 +1,4 @@
+import { jobLink } from './jobLinks.ts';
 import type { Firestore } from 'firebase-admin/firestore';
 
 /**
@@ -117,7 +118,7 @@ export function buildCleanerAlertMessage(
     case 'direct_request':
       return {
         subject: `New cleaning request: ${job.propertyName || 'cleaning'}`,
-        body: `LINX: ${host} asked you to clean ${place}${detailText}.${replyBy}\n${[job.cleanType,job.beds!=null && job.beds+' beds',job.baths!=null && job.baths+' baths',job.sqft && job.sqft+' sq ft'].filter(Boolean).join(' · ')}\nOpen LINX to respond. https://cleanlinx.pro/cleaner`,
+        body: `LINX: ${host} asked you to clean ${place}${detailText}.${replyBy}\n${[job.cleanType,job.beds!=null && job.beds+' beds',job.baths!=null && job.baths+' baths',job.sqft && job.sqft+' sq ft'].filter(Boolean).join(' · ')}\nOpen LINX to respond.`,
         smsBody,
       };
     case 'offer':
@@ -172,7 +173,7 @@ export async function sendCleanerWorkAlert(params: {
       channels: 'email',
       subject,
       smsBody,
-      emailBody: body,
+      emailBody: body + '\n\nView your cleaning job: ' + jobLink('cleaner', params.jobId),
     });
   } catch {
     // Alerts are best effort; the in-app notification is still there.

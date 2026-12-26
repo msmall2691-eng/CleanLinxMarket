@@ -1,6 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useDialogA11y } from '../hooks/useDialogA11y';
-import { ArrowRight, Clock, X } from 'lucide-react';
+import { BriefcaseBusiness, House, CalendarSync, X } from 'lucide-react';
+import { postPreview, rememberPreview } from '../lib/postPreview';
+import { rememberCleanerTown } from '../lib/cleanerPreview';
+import { GoogleSignInButton } from './GoogleSignInButton';
+import './onboarding/setup.css';
 import { CURRENT_LEGAL_VERSIONS, type LegalDocumentKey } from '../types/linx';
 import type { SignUpWithGoogleOptions } from '../context/AuthContext';
 import { formatAuthCountdown, normalizeAuthError, type AuthErrorFeedback } from '../lib/authErrors';
@@ -43,13 +47,13 @@ const ROLE_OPTIONS: {
   {
     key: 'cleaner',
     title: 'Cleaner',
-    subtitle: 'Set your area and rate, verify your ID and find local jobs.',
+    subtitle: 'Find local jobs and send offers. Cleaning and booking use separate accounts.',
   },
 ];
 
 export function AuthModal({
   initialMode,
-  initialRole = 'str_host',
+  initialRole = 'residential',
   signingIn,
   authError,
   authErrorDetails,
@@ -60,7 +64,7 @@ export function AuthModal({
   onRetrySessionVerification,
   onSignOutAndRetry,
 }: AuthModalProps) {
-  const dialogRef = useDialogA11y<HTMLDivElement>(onClose);
+  const dialogRef = useDialogA11y<HTMLDivElement>(signingIn ? undefined : onClose);
   const [mode, setMode] = useState<AuthModalMode>(initialMode);
   const [roleChoice, setRoleChoice] = useState<WorkspacePersona>(initialRole);
   const [newToLinx, setNewToLinx] = useState(false);
@@ -115,89 +119,86 @@ export function AuthModal({
     };
   };
 
-  const handleSubmitSignUp = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleContinue = async () => {
     if (isRateLimited || signingIn) return;
+    if (mode === 'signin') {
+      if ((await onSignIn()) === 'needs_signup') {
+        setNewToLinx(true);
+        setMode('signup');
+      }
+      return;
+    }
     if (!termsAccepted) {
       setTermsError(true);
       return;
     }
     setTermsError(false);
-    await onSignUp(buildSignUpOptions());
-  };
-
-  const submitSignIn = async () => {
-    if ((await onSignIn()) === 'needs_signup') {
-      setNewToLinx(true);
-      setMode('signup');
-    }
-  };
-
-  const handleTriggerCurrentFlow = () => {
-    if (isRateLimited || signingIn) return;
-    if (mode === 'signup') {
-      if (!termsAccepted) {
-        setTermsError(true);
-        return;
-      }
-      void onSignUp(buildSignUpOptions());
+    if (isCleanerRole) {
+      rememberPreview(null);
     } else {
-      void submitSignIn();
+      rememberCleanerTown(null);
+      const preview = postPreview();
+      if (preview) rememberPreview({ ...preview, rental: roleChoice === 'str_host' });
     }
+    await onSignUp(buildSignUpOptions());
   };
 
   const handleSwitchMode = (nextMode: AuthModalMode) => {
     setMode(nextMode);
+    setTermsError(false);
+    setTermsAccepted(false);
+    setNewToLinx(false);
     // Keep active rate-limit alerts visible across tabs; clear non-blocking errors.
     if (onClearAuthError && !isRateLimited) {
       onClearAuthError();
     }
   };
 
+  const signup = mode === 'signup';
+  const RoleIcon = isCleanerRole ? BriefcaseBusiness : roleChoice === 'str_host' ? CalendarSync : House;
+  const label = isRateLimited
+    ? `Try again in ${formatAuthCountdown(cooldownRemainingSeconds)}`
+    : signingIn
+      ? 'Connecting…'
+      : signup ? 'Continue with Google' : 'Sign in with Google';
+
   return (
     <div
       ref={dialogRef}
       role="dialog"
       aria-modal="true"
-      aria-label={mode === 'signup' ? 'Create your LINX account' : 'Sign in to LINX'}
-      className="fixed inset-0 z-50 linx-scrim flex items-center justify-center p-3 sm:p-4"
+      aria-label={signup ? 'Create your LINX account' : 'Sign in to LINX'}
+      className="identity-overlay fixed inset-0 z-50 linx-scrim flex items-center justify-center p-3 sm:p-4"
       onClick={(e) => {
         if (e.target === e.currentTarget && !signingIn) onClose();
       }}
     >
-      <div className="glass-modal rounded-3xl w-full max-w-lg max-h-[calc(100dvh-1.5rem)] sm:max-h-[92vh] overflow-hidden flex flex-col">
-        {/* Top Bar */}
-        <div className="px-6 pt-6 pb-4 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
-            <LinxMark className="w-9 h-9 rounded-xl shadow-xs shrink-0" />
-            <div>
-              <h2 className="font-display text-xl font-semibold tracking-tight text-ink">
-                {mode === 'signup' ? 'Create your LINX account' : 'Welcome back'}
-              </h2>
-              <p className="text-xs text-ink-muted">
-                {mode === 'signup'
-                  ? newToLinx
-                    ? 'We couldn’t find an account for that Google sign-in. Create one below.'
-                    : 'We’ll use your Google name and email.'
-                  : 'Sign in with Google to open your account.'}
-              </p>
-            </div>
-          </div>
-
+      <div className="identity-panel">
+        <div className="flex items-center justify-between gap-4 mb-5">
+          <span className="inline-flex items-center gap-2 linx-wordmark text-xl font-bold">
+            <LinxMark className="size-8" /> LINX
+          </span>
           <button
             type="button"
             disabled={signingIn}
             onClick={onClose}
             aria-label="Close authentication modal"
-            className="w-10 h-10 inline-flex items-center justify-center text-ink-muted hover:text-ink rounded-xl hover:bg-surface-muted transition-colors cursor-pointer shrink-0"
+            className="identity-close"
           >
-            <X className="w-4 h-4" />
+            <X className="size-5" />
           </button>
         </div>
+        <h2>{signup ? 'Create your account' : 'Welcome back'}</h2>
+        <p className="mt-2 mb-5 text-sm text-ink-secondary" aria-live="polite">
+          {signup
+            ? newToLinx
+              ? 'That Google account is new to LINX. Confirm your account type to get started.'
+              : 'We’ll use the name and email from your Google account.'
+            : 'Use the Google account you joined LINX with.'}
+        </p>
 
-        {/* Body */}
-        <div className="px-6 pb-6 min-h-0 overflow-y-auto overscroll-contain space-y-5">
-          {effectiveError && (
+        {effectiveError && (
+          <div className="mb-4">
             <AuthFeedbackAlert
               error={effectiveError}
               cooldownRemainingSeconds={cooldownRemainingSeconds}
@@ -205,56 +206,65 @@ export function AuthModal({
               onRetryTokenVerification={
                 onRetrySessionVerification
                   ? () => void onRetrySessionVerification()
-                  : handleTriggerCurrentFlow
+                  : () => void handleContinue()
               }
               onSignOutAndRetry={onSignOutAndRetry ? () => void onSignOutAndRetry() : undefined}
-              onRetrySignIn={handleTriggerCurrentFlow}
               onDismiss={onClearAuthError}
             />
-          )}
+          </div>
+        )}
 
-          {mode === 'signup' ? (
-            <form onSubmit={handleSubmitSignUp} className="space-y-5">
-              <label className="block text-sm font-medium">
-                Account type
-                <select
-                  className="mt-2 block w-full rounded-xl border border-line bg-surface-solid p-3 text-base text-ink"
-                  value={roleChoice}
-                  disabled={signingIn}
-                  onChange={(e) => {
-                    setRoleChoice(e.target.value as WorkspacePersona);
-                    setTermsAccepted(false);
-                    setTermsError(false);
-                  }}
-                >
-                  {ROLE_OPTIONS.map((opt) => (
-                    <option key={opt.key} value={opt.key}>
-                      {opt.title}
-                    </option>
-                  ))}
-                </select>
-                <span className="block mt-2 text-sm text-ink-secondary">
+        <form
+          className="space-y-5"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void handleContinue();
+          }}
+        >
+          {signup && (
+            <>
+              <div>
+                <label htmlFor="signup-role">Account type</label>
+                <div className="identity-role relative">
+                  <RoleIcon className="absolute left-3 top-1/2 -translate-y-1/2 size-5 text-accent pointer-events-none" aria-hidden="true" />
+                  <select
+                    id="signup-role"
+                    aria-describedby="role-info"
+                    value={roleChoice}
+                    disabled={signingIn}
+                    onChange={(e) => {
+                      setRoleChoice(e.target.value as WorkspacePersona);
+                      setTermsAccepted(false);
+                      setTermsError(false);
+                    }}
+                  >
+                    {ROLE_OPTIONS.map((opt) => <option key={opt.key} value={opt.key}>{opt.title}</option>)}
+                  </select>
+                </div>
+                <p id="role-info" className="mt-1.5 text-sm text-ink-secondary">
                   {ROLE_OPTIONS.find((opt) => opt.key === roleChoice)?.subtitle}
-                </span>
-              </label>
+                </p>
+              </div>
 
-              <div className="space-y-1.5">
-                <label className="flex items-start gap-2.5 text-xs text-ink-secondary cursor-pointer leading-snug">
+              <div>
+                <label className="flex items-start gap-2.5 text-sm text-ink-secondary cursor-pointer leading-relaxed">
                   <input
                     type="checkbox"
                     checked={termsAccepted}
+                    disabled={signingIn}
+                    aria-invalid={termsError}
+                    aria-describedby={termsError ? 'terms-error' : undefined}
                     onChange={(e) => {
                       setTermsAccepted(e.target.checked);
                       if (e.target.checked) setTermsError(false);
                     }}
-                    className="accent-accent mt-0.5 w-4 h-4 shrink-0 cursor-pointer"
                   />
                   <span>
                     I agree to the LINX{' '}
                     <button
                       type="button"
                       onClick={() => setLegalModalTab('terms')}
-                      className="font-semibold text-accent hover:underline cursor-pointer"
+                      className="font-semibold text-accent hover:underline"
                     >
                       Terms of Service
                     </button>
@@ -262,7 +272,7 @@ export function AuthModal({
                     <button
                       type="button"
                       onClick={() => setLegalModalTab('privacy')}
-                      className="font-semibold text-accent hover:underline cursor-pointer"
+                      className="font-semibold text-accent hover:underline"
                     >
                       Privacy Policy
                     </button>
@@ -272,80 +282,35 @@ export function AuthModal({
                         <button
                           type="button"
                           onClick={() => setLegalModalTab('contractor')}
-                          className="font-semibold text-accent hover:underline cursor-pointer"
+                          className="font-semibold text-accent hover:underline"
                         >
                           Independent Contractor Agreement
                         </button>
                       </>
-                    )}
-                    .
+                    )}.
                   </span>
                 </label>
                 {termsError && (
-                  <p role="alert" className="text-xs font-medium text-danger pl-6">
-                    Please accept the Terms of Service and Privacy Policy to create your account.
+                  <p id="terms-error" role="alert" className="mt-1 text-sm text-danger pl-7">
+                    Accept the agreements above to create your account.
                   </p>
                 )}
               </div>
-
-              <button
-                type="submit"
-                disabled={signingIn || isRateLimited}
-                className="w-full h-12 inline-flex items-center justify-center gap-2 px-5 text-sm font-semibold text-cta-ink bg-cta rounded-xl hover:bg-cta-hover active:scale-[0.98] disabled:opacity-60 disabled:cursor-not-allowed transition-all shadow-sm cursor-pointer"
-              >
-                {isRateLimited ? (
-                  <>
-                    <Clock className="w-4 h-4" aria-hidden="true" />
-                    <span className="font-mono tabular-nums">
-                      Wait {formatAuthCountdown(cooldownRemainingSeconds)} to continue
-                    </span>
-                  </>
-                ) : (
-                  <>
-                    <span>
-                      {signingIn ? 'Verifying & creating account...' : 'Continue with Google'}
-                    </span>
-                    <ArrowRight className="w-4 h-4" aria-hidden="true" />
-                  </>
-                )}
-              </button>
-            </form>
-          ) : (
-            <div className="pt-1">
-              <button
-                type="button"
-                disabled={signingIn || isRateLimited}
-                onClick={() => void submitSignIn()}
-                className="w-full h-12 inline-flex items-center justify-center gap-2 px-5 text-sm font-semibold text-cta-ink bg-cta rounded-xl hover:bg-cta-hover active:scale-[0.98] disabled:opacity-60 disabled:cursor-not-allowed transition-all shadow-sm cursor-pointer"
-              >
-                {isRateLimited ? (
-                  <>
-                    <Clock className="w-4 h-4" aria-hidden="true" />
-                    <span className="font-mono tabular-nums">
-                      Wait {formatAuthCountdown(cooldownRemainingSeconds)} to sign in
-                    </span>
-                  </>
-                ) : (
-                  <>
-                    <span>{signingIn ? 'Verifying session...' : 'Sign In with Google'}</span>
-                    <ArrowRight className="w-4 h-4" aria-hidden="true" />
-                  </>
-                )}
-              </button>
-            </div>
+            </>
           )}
-          <p className="text-center text-sm text-ink-secondary">
-            {mode === 'signup' ? 'Already have an account? ' : 'New to LINX? '}
-            <button
-              type="button"
-              disabled={signingIn}
-              className="font-semibold text-accent py-2"
-              onClick={() => handleSwitchMode(mode === 'signup' ? 'signin' : 'signup')}
-            >
-              {mode === 'signup' ? 'Sign in' : 'Create an account'}
-            </button>
-          </p>
-        </div>
+          <GoogleSignInButton type="submit" disabled={signingIn || isRateLimited} label={label} />
+        </form>
+        <p className="mt-5 border-t border-line pt-3 text-center text-sm text-ink-secondary">
+          {signup ? 'Already have an account? ' : 'New to LINX? '}
+          <button
+            type="button"
+            disabled={signingIn}
+            className="font-semibold text-accent py-2"
+            onClick={() => handleSwitchMode(signup ? 'signin' : 'signup')}
+          >
+            {signup ? 'Sign in' : 'Create an account'}
+          </button>
+        </p>
       </div>
 
       {legalModalTab && (

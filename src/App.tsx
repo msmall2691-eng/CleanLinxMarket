@@ -1,3 +1,5 @@
+import { WorkspaceSkeleton } from './components/WorkspaceSkeleton';
+import { rememberCleanerTown } from './lib/cleanerPreview';
 import { rememberPreview } from './lib/postPreview';
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { BrowserRouter, useLocation, useNavigate } from 'react-router-dom';
@@ -40,14 +42,6 @@ const WorkspaceShell = lazy(loadWorkspace);
 const AdminDashboardPage = lazy(() =>
   import('./components/AdminDashboardPage').then((m) => ({ default: m.AdminDashboardPage }))
 );
-
-function WorkspaceLoading() {
-  return (
-    <div className="min-h-screen bg-canvas flex items-center justify-center" role="status" aria-live="polite">
-      <p className="text-sm font-medium text-ink-muted">Loading your workspace...</p>
-    </div>
-  );
-}
 
 function LinxAppShell() {
   const {
@@ -132,7 +126,11 @@ function LinxAppShell() {
   // role already open, once per visit.
   const roleGateShownRef = useRef(false);
   useEffect(() => {
-    if (!authReady || user || !routeRole || roleGateShownRef.current) return;
+    if (!routeRole || user) {
+      roleGateShownRef.current = false;
+      return;
+    }
+    if (!authReady || roleGateShownRef.current) return;
     roleGateShownRef.current = true;
     const role: WorkspacePersona = routeRole === 'cleaner' ? 'cleaner' : 'str_host';
     setSelectedPersona(role);
@@ -186,7 +184,7 @@ function LinxAppShell() {
       : redirectSignInOutcome.hostType || 'residential';
     if (redirectSignInOutcome.flow === 'signup') trackFunnel('signup_completed', persona);
     setAuthModal((prev) => ({ ...prev, open: false }));
-    void handleOpenPersona(persona, consumeSyncStart(persona) ? 'ical_sync' : 'default');
+    openWorkspaceForPersona(persona);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [redirectSignInOutcome, user, userAccount]);
 
@@ -247,6 +245,8 @@ function LinxAppShell() {
 
   const handleCloseAuthModal = () => {
     rememberPreview(null);
+    rememberCleanerTown(null);
+    if (routeRole && !user) goHome();
     try { sessionStorage.removeItem('linx-sync-start'); } catch {}
     if (!hasActiveRateLimit) {
       clearAuthError();
@@ -299,21 +299,22 @@ function LinxAppShell() {
     setLaunchIntent(prev => ({action:sync ? 'ical_sync' : 'default',nonce:prev.nonce+1}));
     setSelectedPersona(persona);
     setAuthModal((prev) => ({ ...prev, open: false }));
-    goToWorkspace(persona === 'cleaner' ? 'cleaner' : 'host');
+    const destination = persona === 'cleaner' ? 'cleaner' : 'host';
+    // Keep a bookmarked workspace page or the separately authorized admin route.
+    if (!adminRoute && routeRole !== destination) goToWorkspace(destination);
     window.scrollTo({ top: 0, behavior: 'instant' });
   };
 
-  // Sign-in resolves before this component sees the loaded account, so the workspace
-  // opens from an effect once `userAccount` is in.
-  const openAfterAuthRef = useRef(false);
+  // Account loading and Google sign-in can finish in either order.
+  const [openAfterAuth, setOpenAfterAuth] = useState(false);
   useEffect(() => {
-    if (!openAfterAuthRef.current || !user || !userAccount) return;
-    openAfterAuthRef.current = false;
+    if (!openAfterAuth || !user || !userAccount) return;
+    setOpenAfterAuth(false);
     openWorkspaceForPersona(
       isCleanerAccountRole(userAccount.role) ? 'cleaner' : userAccount.hostType || selectedPersona
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [user, userAccount]);
+  }, [openAfterAuth, user, userAccount]);
 
   const handleSignUpSubmit = async (options: SignUpWithGoogleOptions) => {
     const signupPath: WorkspacePersona = options.role === 'cleaner' ? 'cleaner' : options.hostType;
@@ -333,7 +334,7 @@ function LinxAppShell() {
     }
     if (result) {
       setAuthModal((prev) => ({ ...prev, open: false }));
-      openAfterAuthRef.current = true;
+      setOpenAfterAuth(true);
     }
   };
 
@@ -341,7 +342,7 @@ function LinxAppShell() {
     const ok = await retrySessionVerification();
     if (ok) {
       setAuthModal((prev) => ({ ...prev, open: false }));
-      openAfterAuthRef.current = true;
+      setOpenAfterAuth(true);
     }
   };
 
@@ -388,13 +389,14 @@ function LinxAppShell() {
     <>
       {adminRoute ? (
         adminStatus === 'checking' || (adminStatus === 'idle' && Boolean(user)) ? (
-          <WorkspaceLoading />
+          <WorkspaceSkeleton />
         ) : adminStatus === 'allowed' && user ? (
-          <Suspense fallback={<WorkspaceLoading />}>
+          <Suspense fallback={<WorkspaceSkeleton />}>
             <AdminDashboardPage
-              adminEmail={user.email || userAccount?.email || 'msmall2691@gmail.com'}
+              key={user.uid}
+              adminEmail={user.email || userAccount?.email || 'Administrator'}
               initialTab={adminRoute.tab}
-              onTabChange={(nextTab) => navigate(adminTabPath(nextTab), { replace: true })}
+              onTabChange={(nextTab) => navigate(adminTabPath(nextTab))}
               onBackToWorkspace={() =>
                 goToWorkspace(accountRole ?? 'host')
               }
@@ -443,8 +445,9 @@ function LinxAppShell() {
           </div>
         )
       ) : inWorkspace && user && userAccount ? (
-        <Suspense fallback={<WorkspaceLoading />}>
+        <Suspense fallback={<WorkspaceSkeleton />}>
           <WorkspaceShell
+            key={user.uid}
             initialPersona={selectedPersona}
             launchAction={launchIntent.action}
             launchNonce={launchIntent.nonce}
@@ -457,6 +460,7 @@ function LinxAppShell() {
           isSignedIn={Boolean(user)}
           userDisplayName={userAccount?.displayName || user?.displayName || null}
           userRole={userAccount?.role || null}
+          userHostType={userAccount?.hostType}
           signingIn={signingIn}
           authError={authError}
           authErrorDetails={authErrorDetails}

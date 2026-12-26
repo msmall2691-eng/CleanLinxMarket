@@ -59,22 +59,10 @@ describe('Task 1 – demo is unreachable', () => {
     );
   });
 
-  it('sign-out in header calls onReturnHome after logout', () => {
-    // The header sign-out button should call onReturnHome after logout
-    const logoutMatch = WORKSPACE_SRC.match(
-      /onClick=\{?\(\)\s*=>\s*\{?\s*(?:void\s+)?logout\(\)/
-    );
-    assert.ok(logoutMatch, 'Should have a logout() onClick handler');
-
-    // Check that onReturnHome is called near logout
-    const logoutIdx = WORKSPACE_SRC.indexOf('void logout()');
-    if (logoutIdx >= 0) {
-      const nearby = WORKSPACE_SRC.slice(logoutIdx, logoutIdx + 200);
-      assert.ok(
-        nearby.includes('onReturnHome'),
-        'onReturnHome should be called near the header logout button'
-      );
-    }
+  it('workspace sign-out returns home after logout', () => {
+    const frame = fs.readFileSync('src/components/workspace/WorkspaceFrame.tsx', 'utf8');
+    assert.match(frame, /onClick=\{\(\) => act\(signOut\)\}/);
+    assert.match(WORKSPACE_SRC, /signOut=\{\(\) => \{ void logout\(\).then\(\(\) => onReturnHome\(\)\); \}\}/);
   });
 
   it('account modal sign-out calls onReturnHome after logout', () => {
@@ -446,17 +434,21 @@ describe('Task 6 – getting-started checklist and calmer dashboard', () => {
   });
 });
 
-// ─── Task 7: Two fonts, one type scale, calmer homepage ───
+// ─── Task 7: One font, one type scale, calmer homepage ───
 
 const INDEX_HTML = fs.readFileSync('index.html', 'utf8');
 const THEME_CTX_SRC = fs.readFileSync('src/context/ThemeContext.tsx', 'utf8');
 
-describe('Task 7 – two fonts, one type scale, calmer homepage', () => {
-  it('only two font families load', () => {
-    assert.ok(INDEX_HTML.includes('Urbanist'), 'index.html should load Urbanist');
-    assert.ok(INDEX_HTML.includes('Plus+Jakarta+Sans'), 'index.html should load Plus Jakarta Sans');
-    assert.ok(!INDEX_HTML.includes('DM+Sans'), 'index.html should not load DM Sans');
-    assert.ok(!INDEX_HTML.includes('IBM+Plex'), 'index.html should not load IBM Plex');
+describe('Task 7 – one font, one type scale, calmer homepage', () => {
+  it('one local variable font is loaded and preloaded', () => {
+    const css = fs.readFileSync('src/index.css', 'utf8');
+    const faces = Array.from(css.matchAll(/@font-face\s*\{[^}]*font-family:\s*"([^"]+)"/g), m => m[1]);
+    assert.deepEqual(faces.sort(), ['Inter']);
+    for (const face of faces) {
+      const path = '/fonts/' + face.toLowerCase().replaceAll(' ', '-') + '-latin-wght-normal.woff2';
+      assert.ok(fs.existsSync('public' + path) && css.includes(path) && INDEX_HTML.includes(path));
+    }
+    assert.ok(!INDEX_HTML.includes('fonts.googleapis.com/css'));
   });
 
   it('no one-off font sizes in tsx files', () => {

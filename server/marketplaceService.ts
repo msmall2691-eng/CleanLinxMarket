@@ -1243,11 +1243,18 @@ export class AdminMarketplaceAdapter implements MarketplaceAdapter {
         throw new InstantBookingError(404, 'JOB_NOT_FOUND', 'Job not found.');
       }
       const existingCount = photosSnap.size;
-      if (existingCount + params.photoDocs.length > FIELD_LIMITS.jobPhotosMax) {
+      // Room instructions and the assigned cleaner's evidence have independent quotas.
+      // Count both groups inside the transaction, including legacy photos without a role.
+      const roles = [
+        ...photosSnap.docs.map(photo => photo.get('photoRole')),
+        ...params.photoDocs.map(photo => photo.data.photoRole),
+      ];
+      const proofs = roles.filter(role => role === 'completion_proof').length;
+      if (Math.max(proofs, roles.length - proofs) > FIELD_LIMITS.jobPhotosMax) {
         throw new InstantBookingError(
           400,
           'PHOTO_LIMIT_EXCEEDED',
-          `Maximum ${FIELD_LIMITS.jobPhotosMax} photos allowed per job.`
+          `Maximum ${FIELD_LIMITS.jobPhotosMax} photos allowed for each of room instructions and completion proof.`
         );
       }
       const created: JobPhoto[] = [];

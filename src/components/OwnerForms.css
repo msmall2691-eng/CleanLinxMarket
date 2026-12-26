@@ -1,0 +1,97 @@
+/* Shared controls for posting, properties and calendar setup. */
+.owner-fields {
+  --control-background: color-mix(in srgb, var(--linx-surface-solid) 94%, transparent);
+  color: var(--linx-ink);
+  font-size: 0.875rem;
+}
+.owner-fields .owner-label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  font-size: .8125rem;
+  font-weight: 600;
+  color: var(--linx-ink-secondary);
+  min-width: 0;
+}
+.owner-fields :is(input:not([type=checkbox],[type=file],[type=radio]),textarea,select) {
+  font-size: 1rem;
+  font-family: inherit;
+  font-weight: 500;
+  color: var(--linx-ink);
+  box-sizing: border-box;
+  background: var(--control-background);
+  width: 100%;
+  min-width: 0;
+  min-height: 2.625rem;
+  padding: 0.53rem .68rem;
+  border: 1px solid var(--linx-line-strong);
+  border-radius: 10px;
+}
+.owner-fields input::-webkit-date-and-time-value { text-align: left; }
+.owner-fields :is(input, select, textarea):focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--linx-accent) 38%, transparent);
+  outline-offset: 1px;
+  border-color: var(--linx-accent);
+}
+.owner-fields :is(input,select,textarea,summary) { scroll-margin-block: 3rem; }
+.owner-fields .owner-fold {
+  border-top: 1px solid var(--linx-line);
+  padding: .1rem 0;
+}
+.owner-fold > summary {
+  display: flex;
+  align-items: center;
+  gap: .55rem;
+  min-height: 2.8rem;
+  list-style: none;
+  font-size: .8125rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.owner-fold > summary::-webkit-details-marker { display: none; }
+.owner-fold > summary::after {
+  content: '';
+  width: 0.44rem;
+  height: 0.44rem;
+  flex-shrink: 0;
+  margin-inline: auto .4rem;
+  border-right: 1.5px solid;
+  border-bottom: 1.5px solid;
+  color: var(--linx-ink-secondary);
+  transform: rotate(45deg) translateY(-2px);
+}
+.owner-fold[open] > summary::after { transform: rotate(225deg) translateY(-2px); }
+.owner-fold > summary:hover { color: var(--linx-accent-hover); }
+.owner-fields .owner-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .45rem;
+  border: 1px solid var(--linx-line);
+  color: var(--linx-ink);
+  background: var(--control-background);
+  border-radius: 10px;
+  padding: .57rem .875rem;
+  min-height: 2.5rem;
+  font-size: .8125rem;
+  font-weight: 600;
+  cursor: pointer;
+  text-align: center;
+}
+.owner-fields .owner-button:not(:disabled):hover { background: var(--linx-surface-muted); }
+.owner-fields .owner-button.primary { border-color: transparent; background: var(--linx-cta); color: var(--linx-cta-ink); }
+.owner-fields .owner-button.primary:not(:disabled):hover { background: var(--linx-cta-hover); }
+.owner-fields .owner-button:disabled { opacity: .62; cursor: not-allowed; }
+.owner-fields .owner-footer { padding: .875rem 1.25rem; }
+@media (min-width:640px) {
+  .owner-fields :is(input:not([type=checkbox],[type=file],[type=radio]),textarea,select) {
+    font-size: .875rem;
+    min-height: 2.45rem;
+  }
+}
+@media (max-width:639px) {
+  .owner-fields .owner-footer {
+    padding: .7rem 1rem max(.7rem,env(safe-area-inset-bottom));
+  }
+  .owner-fields .owner-button { min-height: 2.75rem; }
+}

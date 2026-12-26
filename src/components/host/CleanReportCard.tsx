@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Camera, Check, ClipboardCheck, ShoppingBasket, X } from 'lucide-react';
 import type { Job, JobMessage, JobPhoto } from '../../types/linx';
 import { findLatestRunningLow } from '../../lib/supplyNotes';
+import { proofStage } from '../cleaner/visitPlan';
 import { SafeImage } from '../SafeImage';
 
 interface CleanReportCardProps {
@@ -10,7 +11,6 @@ interface CleanReportCardProps {
   messages: JobMessage[];
 }
 
-const MAX_THUMBS = 4;
 const MAX_ROOMS = 6;
 
 function formatFinishedAt(value: unknown): string {
@@ -52,31 +52,15 @@ function buildRoomChecklist(photos: JobPhoto[]): RoomItem[] {
  * who cleaned and when, and any "running low" supplies the cleaner flagged.
  */
 export function CleanReportCard({ job, photos, messages }: CleanReportCardProps) {
-  const [openPhoto, setOpenPhoto] = useState<JobPhoto | null>(null);
-
-  const proofPhotos = useMemo(
-    () => photos.filter((p) => p.photoRole === 'completion_proof' && p.imageDataUrl),
-    [photos]
-  );
   const rooms = useMemo(() => buildRoomChecklist(photos), [photos]);
   const runningLow = useMemo(
     () => findLatestRunningLow(messages, job.assignedCleanerId),
     [messages, job.assignedCleanerId]
   );
 
-  useEffect(() => {
-    if (!openPhoto) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setOpenPhoto(null);
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [openPhoto]);
-
   const cleanerName = job.assignedCleanerName || 'Your cleaner';
   const finishedLabel = formatFinishedAt(job.completedAt);
   const isPaid = job.status === 'paid';
-  const extraThumbs = Math.max(0, proofPhotos.length - MAX_THUMBS);
   const extraRooms = Math.max(0, rooms.length - MAX_ROOMS);
 
   return (
@@ -123,65 +107,17 @@ export function CleanReportCard({ job, photos, messages }: CleanReportCardProps)
         </span>
       </div>
 
-      {/* Finish photos */}
-      {proofPhotos.length > 0 ? (
-        <ul className="grid grid-cols-4 gap-2" aria-label="Finish photos">
-          {proofPhotos.slice(0, MAX_THUMBS).map((photo, idx) => {
-            const label = photo.roomLabel?.trim() || 'Finished room';
-            const isLastWithMore = idx === MAX_THUMBS - 1 && extraThumbs > 0;
-            return (
-              <li key={photo.id}>
-                <button
-                  type="button"
-                  onClick={() => setOpenPhoto(photo)}
-                  aria-label={
-                    isLastWithMore
-                      ? `View ${label} finish photo (${extraThumbs} more in the photo gallery below)`
-                      : `View ${label} finish photo`
-                  }
-                  className="group relative block w-full aspect-square overflow-hidden rounded-2xl border border-line bg-surface-muted cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-                >
-                  <SafeImage
-                    src={photo.imageDataUrl}
-                    alt={`${label} after the clean`}
-                    className="h-full w-full object-cover transition-opacity group-hover:opacity-90"
-                  />
-                  {isLastWithMore && (
-                    <span
-                      className="absolute inset-0 flex items-center justify-center bg-black/45 text-sm font-semibold text-white"
-                      aria-hidden="true"
-                    >
-                      +{extraThumbs}
-                    </span>
-                  )}
-                </button>
-              </li>
-            );
-          })}
-        </ul>
-      ) : (
-        <p className="flex items-center gap-2 rounded-2xl bg-surface-muted px-3 py-2.5 text-xs text-ink-muted">
-          <Camera className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-          No finish photos were added for this clean.
-        </p>
-      )}
+      <ProofGallery photos={photos} />
 
-      {/* Rooms covered */}
+      {/* Requested rooms */}
       {rooms.length > 0 && (
         <div className="space-y-2">
-          <p className="text-xs font-medium text-ink-muted">Rooms covered</p>
+          <p className="text-xs font-medium text-ink-muted">Requested rooms</p>
           <ul className="grid gap-x-4 gap-y-1.5 sm:grid-cols-2">
             {rooms.slice(0, MAX_ROOMS).map((item) => (
               <li key={item.room} className="flex items-start gap-2 min-w-0">
-                <span
-                  className="mt-0.5 inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-accent text-white"
-                  aria-hidden="true"
-                >
-                  <Check className="h-2.5 w-2.5" strokeWidth={3} />
-                </span>
                 <span className="min-w-0 text-sm leading-snug">
                   <span className="font-medium text-ink">{item.room}</span>
-                  <span className="sr-only">, done</span>
                   {item.areas.length > 0 && (
                     <span className="block truncate text-xs text-ink-muted" title={item.areas.join(' · ')}>
                       {item.areas.join(' · ')}
@@ -213,13 +149,74 @@ export function CleanReportCard({ job, photos, messages }: CleanReportCardProps)
         </div>
       )}
 
+    </section>
+  );
+}
+
+export function ProofGallery({ photos }: { photos: JobPhoto[] }) {
+  const [openPhoto, setOpenPhoto] = useState<JobPhoto | null>(null);
+
+  const proofPhotos = useMemo(
+    () => photos.filter((p) => p.photoRole === 'completion_proof' && p.imageDataUrl),
+    [photos]
+  );
+  useEffect(() => {
+    if (!openPhoto) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOpenPhoto(null);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [openPhoto]);
+
+  return (
+    <>
+      {/* Finish photos */}
+      {proofPhotos.length > 0 ? (
+        <ul className="grid grid-cols-4 gap-2" aria-label="Proof photos">
+          {proofPhotos.map((photo) => {
+            const label = photo.roomLabel?.trim() || 'Finished room';
+            const stage = proofStage(photo);
+            return (
+              <li key={photo.id}>
+                <button
+                  type="button"
+                  onClick={() => setOpenPhoto(photo)}
+                  aria-label={`View ${label} photo`}
+                  className="group relative block w-full aspect-square overflow-hidden rounded-2xl border border-line bg-surface-muted cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                >
+                  <SafeImage
+                    src={photo.imageDataUrl}
+                    alt={label}
+                    className="h-full w-full object-cover transition-opacity group-hover:opacity-90"
+                  />
+                  {stage && (
+                    <span
+                      className="absolute inset-x-0 bottom-0 py-1 bg-black/65 text-xs font-semibold text-white"
+                      aria-hidden="true"
+                    >
+                      {stage}
+                    </span>
+                  )}
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      ) : (
+        <p className="flex items-center gap-2 rounded-2xl bg-surface-muted px-3 py-2.5 text-xs text-ink-muted">
+          <Camera className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+          No proof photos were added for this clean.
+        </p>
+      )}
+
       {/* Enlarged photo */}
       {openPhoto && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4"
           role="dialog"
           aria-modal="true"
-          aria-label={`${openPhoto.roomLabel?.trim() || 'Finished room'} finish photo`}
+          aria-label={`${openPhoto.roomLabel?.trim() || 'Finished room'} photo`}
           onClick={() => setOpenPhoto(null)}
         >
           <div
@@ -228,7 +225,7 @@ export function CleanReportCard({ job, photos, messages }: CleanReportCardProps)
           >
             <SafeImage
               src={openPhoto.imageDataUrl}
-              alt={`${openPhoto.roomLabel?.trim() || 'Finished room'} after the clean`}
+              alt={openPhoto.roomLabel || 'Proof photo'}
               loading="eager"
               className="max-h-[80vh] w-auto rounded-3xl object-contain"
             />
@@ -244,6 +241,6 @@ export function CleanReportCard({ job, photos, messages }: CleanReportCardProps)
           </div>
         </div>
       )}
-    </section>
+    </>
   );
 }

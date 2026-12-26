@@ -73,8 +73,8 @@ export function useMarket(
     area,
     source,
     duration: model.estimatedLabel,
-    low: Math.round(price * 0.9),
-    high: Math.round(price * 1.12),
+    low: hourly ? Math.round(price * 0.9) : model.rangeLowUsd,
+    high: hourly ? Math.round(price * 1.12) : model.rangeHighUsd,
   };
 }
 export function MarketGuide({
@@ -85,14 +85,14 @@ export function MarketGuide({
   offer?: number;
 }) {
   return (
-    <div aria-live="polite" className="rounded-2xl p-4 bg-sky-400/10 text-sm space-y-1">
+    <div aria-live="polite" className="rounded-xl border border-accent-line p-3 bg-accent-soft text-sm space-y-1">
       <div className="flex flex-wrap justify-between gap-1">
         <strong>Estimated market rate</strong>
         <strong className="tabular-nums">
           ${g.low} – ${g.high}
         </strong>
       </div>
-      <p>
+      <p className="leading-relaxed">
         {g.source} · ~{g.duration} solo
       </p>
       {g.area?.housing && (

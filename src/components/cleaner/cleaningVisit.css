@@ -1,0 +1,65 @@
+.visit {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+  overflow-wrap: anywhere;
+}
+.visit-button, .visit-task, .visit-success {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  min-height: 3rem;
+}
+.visit-button {
+  flex: 1 1 auto;
+  justify-content: center;
+  border-radius: .75rem;
+  padding: .5rem .75rem;
+  border: 1px solid var(--linx-line-strong);
+  background: var(--linx-surface-solid);
+  font-weight: 600;
+  cursor: pointer;
+}
+.visit-button:is(:hover, :focus-within) { border-color: var(--linx-accent); }
+.visit-button:focus-within { outline: 2px solid var(--linx-accent); outline-offset: 2px; }
+.visit-button:is(:disabled,:has(:disabled)) { opacity: .6; cursor: default; }
+.visit .visit-main {
+  background: var(--linx-cta);
+  color: var(--linx-cta-ink);
+  border: none;
+}
+.visit .visit-main:hover:enabled { background: var(--linx-cta-hover); }
+.visit-task {
+  cursor: pointer;
+  padding: .5rem 0;
+  gap: .75rem;
+  border-bottom: 1px solid var(--linx-line);
+}
+.visit-task > input {
+  width: 1.5rem;
+  height: 1.5rem;
+  flex-shrink: 0;
+  cursor: pointer;
+}
+.visit progress,.visit-task > input { accent-color: var(--linx-cta); }
+.visit-task > input:checked + span { text-decoration: line-through; color: var(--linx-ink-secondary); }
+.visit details button { min-height: 2.75rem; }
+.visit details input { font-size: 1rem; }
+.visit-success { font-size: 1rem; font-weight: 600; }
+.visit-success > span {
+  display: grid;
+  place-items: center;
+  color: var(--linx-cta-ink);
+  background: var(--linx-cta);
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 50%;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .visit-ping { animation: visit-confirm .48s ease-out; }
+  @keyframes visit-confirm {
+    from { transform: scale(.65); opacity: .35; }
+    55% { transform: scale(1.15); box-shadow: 0 0 0 .4rem var(--linx-accent-soft); }
+    to { transform: scale(1); opacity: 1; }
+  }
+}

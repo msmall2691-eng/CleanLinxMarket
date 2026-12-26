@@ -8,6 +8,7 @@ import { WorkspaceShell } from './WorkspaceShell';
  */
 export default function WorkspaceRoot(props: ComponentProps<typeof WorkspaceShell>) {
   const mapsApiKey = import.meta.env.VITE_GOOGLE_MAPS_API_KEY || '';
+  if (!mapsApiKey) return <WorkspaceShell {...props} />;
   return (
     <APIProvider
       apiKey={mapsApiKey}

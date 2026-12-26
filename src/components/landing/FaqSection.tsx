@@ -22,11 +22,11 @@ export const FAQ_GROUPS: FaqGroup[] = [
     items: [
       {
         q: 'What does LINX cost if I need a cleaner?',
-        a: `There's no subscription. Each booking has a flat $${FIELD_LIMITS.residentialPerJobFee} LINX fee, whatever the size of the clean. If you book often, the $${FIELD_LIMITS.residentialHomePassMonthly}/month Home Pass brings that fee to $0.`,
+        a: `A subscription is optional. Each booking has a flat $${FIELD_LIMITS.residentialPerJobFee} LINX fee, whatever the size of the clean. If you book often, the $${FIELD_LIMITS.residentialHomePassMonthly}/month Home Pass brings that fee to $0.`,
       },
       {
         q: 'What do short-term rental hosts pay?',
-        a: `$${FIELD_LIMITS.strMonthlyFeePerProperty} a month for each rental property, with no LINX booking fee on top. You pay your cleaner's price for each turnover.`,
+        a: `For manual bookings, pay $${FIELD_LIMITS.residentialPerJobFee} per job. Automatic calendar sync costs $${FIELD_LIMITS.strMonthlyFeePerProperty} a month per rental property and waives the booking fee. You still pay your cleaner for each turnover.`,
       },
       {
         q: 'What do cleaners pay?',
@@ -72,7 +72,7 @@ export const FAQ_GROUPS: FaqGroup[] = [
       },
       {
         q: 'Where does LINX work?',
-        a: 'In any US town. Type your town under Look near you to see open jobs or cleaners within 25 miles.',
+        a: 'Use the town search to see local listings. If your area is still growing, try a nearby town.',
       },
     ],
   },
@@ -124,14 +124,11 @@ export function FaqSection() {
     >
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: faqJsonLd() }} />
       <div className="text-center max-w-2xl mx-auto">
-        <p className="inline-flex items-center rounded-full bg-accent-soft px-3 py-1 text-xs font-semibold uppercase tracking-[0.14em] text-accent">
-          Questions
-        </p>
         <h2
           id="faq-heading"
           className="linx-hero-title mt-3 text-3xl sm:text-4xl leading-tight font-semibold text-ink"
         >
-          Fees, payouts and safety, answered.
+          Frequently asked questions
         </h2>
       </div>
 

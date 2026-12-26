@@ -36,8 +36,8 @@ export const TYPOGRAPHY_PRESETS: TypographyPreset[] = [
   {
     id: 'clean-spatial',
     name: 'Spatial Clean',
-    pairing: 'Urbanist · Jakarta',
-    sampleFontFamily: '"Urbanist", ui-sans-serif, system-ui, sans-serif',
+    pairing: 'Inter',
+    sampleFontFamily: '"Inter", ui-sans-serif, system-ui, sans-serif',
   },
 ];
 

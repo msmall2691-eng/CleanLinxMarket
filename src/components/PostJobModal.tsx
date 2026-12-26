@@ -1,7 +1,8 @@
-import {ownerWorkflow, type OwnerWorkflow} from '../services/ownerWorkflow';
+import './OwnerForms.css';
+import { ownerWorkflow, type OwnerWorkflow } from '../services/ownerWorkflow';
 import React, { useEffect, useMemo, useState } from 'react';
 import { useDialogA11y } from '../hooks/useDialogA11y';
-import { AlertCircle, CheckCircle2, Clock, Lock, Repeat, Sparkles, X, Zap } from 'lucide-react';
+import { AlertCircle, CalendarDays, CheckCircle2, Clock, Lock, Mail, NotebookPen, X } from 'lucide-react';
 import {
   createInstantBookingViaBackend,
   createJobWithAccess,
@@ -10,6 +11,8 @@ import {
 } from '../services/linxFirestore';
 import {
   CLEANER_BOOKING_MODE_LABELS,
+  CLEAN_TYPE_LABELS,
+  URGENCY_LABELS,
   FIELD_LIMITS,
   JOB_RECURRENCE_LABELS,
   SCHEDULING_FLEXIBILITY_LABELS,
@@ -28,7 +31,11 @@ import {
 } from '../types/linx';
 import { todayIsoDate } from '../lib/ical';
 import { evaluateInstantBookingEligibility } from '../lib/bookingEligibility';
-import { suggestPropertyRateUsd } from '../lib/turnoverPricing';
+import { estimateCleanMinutes } from '../lib/turnoverPricing';
+import { getLocalDatePartsInTimezone, resolvePropertyTimezone } from '../lib/timezone';
+import { parseTimeWindowStrict } from '../lib/slotReservation';
+import { useMarket } from './MarketGuide';
+import { splitSetupAddress } from './onboarding/address';
 import { TownInput, isValidTownValue, TOWN_INPUT_HINT } from './TownInput';
 import { RoomPhotoAttachmentEditor } from './RoomPhotoAttachmentEditor';
 
@@ -115,9 +122,11 @@ export function PostJobModal({
 }: PostJobModalProps) {
   // No Escape-to-close here: like the backdrop, it would throw away a half-filled job.
   const dialogRef = useDialogA11y<HTMLDivElement>();
+  const [dirty, setDirty] = useState(false);
   const matchedProp = initialPreset?.propertyId
     ? properties.find(p => p.id === initialPreset.propertyId)
-    : !initialPreset && properties.length === 1 ? properties[0] : undefined;
+    : !initialPreset?.fromDraft && !initialPreset?.propertyName && !initialPreset?.town && properties.length === 1
+      ? properties[0] : undefined;
   const isStr = matchedProp ? matchedProp.propertyType === 'airbnb_str' : hostType === 'str_host';
 
   const orderedProperties = [...properties].sort((a, b) => {
@@ -133,6 +142,7 @@ export function PostJobModal({
   );
   const [preferInstantBook, setPreferInstantBook] = useState<boolean>(initialPreset?.preferInstantBook ?? false);
   const [selectedPropertyId, setSelectedPropertyId] = useState(matchedProp?.id || '');
+  const selectedProperty = properties.find(p => p.id === selectedPropertyId);
   const [propertyName, setPropertyName] = useState(
     initialPreset?.propertyName || matchedProp?.name || ''
   );
@@ -188,16 +198,26 @@ export function PostJobModal({
 
   // Private fields stored strictly in /jobs/{jobId}/access/details
   const [streetAddress, setStreetAddress] = useState(
-    initialPreset?.access?.streetAddress || matchedProp?.streetAddress || ''
+    initialPreset?.access?.streetAddress ?? matchedProp?.streetAddress ?? ''
   );
   const [gateCode, setGateCode] = useState(
-    initialPreset?.access?.gateCode || matchedProp?.gateCode || ''
+    initialPreset?.access?.gateCode ?? matchedProp?.gateCode ?? ''
   );
   const [accessNotes, setAccessNotes] = useState(
-    initialPreset?.access?.accessNotes || matchedProp?.accessNotes || ''
+    initialPreset?.access?.accessNotes ?? matchedProp?.accessNotes ?? ''
   );
   const [photos, setPhotos] = useState<JobPhotoDraft[]>(initialPreset?.photos || []);
 
+  const guide = useMarket(
+    selectedProperty?.streetAddress === streetAddress ? selectedProperty.postalCode || streetAddress : streetAddress,
+    town, Number(beds), Number(baths), Number(sqft), cleanType
+  );
+  const localTime = () => getLocalDatePartsInTimezone(new Date(), resolvePropertyTimezone(selectedProperty?.ianaTimezone, town));
+  const windowMinutes = timeStart && timeEnd ? parseTimeWindowStrict(timeWindow) : null;
+  const tooShort = windowMinutes && windowMinutes.durationMinutes < estimateCleanMinutes(Number(beds), Number(baths), Number(sqft), cleanType);
+  const anotherVisit = selectedPropertyId && existingJobs.some(job =>
+    job.propertyId === selectedPropertyId && job.scheduledDate === scheduledDate && job.status !== 'cancelled'
+  );
   const [cleanerAvailability, setCleanerAvailability] =
     useState<CleanerPublicAvailabilityResponse | null>(null);
   const [cleanerSlots, setCleanerSlots] = useState<CleanerSlotReservation[]>([]);
@@ -215,9 +235,12 @@ export function PostJobModal({
     if (bookingPath !== 'direct_cleaner' || !invitedCleanerId || !scheduledDate) {
       setCleanerAvailability(null);
       setCleanerSlots([]);
+      setCheckingSlots(false);
       return;
     }
     let cancelled = false;
+    setCleanerAvailability(null);
+    setCleanerSlots([]);
     setCheckingSlots(true);
     fetchCleanerAvailabilityForDate(invitedCleanerId, scheduledDate)
       .then((avail) => {
@@ -293,7 +316,7 @@ export function PostJobModal({
     existingJobs,
   ]);
 
-  const canInstantBook = Boolean(instantEligibility?.eligible);
+  const canInstantBook = Boolean(instantEligibility?.eligible && cleanerAvailability && !checkingSlots);
   const willUseInstantBook = Boolean(
     bookingPath === 'direct_cleaner' &&
       selectedCleaner &&
@@ -303,7 +326,8 @@ export function PostJobModal({
 
   const handleSelectProperty = (propId: string) => {
     if (propId === selectedPropertyId) return;
-    if ((photos.length || notes.trim()) && !window.confirm('Changing properties clears the current job photos and notes. Continue?')) return;
+    if ((photos.length || notes.trim() || guestCheckoutNote.trim()) && !window.confirm('Changing properties clears the current job photos and notes. Continue?')) return;
+    setFormError(null);
     setSelectedPropertyId(propId);
     setRecurrence(cadences?.['p_'+propId] ?? 'one_time');
     setGuestCheckoutNote('');
@@ -314,7 +338,16 @@ export function PostJobModal({
     // Keep a direct request private until the owner chooses a replacement.
     if (selectedPropertyId) setInvitedCleanerId('');
     setPreferInstantBook(false);
+    const rental = prop ? prop.propertyType === 'airbnb_str' : hostType === 'str_host';
+    setUrgency(rental ? 'same_day' : 'standard');
+    setTimeStart(rental ? '10:30' : '09:30');
+    setTimeEnd(rental ? '15:30' : '13:30');
     if (!prop) {
+      setCleanType(rental ? 'turnover' : 'standard');
+      setBeds('3');
+      setBaths('2');
+      setSqft('1600');
+      setPostedPrice(rental ? '210' : '225');
       setPropertyName('');
       setTown('');
       setStreetAddress('');
@@ -338,7 +371,7 @@ export function PostJobModal({
           ? 'commercial'
           : 'standard'
     );
-    if (bookingPath === 'direct_cleaner' && prop.defaultCleanerId) {
+    if (bookingPath === 'direct_cleaner' && prop.defaultCleanerId && (!invitedCleanerId || selectedPropertyId)) {
       setInvitedCleanerId(prop.defaultCleanerId);
       setBookingPath('direct_cleaner');
     }
@@ -383,10 +416,21 @@ export function PostJobModal({
       return;
     }
     if (bookingPath === 'direct_cleaner' && !selectedCleaner) {
-      setFormError('Please select a cleaner for direct booking, or switch to Post an open job.');
+      setFormError('Choose a cleaner or post to the job board.');
       return;
     }
 
+    if (!windowMinutes) {
+      setFormError('Choose a window between 30 minutes and 12 hours, ending after the start time.');
+      return;
+    }
+    const now = localTime();
+    if (scheduledDate < now.isoDate || (scheduledDate === now.isoDate && windowMinutes.startMinutes <= now.minutesSinceMidnight)) {
+      setFormError('Choose a future date or a later start time at the property.');
+      return;
+    }
+    if (bookingPath === 'direct_cleaner' && checkingSlots) return;
+    if (anotherVisit && !window.confirm('This property already has a cleaning that day. Post a separate cleaning?')) return;
     setSubmitting(true);
     try {
       const targetBookingType: JobBookingType =
@@ -467,581 +511,246 @@ export function PostJobModal({
     }
   };
 
+  const direct = bookingPath === 'direct_cleaner';
+  const price = Number(postedPrice);
+  const ready = selectedProperty?.name?.trim() && selectedProperty.streetAddress?.trim() && isValidTownValue(selectedProperty.town);
+  const repeatLabel = JOB_RECURRENCE_LABELS[recurrence];
+  const timeLabel = windowMinutes ? timeWindow : 'Set start and finish';
+  const close = () => {
+    if (!dirty || window.confirm('Discard your changes? To keep them, cancel and choose Save draft.')) onClose();
+  };
+  const setPrivateRequest = (checked: boolean) => {
+    setBookingPath(checked ? 'direct_cleaner' : 'open_job');
+    setFormError(null);
+    if (checked && !invitedCleanerId) setInvitedCleanerId(selectedProperty?.defaultCleanerId || '');
+  };
+
   return (
     <div
       ref={dialogRef}
       role="dialog"
       aria-modal="true"
       aria-labelledby="post-job-title"
-      className="fixed inset-0 z-50 linx-scrim flex items-center justify-center p-4"
+      className="fixed inset-0 z-50 linx-scrim flex items-end sm:items-center justify-center sm:p-4"
     >
-      <div className="glass-modal rounded-3xl max-w-2xl w-full max-h-[calc(100dvh-2rem)] flex flex-col overflow-hidden">
-        <div className="shrink-0 px-5 sm:px-6 py-4 sm:py-5 border-b border-line-soft flex items-center justify-between gap-4">
+      <div className="owner-fields glass-modal rounded-t-2xl sm:rounded-2xl max-w-xl w-full max-h-[96dvh] sm:max-h-[calc(100dvh-2rem)] flex flex-col overflow-hidden">
+        <header className="shrink-0 px-4 sm:px-5 py-3.5 border-b border-line flex items-center justify-between gap-3">
           <div>
-            <h2 id="post-job-title" className="font-display text-xl font-bold text-ink">
-              {bookingPath === 'direct_cleaner'
-                ? 'Book a specific cleaner'
-                : 'Post a cleaning job'}
+            <h2 id="post-job-title" className="font-display text-xl font-semibold text-ink">
+              {direct ? 'Private cleaning request' : 'Post a cleaning job'}
             </h2>
-            <p className="text-xs text-ink-muted mt-0.5">
-              {bookingPath === 'direct_cleaner'
-                ? 'Instant booking when eligible, or a direct request awaiting cleaner acceptance within 24 hours.'
-                : 'Publish to the local marketplace to receive applications and custom quotes from independent cleaners.'}
+            <p className="text-sm text-ink-secondary mt-0.5">
+              {direct ? 'Only the selected cleaner will receive this request.' : 'Local cleaners can apply on the job board.'}
             </p>
           </div>
-          <button
-            type="button"
-            disabled={submitting} onClick={onClose}
-            aria-label="Close modal"
-            className="inline-flex items-center justify-center w-10 h-10 shrink-0 text-ink-muted hover:text-ink rounded-full hover:bg-surface-muted transition-colors cursor-pointer"
-          >
-            <X className="w-4 h-4" />
+          <button type="button" disabled={submitting} onClick={close} aria-label="Close modal"
+            className="grid place-items-center size-10 shrink-0 text-ink-muted hover:text-ink rounded-lg hover:bg-surface-muted cursor-pointer">
+            <X className="size-4" />
           </button>
-        </div>
+        </header>
 
-        {/* One scroll area for the form; the action row sticks to its bottom edge. */}
-        <form
-          onSubmit={handleSubmit}
-          className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-5 sm:px-6 pt-5 sm:pt-6 space-y-5"
-        >
-          {/* Primary Booking Path Selector */}
-          <div className="grid grid-cols-1 sm:grid-cols-[3fr_2fr] gap-2.5">
-            <button
-              type="button"
-              aria-pressed={bookingPath === 'open_job'}
-              onClick={() => setBookingPath('open_job')}
-              className={`text-left p-3.5 rounded-2xl border transition-all cursor-pointer ${
-                bookingPath === 'open_job'
-                  ? 'bg-accent-soft/80 border-accent ring-1 ring-accent/30'
-                  : 'bg-surface-subtle/75 border-line hover:border-line-strong'
-              }`}
-            >
-              <div className="flex items-center gap-2 text-xs font-bold text-ink">
-                <Sparkles className="w-3.5 h-3.5 text-accent" aria-hidden="true" />
-                <span>Post to the job board</span>
-              </div>
-              <p className="text-xs text-ink-muted mt-1">
-                Receive applications &amp; quotes from cleaners in your area, then send an offer.
-              </p>
-            </button>
-
-            <button
-              type="button"
-              aria-pressed={bookingPath === 'direct_cleaner'}
-              onClick={() => {
-                setBookingPath('direct_cleaner');
-                if (!invitedCleanerId) setInvitedCleanerId(properties.find(p=>p.id===selectedPropertyId)?.defaultCleanerId || '');
-              }}
-              className={`text-left p-3.5 rounded-2xl border transition-all cursor-pointer ${
-                bookingPath === 'direct_cleaner'
-                  ? 'bg-accent-soft/80 border-accent ring-1 ring-accent/30'
-                  : 'bg-surface-subtle/75 border-line hover:border-line-strong'
-              }`}
-            >
-              <div className="flex items-center gap-2 text-xs font-bold text-ink">
-                <Zap className="w-3.5 h-3.5 text-accent" aria-hidden="true" />
-                <span>Assign to Specific Cleaner</span>
-              </div>
-              <p className="text-xs text-ink-muted mt-1">
-                Optional · Private request by email, no SMS. Email preferences apply.
-              </p>
-            </button>
-          </div>
-
-          {bookingPath === 'direct_cleaner' && (
-            <div className="space-y-3 bg-surface-subtle/70 border border-line rounded-2xl p-4">
-              <div>
-                <label className="block text-xs font-semibold text-ink-secondary mb-1">
-                  Select a cleaner *
-                </label>
-                <select
-                  aria-label="Assign to Specific Cleaner"
-                  value={invitedCleanerId}
-                  onChange={(e) => setInvitedCleanerId(e.target.value)}
-                  className="w-full px-3.5 py-2.5 text-base sm:text-sm bg-surface-solid border border-line-strong rounded-xl text-ink"
-                >
-                  <option value="">Choose an active cleaner...</option>
-                  {cleaners.map((c) => {
-                    const mode = c.bookingMode || 'manual';
-                    return (
-                      <option key={c.uid} value={c.uid}>
-                        {c.displayName} ({c.homeTown}) — {CLEANER_BOOKING_MODE_LABELS[mode]}
-                      </option>
-                    );
-                  })}
+        <form onSubmit={handleSubmit} onChangeCapture={() => { setDirty(true); setFormError(null); }}
+          onInvalidCapture={event => {
+            // A draft can have a required field inside a collapsed section.
+            const section = (event.target as HTMLElement).closest('details');
+            if (section) section.open = true;
+          }}
+          className="flex flex-col flex-1 min-h-0">
+          <fieldset disabled={submitting} className="flex-1 min-w-0 min-h-0 overflow-y-auto overscroll-contain px-4 sm:px-5 pt-4 pb-1">
+            {orderedProperties.length > 0 && (
+              <label className="owner-label">
+                Saved property
+                <select aria-label="Saved property" value={selectedPropertyId} onChange={e => handleSelectProperty(e.target.value)}>
+                  <option value="">Enter a one-time address</option>
+                  {orderedProperties.map(p => (
+                    <option key={p.id} value={p.id}>{p.name} · {p.town}</option>
+                  ))}
                 </select>
-              </div>
-
-              {selectedCleaner && instantEligibility && (
-                <div
-                  className={`rounded-xl p-3 text-xs border space-y-1.5 ${
-                    canInstantBook
-                      ? 'bg-success-soft border-success-line text-success'
-                      : 'bg-surface-solid border-line text-ink-secondary'
-                  }`}
-                >
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="font-semibold inline-flex items-center gap-1.5">
-                      {canInstantBook ? (
-                        <CheckCircle2 className="w-3.5 h-3.5 text-success" aria-hidden="true" />
-                      ) : (
-                        <Clock className="w-3.5 h-3.5 text-accent" aria-hidden="true" />
-                      )}
-                      {checkingSlots
-                        ? 'Checking live schedule...'
-                        : canInstantBook
-                          ? 'Eligible for Instant Booking (server-validated & double-booking protected)'
-                          : 'Manual Cleaner Acceptance Required (24h window)'}
-                    </span>
-                    <span className="font-mono text-xs">
-                      {CLEANER_BOOKING_MODE_LABELS[instantEligibility.bookingMode]}
-                    </span>
+              </label>
+            )}
+            <details key={selectedPropertyId} open={!ready} className="owner-fold !border-t-0">
+              <summary>
+                <Lock className="size-4 text-ink-muted shrink-0" aria-hidden="true" />
+                {selectedPropertyId ? `${beds} bd · ${baths} ba · ${sqft} sq ft · Edit details` : 'Property and access'}
+              </summary>
+              <div className="space-y-3 pb-4">
+                <p className="text-xs text-ink-secondary">Only a confirmed cleaner gets the address and entry instructions. Changes here apply to this job.</p>
+                <label className="owner-label">Private street address
+                  <input required maxLength={FIELD_LIMITS.streetAddress} value={streetAddress} onChange={e => {
+                    setStreetAddress(e.target.value);
+                    const parsed = splitSetupAddress(e.target.value);
+                    if (parsed.town) setTown(parsed.town);
+                  }} placeholder="Street, city, state and ZIP" />
+                </label>
+                <div className="grid sm:grid-cols-2 gap-3">
+                  <label className="owner-label">Public nickname
+                    <input required maxLength={FIELD_LIMITS.propertyName} value={propertyName}
+                      onChange={e => setPropertyName(e.target.value)} placeholder="Lakeside home" />
+                  </label>
+                  <div>
+                    <label htmlFor="post-job-town" className="owner-label mb-1.5">City</label>
+                    <TownInput id="post-job-town" required value={town} onChange={setTown}
+                      extraLocations={properties.map(p => p.town)} inputClassName="w-full" />
                   </div>
+                </div>
+                <div className="grid grid-cols-3 gap-2.5">
+                  <label className="owner-label">Beds
+                    <input type="number" min={0} max={20} required value={beds} onChange={e => setBeds(e.target.value)} />
+                  </label>
+                  <label className="owner-label">Baths
+                    <input type="number" step="0.5" min={0} max={20} required value={baths} onChange={e => setBaths(e.target.value)} />
+                  </label>
+                  <label className="owner-label">Sq ft
+                    <input type="number" min={150} max={30000} required value={sqft} onChange={e => setSqft(e.target.value)} />
+                  </label>
+                </div>
+                <div className="grid sm:grid-cols-[2fr_3fr] gap-3">
+                  <label className="owner-label">Door or gate code
+                    <input autoComplete="off" maxLength={FIELD_LIMITS.gateCode} value={gateCode} onChange={e => setGateCode(e.target.value)} />
+                  </label>
+                  <label className="owner-label">Entry and parking
+                    <input maxLength={FIELD_LIMITS.accessNotes} value={accessNotes} onChange={e => setAccessNotes(e.target.value)} />
+                  </label>
+                </div>
+              </div>
+            </details>
 
-                  {!canInstantBook && instantEligibility.reasons.length > 0 && (
-                    <ul className="space-y-0.5 text-xs text-ink-muted pl-1">
-                      {instantEligibility.reasons.map((reason, idx) => (
-                        <li key={idx} className="flex items-start gap-1.5">
-                          <AlertCircle className="w-3 h-3 mt-0.5 shrink-0 text-warning" aria-hidden="true" />
-                          <span>{reason}</span>
-                        </li>
+            <div className="grid grid-cols-[minmax(0,1.24fr)_minmax(0,1fr)] gap-2.5">
+              <label className="owner-label">Cleaning date
+                <input type="date" required min={localTime().isoDate} aria-label="Cleaning date"
+                  value={scheduledDate} onChange={e => setScheduledDate(e.target.value)} />
+              </label>
+              <label className="owner-label">Price per visit ($)
+                <input type="number" min={30} max={5000} required aria-label="Price per cleaning"
+                  value={postedPrice} onChange={e => setPostedPrice(e.target.value)} />
+              </label>
+            </div>
+            {anotherVisit && <p role="status" className="text-xs text-warning mt-2">A cleaning is already scheduled here on this date.</p>}
+            <div className="my-3 rounded-xl bg-accent-soft/65 px-3 py-2.5 text-xs text-ink-secondary space-y-1">
+              <div className="flex flex-wrap items-center justify-between gap-1">
+                <strong className="font-semibold text-ink">Estimate ${guide.low}–${guide.high} · ~{guide.duration}</strong>
+                {guide.price !== price && (
+                  <button type="button" onClick={() => { setDirty(true); setPostedPrice(String(guide.price)); }}
+                    className="font-semibold text-accent-hover hover:underline cursor-pointer">Use ${guide.price}</button>
+                )}
+              </div>
+              <div>{guide.source}</div>
+              {price > 0 && price < guide.low && (
+                <p className="font-medium text-warning">A lower offer may get fewer replies.</p>
+              )}
+            </div>
+
+            <details className="owner-fold">
+              <summary>
+                <CalendarDays className="size-4 shrink-0 text-ink-muted" aria-hidden="true" />
+                <span>{timeLabel} · {repeatLabel}
+                  <span className="block text-xs font-medium text-ink-secondary mt-0.5">{CLEAN_TYPE_LABELS[cleanType]} · {URGENCY_LABELS[urgency]} · {SCHEDULING_FLEXIBILITY_LABELS[flexibility]}</span>
+                </span>
+              </summary>
+              <div className="grid grid-cols-2 gap-3 pt-3 pb-4">
+                <label className="owner-label">Earliest start
+                  <input type="time" required aria-label="Earliest cleaning start" value={timeStart} onChange={e => setTimeStart(e.target.value)} />
+                </label>
+                <label className="owner-label">Finish by
+                  <input type="time" required aria-label="Finish by" value={timeEnd} onChange={e => setTimeEnd(e.target.value)} />
+                </label>
+                <label className="owner-label">Service
+                  <select value={cleanType} onChange={e => setCleanType(e.target.value as CleanType)}>
+                    {Object.entries(CLEAN_TYPE_LABELS).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+                  </select>
+                </label>
+                <label className="owner-label">Repeat
+                  <select aria-label="Repeat cleaning" value={recurrence} onChange={e => setRecurrence(e.target.value as JobRecurrence)}>
+                    {Object.entries(JOB_RECURRENCE_LABELS).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+                  </select>
+                </label>
+                <label className="owner-label">Timing
+                  <select value={urgency} onChange={e => setUrgency(e.target.value as JobUrgency)}>
+                    {Object.entries(URGENCY_LABELS).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+                  </select>
+                </label>
+                <label className="owner-label">Flexibility
+                  <select value={flexibility} onChange={e => setFlexibility(e.target.value as SchedulingFlexibility)}>
+                    {Object.entries(SCHEDULING_FLEXIBILITY_LABELS).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+                  </select>
+                </label>
+              </div>
+            </details>
+            {tooShort && <p className="text-xs text-warning pb-2">This window is shorter than the estimated solo cleaning time.</p>}
+            {recurrence !== 'one_time' && <p className="text-xs text-ink-secondary pb-2">This posts the first visit. Post the next one from Active Schedule.</p>}
+
+            <details className="owner-fold">
+              <summary>
+                <NotebookPen aria-hidden="true" className="size-4 text-ink-muted" />
+                {notes || guestCheckoutNote || photos.length ? 'Review notes and photos' : 'Add notes and photos'}
+              </summary>
+              <div className="space-y-3 pb-4">
+                <p className="text-xs text-ink-secondary">Cleaners can see these details before booking. Keep addresses and codes in private access.</p>
+                {cleanType === 'turnover' && (
+                  <label className="owner-label">Checkout and next check-in
+                    <input maxLength={FIELD_LIMITS.guestCheckoutNote} value={guestCheckoutNote} onChange={e => setGuestCheckoutNote(e.target.value)} />
+                  </label>
+                )}
+                <label className="owner-label">Cleaning instructions
+                  <textarea rows={2} maxLength={FIELD_LIMITS.notes} value={notes} onChange={e => setNotes(e.target.value)} placeholder="Pets, linens, supplies or special requests" />
+                </label>
+                <RoomPhotoAttachmentEditor photos={photos} onChange={next => { setPhotos(next); setDirty(true); }} disabled={submitting} />
+              </div>
+            </details>
+
+            <div className="border-t border-line py-2">
+              {!direct && (
+                <label className="flex items-center gap-2.5 min-h-9 text-sm cursor-pointer">
+                  <input type="checkbox" className="accent-accent size-4" checked={allowBids} onChange={e => setAllowBids(e.target.checked)} />
+                  Accept custom quotes
+                </label>
+              )}
+              <label className="flex items-center gap-2.5 min-h-9 text-sm cursor-pointer">
+                <input type="checkbox" className="accent-accent size-4" checked={direct} onChange={e => setPrivateRequest(e.target.checked)} />
+                {direct ? 'Private request by email only' : 'Invite one cleaner by email instead'}
+                <Mail className="size-4 text-ink-muted shrink-0" aria-hidden="true" />
+              </label>
+              {direct && (
+                <div className="space-y-2 pb-2 mt-1">
+                  <label className="owner-label">Choose a cleaner
+                    <select aria-label="Assign to Specific Cleaner" required value={invitedCleanerId}
+                      onChange={e => { setInvitedCleanerId(e.target.value); setPreferInstantBook(false); }}>
+                      <option value="">{cleaners.length ? 'Select a cleaner' : 'No active cleaners yet'}</option>
+                      {cleaners.map(c => <option key={c.uid} value={c.uid}>{c.displayName} · {c.homeTown} · {CLEANER_BOOKING_MODE_LABELS[c.bookingMode || 'manual']}</option>)}
+                    </select>
+                  </label>
+                  <p className="text-xs text-ink-muted">Uncheck to post to the job board. Email preferences apply. No SMS.</p>
+                  {selectedCleaner && instantEligibility && (
+                    <div className="text-sm text-ink-secondary space-y-2">
+                      {canInstantBook && instantEligibility.bookingMode === 'both' && (
+                        <label className="flex items-center gap-2 cursor-pointer">
+                          <input type="checkbox" className="size-4 accent-accent" checked={preferInstantBook} onChange={e => setPreferInstantBook(e.target.checked)} />
+                          Confirm instantly instead of waiting for a reply
+                        </label>
+                      )}
+                      <p role="status" className="flex items-start gap-2">
+                        {willUseInstantBook ? <CheckCircle2 className="size-4 text-success shrink-0" aria-hidden="true" /> : <Clock className="size-4 shrink-0" aria-hidden="true" />}
+                        {checkingSlots ? 'Checking availability…' : willUseInstantBook ? 'Booking confirms immediately and shares private access.' : 'This cleaner has 24 hours to accept.'}
+                      </p>
+                      {!checkingSlots && !canInstantBook && instantEligibility.reasons.map(reason => (
+                        <p key={reason} className="text-xs flex items-start gap-1.5"><AlertCircle className="size-3.5 text-warning shrink-0" aria-hidden="true" />{reason}</p>
                       ))}
-                    </ul>
-                  )}
-
-                  {canInstantBook && instantEligibility.bookingMode === 'both' && (
-                    <div className="flex flex-wrap items-center gap-2 pt-1">
-                      <button
-                        type="button"
-                        onClick={() => setPreferInstantBook(true)}
-                        className={`px-2.5 py-1 text-xs font-semibold rounded-xl border cursor-pointer ${
-                          preferInstantBook
-                            ? 'bg-cta text-cta-ink border-cta'
-                            : 'bg-surface-solid text-ink border-line'
-                        }`}
-                      >
-                        Instant book now
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setPreferInstantBook(false)}
-                        className={`px-2.5 py-1 text-xs font-semibold rounded-xl border cursor-pointer ${
-                          !preferInstantBook
-                            ? 'bg-cta text-cta-ink border-cta'
-                            : 'bg-surface-solid text-ink border-line'
-                        }`}
-                      >
-                        Send manual request instead
-                      </button>
                     </div>
                   )}
                 </div>
               )}
             </div>
-          )}
-
-          {orderedProperties.length > 0 && (
-            <div>
-              <label className="block text-xs font-semibold text-ink-secondary mb-1">
-                Saved property
-              </label>
-              <select
-                aria-label="Saved property"
-                value={selectedPropertyId}
-                onChange={(e) => handleSelectProperty(e.target.value)}
-                className="w-full px-3.5 py-2.5 text-base sm:text-sm bg-surface-subtle/80 border border-line-strong rounded-xl text-ink"
-              >
-                <option value="">Enter details manually</option>
-                {orderedProperties.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.name} — {p.town} ({p.beds} bd / {p.baths} ba)
-                  </option>
-                ))}
-              </select>
-            </div>
-          )}
-
-          <details key={selectedPropertyId} open={!selectedPropertyId || !streetAddress || !propertyName || !isValidTownValue(town)}
-            className="rounded-xl border border-line p-3 space-y-3">
-            <summary className="cursor-pointer text-sm font-semibold text-ink">
-              {selectedPropertyId ? propertyName+' · '+town+' · '+sqft+' sq ft · Edit' : 'Property details'}
-            </summary>
-          <div className="pt-1">
-            <h3 className="text-xs font-bold uppercase tracking-wider text-ink-muted">Property Details</h3>
-            <div className="mt-1 border-t border-line-soft" />
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <label className="block text-xs font-semibold text-ink-secondary mb-1">
-                Property nickname (shown on board)
-              </label>
-              <input
-                type="text"
-                required
-                maxLength={FIELD_LIMITS.propertyName}
-                value={propertyName}
-                onChange={(e) => setPropertyName(e.target.value)}
-                placeholder={isStr ? 'e.g. Harbor View Cottage' : 'e.g. Maple Street Home'}
-                className="w-full px-3.5 py-2.5 text-base sm:text-sm bg-surface-subtle border border-line-strong rounded-xl text-ink"
-              />
-            </div>
-
-            <div>
-              <label htmlFor="post-job-town" className="block text-xs font-semibold text-ink-secondary mb-1">
-                City
-              </label>
-              <TownInput
-                id="post-job-town"
-                required
-                value={town}
-                onChange={setTown}
-                extraLocations={properties.map((p) => p.town)}
-                inputClassName="w-full px-3.5 py-2.5 text-base sm:text-sm bg-surface-subtle border border-line-strong rounded-xl text-ink placeholder:text-ink-muted"
-              />
-            </div>
-          </div>
-
-          <div className="grid grid-cols-3 gap-4">
-            <div>
-              <label className="block text-xs font-semibold text-ink-secondary mb-1">Beds / Rooms</label>
-              <input
-                type="number"
-                min={0}
-                max={20}
-                value={beds}
-                onChange={(e) => setBeds(e.target.value)}
-                className="w-full px-3.5 py-2.5 text-base sm:text-sm font-mono tabular-nums bg-surface-subtle border border-line-strong rounded-xl text-ink"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-ink-secondary mb-1">Baths</label>
-              <input
-                type="number"
-                step="0.5"
-                min={0}
-                max={20}
-                value={baths}
-                onChange={(e) => setBaths(e.target.value)}
-                className="w-full px-3.5 py-2.5 text-base sm:text-sm font-mono tabular-nums bg-surface-subtle border border-line-strong rounded-xl text-ink"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-ink-secondary mb-1">Sq. ft.</label>
-              <input
-                type="number"
-                min={150}
-                max={30000}
-                value={sqft}
-                onChange={(e) => setSqft(e.target.value)}
-                className="w-full px-3.5 py-2.5 text-base sm:text-sm font-mono tabular-nums bg-surface-subtle border border-line-strong rounded-xl text-ink"
-              />
-            </div>
-          </div>
-
-          </details>
-          {/* ── Scheduling ── */}
-          <div className="pt-1">
-            <h3 className="text-xs font-bold uppercase tracking-wider text-ink-muted">Scheduling</h3>
-            <div className="mt-1 border-t border-line-soft" />
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            <div>
-              <label className="block text-xs font-semibold text-ink-secondary mb-1">Service category</label>
-              <select
-                value={cleanType}
-                onChange={(e) => setCleanType(e.target.value as CleanType)}
-                className="w-full px-3.5 py-2.5 text-base sm:text-sm bg-surface-subtle border border-line-strong rounded-xl text-ink"
-              >
-                <option value="standard">Residential cleaning</option>
-                <option value="turnover">Short-term rental turnover</option>
-                <option value="deep">Deep cleaning</option>
-                <option value="move_out">Move-in / move-out clean</option>
-                <option value="commercial">Commercial / office clean</option>
-              </select>
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-ink-secondary mb-1">Date</label>
-              <input
-                type="date"
-                required
-                min={todayIsoDate(0)}
-                aria-label="Cleaning date"
-                value={scheduledDate}
-                onChange={(e) => setScheduledDate(e.target.value)}
-                className="w-full px-3.5 py-2.5 text-base sm:text-sm font-mono tabular-nums bg-surface-subtle border border-line-strong rounded-xl text-ink"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-ink-secondary mb-1">
-                Timing / urgency
-              </label>
-              <select
-                value={urgency}
-                onChange={(e) => setUrgency(e.target.value as JobUrgency)}
-                className="w-full px-3.5 py-2.5 text-base sm:text-sm bg-surface-subtle border border-line-strong rounded-xl text-ink"
-              >
-                <option value="standard">Standard</option>
-                <option value="same_day">Same-Day Turnover</option>
-                <option value="rush">Urgent / Rush</option>
-              </select>
-            </div>
-          </div>
-
-          {/* ── Pricing ── */}
-          <div className="pt-1">
-            <h3 className="text-xs font-bold uppercase tracking-wider text-ink-muted">Pricing</h3>
-            <div className="mt-1 border-t border-line-soft" />
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <label className="block text-xs font-semibold text-ink-secondary mb-1">Time window</label>
-              <div className="flex items-center gap-2">
-                <input
-                  type="time"
-                  required
-                  aria-label="Earliest cleaning start"
-                  value={timeStart}
-                  onChange={(e) => setTimeStart(e.target.value)}
-                  className="flex-1 px-3 py-2.5 text-base sm:text-sm bg-surface-subtle border border-line-strong rounded-xl text-ink"
-                />
-                <span className="text-xs text-ink-muted shrink-0">to</span>
-                <input
-                  type="time"
-                  required
-                  aria-label="Finish by"
-                  value={timeEnd}
-                  onChange={(e) => setTimeEnd(e.target.value)}
-                  className="flex-1 px-3 py-2.5 text-base sm:text-sm bg-surface-subtle border border-line-strong rounded-xl text-ink"
-                />
-              </div>
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-ink-secondary mb-1">
-                Price per visit (USD)
-              </label>
-              <input
-                type="number"
-                min={30}
-                max={5000}
-                required
-                aria-label="Price per cleaning"
-                value={postedPrice}
-                onChange={(e) => setPostedPrice(e.target.value)}
-                className="w-full px-3.5 py-2.5 text-base sm:text-sm font-mono tabular-nums bg-surface-subtle border border-line-strong rounded-xl text-ink"
-              />
-              {(() => {
-                const suggested = suggestPropertyRateUsd(Number(beds) || 0, Number(baths) || 0, Number(sqft) || 0, cleanType);
-                const price = Number(postedPrice) || 0;
-                if (price > 0 && price < suggested * 0.75) {
-                  return (
-                    <p className="mt-1.5 text-xs text-warning font-medium flex items-center gap-1">
-                      <AlertCircle className="w-3.5 h-3.5 shrink-0" />
-                      This is below the estimated market rate of ${suggested} for this property. Low prices may get fewer applicants.
-                    </p>
-                  );
-                }
-                return null;
-              })()}
-            </div>
-          </div>
-
-          {/* Recurrence & Scheduling Flexibility */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <label className="block text-xs font-semibold text-ink-secondary mb-1">
-                Recurrence
-              </label>
-              <select
-                aria-label="Repeat cleaning"
-                value={recurrence}
-                onChange={(e) => setRecurrence(e.target.value as JobRecurrence)}
-                className="w-full px-3.5 py-2.5 text-base sm:text-sm bg-surface-subtle border border-line-strong rounded-xl text-ink"
-              >
-                {(Object.keys(JOB_RECURRENCE_LABELS) as JobRecurrence[]).map((r) => (
-                  <option key={r} value={r}>
-                    {JOB_RECURRENCE_LABELS[r]}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-ink-secondary mb-1">
-                Scheduling flexibility
-              </label>
-              <select
-                value={flexibility}
-                onChange={(e) => setFlexibility(e.target.value as SchedulingFlexibility)}
-                className="w-full px-3.5 py-2.5 text-base sm:text-sm bg-surface-subtle border border-line-strong rounded-xl text-ink"
-              >
-                {(Object.keys(SCHEDULING_FLEXIBILITY_LABELS) as SchedulingFlexibility[]).map((f) => (
-                  <option key={f} value={f}>
-                    {SCHEDULING_FLEXIBILITY_LABELS[f]}
-                  </option>
-                ))}
-              </select>
-            </div>
-          </div>
-
-          {recurrence !== 'one_time' && (
-            <div className="flex items-start gap-2 text-xs text-ink-secondary bg-surface-subtle/75 border border-line rounded-xl px-3.5 py-2.5">
-              <Repeat className="w-3.5 h-3.5 text-accent mt-0.5 shrink-0" aria-hidden="true" />
-              <span>
-                Saves a <strong className="text-ink">{JOB_RECURRENCE_LABELS[recurrence]}</strong>{' '}
-                recurring service plan and creates <strong className="text-ink">Occurrence #1</strong>{' '}
-                as its own individual appointment (use Active Schedule to post each next visit).
-              </span>
-            </div>
-          )}
-
-          {bookingPath === 'open_job' && (
-            <label className="flex items-center gap-2.5 text-sm text-ink cursor-pointer">
-              <input
-                type="checkbox"
-                checked={allowBids}
-                onChange={(e) => setAllowBids(e.target.checked)}
-                className="rounded border-line-strong accent-accent"
-              />
-              <span>Allow solo cleaners to submit custom quotes</span>
-            </label>
-          )}
-
-          <div>
-            <label className="block text-xs font-semibold text-ink-secondary mb-1">
-              Scope &amp; cleaning instructions
-            </label>
-            <textarea
-              rows={2}
-              maxLength={FIELD_LIMITS.notes}
-              value={notes}
-              onChange={(e) => setNotes(e.target.value)}
-              placeholder="Describe the scope, pets, linens, or supplies. Never put your street address or gate code here."
-              className="w-full px-3.5 py-2.5 text-base sm:text-sm bg-surface-subtle border border-line-strong rounded-xl text-ink resize-none"
-            />
-          </div>
-
-          <RoomPhotoAttachmentEditor
-            photos={photos}
-            onChange={setPhotos}
-            disabled={submitting}
-          />
-
-          {/* ── Access & Notes ── */}
-          <div className="pt-1">
-            <h3 className="text-xs font-bold uppercase tracking-wider text-ink-muted">Access &amp; Notes</h3>
-            <div className="mt-1 border-t border-line-soft" />
-          </div>
-
-          {/* Isolated Private Access Block */}
-          <div className="bg-accent-soft/65 backdrop-blur-sm border border-accent-line rounded-2xl p-4 space-y-3">
+          </fieldset>
+          <footer className="owner-footer shrink-0 border-t border-line bg-surface-solid">
+            {formError && <p role="alert" className="text-xs text-danger font-medium mb-2">{formError}</p>}
             <div className="flex items-center justify-between gap-2">
-              <p className="text-xs font-semibold text-ink inline-flex items-center gap-1.5">
-                <Lock className="w-3.5 h-3.5 text-accent" aria-hidden="true" />
-                Private Address &amp; Entry Code (Hidden Until Confirmed)
-              </p>
-              <span className="text-xs font-medium text-accent">
-                {willUseInstantBook
-                  ? 'Unlocks on instant confirmation'
-                  : 'Unlocked only after cleaner accepts'}
-              </span>
+              <button type="button" disabled={submitting} className="owner-button" onClick={saveDraft}>Save draft</button>
+              <button type="submit" className="owner-button primary"
+                disabled={submitting || (direct && (!selectedCleaner || checkingSlots))}>
+                {submitting ? 'Saving…' : !direct ? 'Post to job board' : checkingSlots ? 'Checking…' : willUseInstantBook ? 'Book instantly' : 'Send request'}
+              </button>
             </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div>
-                <label className="block text-xs font-medium text-ink-secondary mb-1">
-                  Street address *
-                </label>
-                <input
-                  type="text"
-                  required
-                  maxLength={FIELD_LIMITS.streetAddress}
-                  value={streetAddress}
-                  onChange={(e) => setStreetAddress(e.target.value)}
-                  placeholder="48 Harbor View Rd, Portland, ME"
-                  className="w-full px-3.5 py-2 text-base sm:text-sm bg-surface-solid border border-line-strong rounded-xl text-ink"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-medium text-ink-secondary mb-1">
-                  Gate / keypad / door code
-                </label>
-                <input
-                  type="text"
-                  maxLength={FIELD_LIMITS.gateCode}
-                  value={gateCode}
-                  onChange={(e) => setGateCode(e.target.value)}
-                  placeholder="Keypad #4819"
-                  className="w-full px-3.5 py-2 text-base sm:text-sm font-mono bg-surface-solid border border-line-strong rounded-xl text-ink"
-                />
-              </div>
-            </div>
-
-            <div>
-              <label className="block text-xs font-medium text-ink-secondary mb-1">
-                Entry, parking &amp; supply instructions
-              </label>
-              <input
-                type="text"
-                maxLength={FIELD_LIMITS.accessNotes}
-                value={accessNotes}
-                onChange={(e) => setAccessNotes(e.target.value)}
-                placeholder="Side mudroom door, park in driveway"
-                className="w-full px-3.5 py-2 text-base sm:text-sm bg-surface-solid border border-line-strong rounded-xl text-ink"
-              />
-            </div>
-
-            {cleanType === 'turnover' && (
-              <div>
-                <label className="block text-xs font-medium text-ink-secondary mb-1">
-                  Guest checkout &amp; next check-in note (optional)
-                </label>
-                <input
-                  type="text"
-                  maxLength={FIELD_LIMITS.guestCheckoutNote}
-                  value={guestCheckoutNote}
-                  onChange={(e) => setGuestCheckoutNote(e.target.value)}
-                  placeholder="Guest checks out 10:00 AM · Next check-in 4:00 PM"
-                  className="w-full px-3.5 py-2 text-base sm:text-sm bg-surface-solid border border-line-strong rounded-xl text-ink"
-                />
-              </div>
-            )}
-          </div>
-
-          <div className="sticky bottom-0 -mx-5 sm:-mx-6 px-5 sm:px-6 py-4 bg-surface-solid border-t border-line-soft flex flex-wrap items-center justify-end gap-3">
-          {formError && (
-            <p role="alert" className="w-full text-xs font-medium text-danger bg-danger-soft border border-danger-line rounded-xl px-3.5 py-2.5">
-              {formError}
-            </p>
-          )}
-
-            <button
-              type="button"
-              disabled={submitting}
-              onClick={saveDraft}
-              className="px-4 py-2.5 text-sm font-semibold text-ink-secondary hover:text-ink hover:bg-surface-muted rounded-full transition-colors cursor-pointer"
-            >
-              Save draft
-            </button>
-            <button
-              type="submit"
-              disabled={submitting || (bookingPath === 'direct_cleaner' && !selectedCleaner)}
-              className="px-5 py-2.5 text-sm font-semibold text-cta-ink bg-cta rounded-full hover:bg-cta-hover active:scale-[0.98] disabled:opacity-50 transition-all shadow-sm cursor-pointer inline-flex items-center gap-1.5"
-            >
-              {willUseInstantBook && <Zap className="w-3.5 h-3.5" aria-hidden="true" />}
-              <span>
-                {submitting
-                  ? 'Processing...'
-                  : bookingPath === 'open_job'
-                    ? 'Post to job board'
-                    : willUseInstantBook
-                      ? `Instant book ${selectedCleaner?.displayName.split(' ')[0]}`
-                      : `Send booking request to ${selectedCleaner?.displayName.split(' ')[0] || 'Cleaner'}`}
-              </span>
-            </button>
-          </div>
+          </footer>
         </form>
       </div>
     </div>

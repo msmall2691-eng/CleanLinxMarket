@@ -31,7 +31,7 @@ export function fitsWindow(
     })
   );
 }
-export function leadFit(c: CleanerProfile, j: Job) {
+export function leadFit(c: CleanerProfile, j: Job, scheduled: Job[] = []) {
   const day = getDayKeyFromIsoDate(j.scheduledDate);
   const { covered } = isTownInCleanerServiceArea(c, j.town);
   const hourly =
@@ -43,7 +43,11 @@ export function leadFit(c: CleanerProfile, j: Job) {
       dayAvailable: !c.blockedDates?.includes(j.scheduledDate),
       weeklyHours: c.availability?.[day] || 'Off',
       travelBufferMinutes: 0,
-      busyIntervals: [],
+      busyIntervals: scheduled.flatMap(other => {
+        if (other.id === j.id || other.scheduledDate !== j.scheduledDate) return [];
+        const window = parseTimeWindowStrict(other.timeWindow);
+        return window ? [{startMinute: window.startMinutes, endMinute: window.endMinutes, slotType: 'appointment'}] : [];
+      }),
     });
   const local =
     covered &&
@@ -51,6 +55,7 @@ export function leadFit(c: CleanerProfile, j: Job) {
       c.servicesOffered.includes(mapCleanTypeToServiceKey(j.cleanType)));
   return {
     local,
+    available: Boolean(available),
     score: Number(local) * 4 + Number(!!available) * 2 + Number(hourly >= c.hourlyGuide),
     hourly,
   };

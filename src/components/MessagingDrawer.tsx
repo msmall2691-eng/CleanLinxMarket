@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   collection,
-  limit,
+  limitToLast,
   onSnapshot,
   orderBy,
   query,
@@ -212,7 +212,7 @@ export function MessagingDrawer({
     const q = query(
       collection(db, 'jobs', selectedJob.id, 'messages'),
       orderBy('createdAt', 'asc'),
-      limit(80)
+      limitToLast(80)
     );
     const unsub = onSnapshot(
       q,

@@ -1,11 +1,19 @@
+import { WorkspaceSkeleton } from './WorkspaceSkeleton';
+import { WorkspaceAlerts } from './workspace/WorkspaceAlerts';
+import { OwnerOverview } from './workspace/OwnerOverview';
+import { WorkspaceFrame, type Destination } from './workspace/WorkspaceFrame';
+import { JobSchedule } from './workspace/JobSchedule';
+import { rememberCleanerTown } from '../lib/cleanerPreview';
 import {QuickMarket} from './QuickMarket';
+import { parseTimeWindowStrict } from '../lib/slotReservation';
 import {leadFit} from '../lib/leadFit';
 import { RepeatVisits } from './host/RepeatVisits';
 import {ownerWorkflow, type OwnerWorkflow} from '../services/ownerWorkflow';
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import {
   collection,
   limit,
+  limitToLast,
   onSnapshot,
   orderBy,
   query,
@@ -21,9 +29,9 @@ import {
   type HostTab as WorkspaceHostTab,
 } from '../lib/workspaceRoutes';
 import {
+  Bell, CalendarSync, CalendarPlus, ClipboardList, Wallet, LayoutList,
   Briefcase,
   Calendar,
-  Camera,
   Check,
   ChevronDown,
   ChevronLeft,
@@ -33,7 +41,6 @@ import {
   Home,
   List,
   LogIn,
-  LogOut,
   Map as MapIcon,
   MessageSquare,
   Plus,
@@ -61,11 +68,9 @@ import {
   upsertUserCalendarRule,
 } from '../services/linxFirestore';
 import {
-  CLEAN_TYPE_LABELS,
   CLEANER_BOOKING_MODE_LABELS,
   CLEANER_SERVICE_OPTIONS,
   FIELD_LIMITS,
-  JOB_STATUS_LABELS,
   NEW_ENGLAND_STATES,
   STATE_DEFAULT_LOCATION,
   URGENCY_LABELS,
@@ -104,15 +109,8 @@ import {
   isTimestampExpired,
 } from '../lib/slotReservation';
 import { computeCleanerRatingSummary, groupReviewsByCleaner } from '../lib/reviews';
-import { JobDetailPanel } from './JobDetailPanel';
-import { PostJobModal, type PostJobInput } from './PostJobModal';
-import { CleanerProfileView } from './CleanerProfileView';
-import {
-  PropertiesCalendarView,
-  type AutoScheduleCustomizePreset,
-} from './PropertiesCalendarView';
-import { LedgerView } from './LedgerView';
-import { AdminOperationsModal } from './AdminOperationsModal';
+import type { PostJobInput } from './PostJobModal';
+import type { AutoScheduleCustomizePreset } from './PropertiesCalendarView';
 import { confirmCheckoutSession, fetchPlatformStatus } from '../services/linxSaaS';
 import { SafeImage } from './SafeImage';
 import { RADIUS_OPTIONS_MILES, SouthernMaineMap } from './SouthernMaineMap';
@@ -144,7 +142,7 @@ import {
   CleanerCockpitBento,
   HostCockpitBento,
 } from './CockpitBentoStrip';
-import { JobHouseThumb } from './cleaner/JobHouseThumb';
+import { JobList } from './workspace/JobList';
 import { OpenJobRow } from './cleaner/OpenJobRow';
 import { UpcomingJobsCard } from './cleaner/UpcomingJobsCard';
 import {
@@ -159,7 +157,6 @@ import { InstantQuoteCalculatorWidget } from './InstantQuoteCalculatorWidget';
 import { ThemeCustomizer } from './ThemeCustomizer';
 import { NewEnglandTownOptions } from './NewEnglandTownOptions';
 import { CommittedTownInput } from './TownInput';
-import { GoogleCalendarModal } from './GoogleCalendarModal';
 import {
   GoogleCalendarAuthError,
   detectTurnoversFromGoogleEvents,
@@ -168,7 +165,7 @@ import {
   saveGoogleCalendarSyncRules,
   type GoogleCalendarSyncRule,
 } from '../lib/googleCalendar';
-import { AirbnbIcalSyncModal, type IcalSyncRuleConfig } from './AirbnbIcalSyncModal';
+import type { IcalSyncRuleConfig } from './AirbnbIcalSyncModal';
 import { MessagingDrawer } from './MessagingDrawer';
 import {
   canUserMessageJob,
@@ -186,11 +183,17 @@ import { pickPropertyForFirstClean } from '../lib/firstClean';
 import { HostSetupScreen } from './onboarding/HostSetupScreen';
 import { CleanerSetupScreen } from './onboarding/CleanerSetupScreen';
 import { SetupStrip, type SetupStripStep } from './onboarding/SetupStrip';
-import { CleanerAreaMap } from './AreaMap';
-import { LinxMark } from './brand/LinxMark';
-import { LinxBuddy } from './brand/LinxBuddy';
 import { QuickAskBar, isMacLike } from './QuickAskBar';
 import type { QuickAskAction, QuickAskContext } from '../lib/quickAsk';
+
+// Charts, job details and account-specific tools load only on the views that use them.
+const LedgerView = lazy(() => import('./LedgerView').then(m => ({default:m.LedgerView})));
+const CleanerProfileView = lazy(() => import('./CleanerProfileView').then(m => ({default:m.CleanerProfileView})));
+const PropertiesCalendarView = lazy(() => import('./PropertiesCalendarView').then(m => ({default:m.PropertiesCalendarView})));
+const JobDetailPanel = lazy(() => import('./JobDetailPanel').then(m => ({default:m.JobDetailPanel})));
+const PostJobModal = lazy(() => import('./PostJobModal').then(m => ({default:m.PostJobModal})));
+const AirbnbIcalSyncModal = lazy(() => import('./AirbnbIcalSyncModal').then(m => ({default:m.AirbnbIcalSyncModal})));
+const GoogleCalendarModal = lazy(() => import('./GoogleCalendarModal').then(m => ({default:m.GoogleCalendarModal})));
 
 export type WorkspacePersona = 'str_host' | 'residential' | 'cleaner';
 export type WorkspaceLaunchAction =
@@ -361,15 +364,6 @@ export function WorkspaceShell({
   );
   const setHostTab = useCallback((tab: HostTab) => goToTabPath(hostTabPath(tab)), [goToTabPath]);
 
-  // Give the sticky header the landing page's scroll shadow and slimmer height.
-  const [headerScrolled, setHeaderScrolled] = useState(false);
-  useEffect(() => {
-    const onScroll = () => setHeaderScrolled(window.scrollY > 12);
-    onScroll();
-    window.addEventListener('scroll', onScroll, { passive: true });
-    return () => window.removeEventListener('scroll', onScroll);
-  }, []);
-
   // Firestore synced datasets (used when signed in)
   const [fsOpenJobs, setFsOpenJobs] = useState<Job[]>([]);
   const [fsHostJobs, setFsHostJobs] = useState<Job[]>([]);
@@ -378,7 +372,11 @@ export function WorkspaceShell({
   const [fsProperties, setFsProperties] = useState<Property[]>([]);
   const [firestoreCleaners, setFirestoreCleaners] = useState<CleanerProfile[]>([]);
   const [fsReviews, setFsReviews] = useState<CleanerReview[]>([]);
+  const [dataError, setDataError] = useState(false);
   const [loadingData, setLoadingData] = useState(true);
+  const [jobsReady, setJobsReady] = useState(false);
+  const [linkError, setLinkError] = useState('');
+  const [reviewsError, setReviewsError] = useState(false);
 
   // Selection & modals
   const [selectedJobId, setSelectedJobId] = useState<string | null>(null);
@@ -388,6 +386,7 @@ export function WorkspaceShell({
   const [postPreset, setPostPreset] = useState<{
     propertyId?: string;
     propertyName?: string;
+    recurrence?: Job['recurrence'];
     town?: string;
     beds?: number;
     baths?: number;
@@ -409,12 +408,15 @@ export function WorkspaceShell({
   const [stateFilter, setStateFilter] = useState<NewEnglandStateCode>('ALL');
   const [townFilter, setTownFilter] = useState<string>('All');
   const [cleanTypeFilter, setCleanTypeFilter] = useState<string>('all');
-  const [matchWeeklyHours, setMatchWeeklyHours] = useState<boolean>(true);
+  const [matchWeeklyHours, setMatchWeeklyHours] = useState(false);
   const [searchText, setSearchText] = useState<string>('');
+  const [hostSearch, setHostSearch] = useState('');
+  const [cleanerSearch, setCleanerSearch] = useState('');
+  const [favoritesOnly, setFavoritesOnly] = useState(false);
   const [hostStatusFilter, setHostStatusFilter] = useState<string>('active');
 
   const [boardDisplayMode, setBoardDisplayMode] = useState<'list' | 'map'>('list');
-  // On phones the filter selects fold away behind one "Filters" button.
+  // Keep the filters reachable from the same control on every screen.
   const [showBoardFilters, setShowBoardFilters] = useState(false);
   const [showCleanerFilters, setShowCleanerFilters] = useState(false);
   const [cleanerDirectoryMode, setCleanerDirectoryMode] = useState<'list' | 'map'>('list');
@@ -470,7 +472,7 @@ export function WorkspaceShell({
   });
   const [pendingJobIds, setPendingJobIds] = useState<Set<string>>(() => new Set());
 
-  // Interactive Bento Cockpit filters
+  // Date and weekday filters
   const [hostDateFilter, setHostDateFilter] = useState<string | null>(null);
   const [cleanerWeekdayFilter, setCleanerWeekdayFilter] = useState<DayKey | null>(null);
 
@@ -480,7 +482,6 @@ export function WorkspaceShell({
   const [activeToastSms, setActiveToastSms] = useState<SimulatedSmsNotification | null>(null);
   const [showSmsInbox, setShowSmsInbox] = useState<boolean>(false);
   const [isPlatformAdmin, setIsPlatformAdmin] = useState<boolean>(false);
-  const [showAdminModal, setShowAdminModal] = useState<boolean>(false);
 
   // Quick ask bar (header button or Ctrl/Cmd+K)
   const [showQuickAsk, setShowQuickAsk] = useState<boolean>(false);
@@ -677,7 +678,10 @@ export function WorkspaceShell({
     [uid]
   );
 
-  const openJobs = useMemo(() => fsOpenJobs, [fsOpenJobs]);
+  const openJobs = useMemo(() => {
+    const today = todayIsoDate();
+    return fsOpenJobs.filter(job => job.scheduledDate >= today && (!job.invitedCleanerId || job.invitedCleanerId === uid));
+  }, [fsOpenJobs, uid]);
   const hostJobs = useMemo(() => fsHostJobs, [fsHostJobs]);
   const assignedJobs = useMemo(() => fsAssignedJobs, [fsAssignedJobs]);
   const invitedJobs = useMemo(
@@ -708,27 +712,29 @@ export function WorkspaceShell({
   useEffect(() => {
     if (!authReady || !uid) return;
     setLoadingData(true);
-    loadStaticCollections().finally(() => setLoadingData(false));
+    let active = true;
+    setDataError(false);
+    loadStaticCollections().catch(() => { if (active) setDataError(true); })
+      .finally(() => { if (active) setLoadingData(false); });
 
     const openQuery = query(
       collection(db, 'jobs'),
       where('status', '==', 'open'),
-      limit(50)
+      where('scheduledDate', '>=', todayIsoDate()),
+      orderBy('scheduledDate', 'asc'),
+      limit(200)
     );
     const hostQuery = query(
       collection(db, 'jobs'),
-      where('hostId', '==', uid),
-      limit(50)
+      where('hostId', '==', uid)
     );
     const assignedQuery = query(
       collection(db, 'jobs'),
-      where('assignedCleanerId', '==', uid),
-      limit(50)
+      where('assignedCleanerId', '==', uid)
     );
     const invitedQuery = query(
       collection(db, 'jobs'),
-      where('invitedCleanerId', '==', uid),
-      limit(50)
+      where('invitedCleanerId', '==', uid)
     );
     const reviewsQuery = query(
       collection(db, 'reviews'),
@@ -736,10 +742,13 @@ export function WorkspaceShell({
       limit(100)
     );
 
+    const awaiting = new Set(isCleanerAccountRole(accountRole) ? ['assigned','invited','open'] : ['host']);
     const updatePendingFromSnap = (
       source: 'open' | 'host' | 'assigned' | 'invited',
       docs: Array<{ id: string; metadata: { hasPendingWrites: boolean } }>
     ) => {
+      awaiting.delete(source);
+      if (!awaiting.size) setJobsReady(true);
       const nextSourcePending = new Set<string>();
       for (const d of docs) {
         if (!d.metadata.hasPendingWrites) {
@@ -763,40 +772,49 @@ export function WorkspaceShell({
       });
     };
 
-    const unsubOpen = onSnapshot(
-      openQuery,
+    const isCleaner = isCleanerAccountRole(accountRole);
+    // Older installations can keep serving the feed while the date index is built.
+    const watchOpen = (indexed: boolean): (() => void) => onSnapshot(
+      indexed ? openQuery : query(collection(db, 'jobs'), where('status', '==', 'open')),
       (snap) => {
         updatePendingFromSnap('open', snap.docs);
         setFsOpenJobs(snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<Job, 'id'>) })));
       },
-      (err) => handleFirestoreError(err, OperationType.LIST, 'jobs(open)')
+      (err) => {
+        if (indexed && err.code === 'failed-precondition') {
+          unsubOpen = watchOpen(false);
+        } else {
+          setDataError(true);
+        }
+      }
     );
+    let unsubOpen = isCleaner ? watchOpen(true) : null;
 
-    const unsubHost = onSnapshot(
+    const unsubHost = isCleaner ? null : onSnapshot(
       hostQuery,
       (snap) => {
         updatePendingFromSnap('host', snap.docs);
         setFsHostJobs(snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<Job, 'id'>) })));
       },
-      (err) => handleFirestoreError(err, OperationType.LIST, 'jobs(host)')
+      () => setDataError(true)
     );
 
-    const unsubAssigned = onSnapshot(
+    const unsubAssigned = !isCleaner ? null : onSnapshot(
       assignedQuery,
       (snap) => {
         updatePendingFromSnap('assigned', snap.docs);
         setFsAssignedJobs(snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<Job, 'id'>) })));
       },
-      (err) => handleFirestoreError(err, OperationType.LIST, 'jobs(assigned)')
+      () => setDataError(true)
     );
 
-    const unsubInvited = onSnapshot(
+    const unsubInvited = !isCleaner ? null : onSnapshot(
       invitedQuery,
       (snap) => {
         updatePendingFromSnap('invited', snap.docs);
         setFsInvitedJobs(snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<Job, 'id'>) })));
       },
-      (err) => handleFirestoreError(err, OperationType.LIST, 'jobs(invited)')
+      () => setDataError(true)
     );
 
     const unsubReviews = onSnapshot(
@@ -806,14 +824,15 @@ export function WorkspaceShell({
           snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<CleanerReview, 'id'>) }))
         );
       },
-      (err) => handleFirestoreError(err, OperationType.LIST, 'reviews')
+      () => setReviewsError(true)
     );
 
     return () => {
-      unsubOpen();
-      unsubHost();
-      unsubAssigned();
-      unsubInvited();
+      active = false;
+      unsubOpen?.();
+      unsubHost?.();
+      unsubAssigned?.();
+      unsubInvited?.();
       unsubReviews();
     };
   }, [authReady, uid, accountRole]);
@@ -961,6 +980,31 @@ export function WorkspaceShell({
 
   const selectedJob = selectedJobId ? allKnownJobsMap.get(selectedJobId) || null : null;
 
+  // Resolve email links only against the signed-in account's live job feed.
+  const inspectUpdate = useCallback((job: Job) => {
+    setSelectedJobId(job.id);
+    if (activeView === 'cleaner') {
+      setCleanerTab(job.assignedCleanerId === uid || job.invitedCleanerId === uid ? 'my_jobs' : 'board');
+    } else {
+      setHostTab('jobs');
+      setHostStatusFilter('all');
+      setHostDateFilter(null);
+      setHostSearch('');
+    }
+    requestAnimationFrame(() => document.getElementById('linx-detail')?.scrollIntoView({block:'nearest'}));
+  }, [activeView, uid, setCleanerTab, setHostTab]);
+  useEffect(() => {
+    if (!jobsReady || loadingData || dataError) return;
+    const params = new URLSearchParams(location.search);
+    const id = params.get('job');
+    if (!id) return;
+    params.delete('job');
+    navigate({pathname:location.pathname, search:params.toString()}, {replace:true});
+    const job = allKnownJobsMap.get(id);
+    if (job) inspectUpdate(job);
+    else setLinkError('This job is no longer available to this account.');
+  }, [location.search, location.pathname, allKnownJobsMap, jobsReady, loadingData, dataError, inspectUpdate, navigate]);
+
   const authorizedMessageJobs = useMemo(
     () =>
       Array.from(allKnownJobsMap.values()).filter((j) =>
@@ -986,19 +1030,19 @@ export function WorkspaceShell({
 
   useEffect(() => {
     if (!authReady || !uid || !activeMessageJobIdsKey) {
-      if (!uid) {
-        setFsActiveMessagesByJobId({});
-      }
+      setFsActiveMessagesByJobId({});
       return;
     }
 
+    // Drop old cache entries so a thread that leaves the active group can subscribe on demand.
+    setFsActiveMessagesByJobId({});
     const ids = activeMessageJobIdsKey.split('|').filter(Boolean);
     const unsubs = ids.map((jobId) => {
       const path = `jobs/${jobId}/messages`;
       const q = query(
         collection(db, 'jobs', jobId, 'messages'),
         orderBy('createdAt', 'asc'),
-        limit(60)
+        limitToLast(60)
       );
       return onSnapshot(
         q,
@@ -1121,9 +1165,14 @@ export function WorkspaceShell({
 
   // Filtered cleaner open job board (honors New England state + city + weekly hours + distance radius)
   const [bestOnly,setBestOnly]=useState(false);
-  const fits = useMemo(() => new Map(openJobs.map(job => [
-    job.id, cleanerProfile ? leadFit(cleanerProfile, job).score : 0,
-  ])), [openJobs, cleanerProfile]);
+  const fits = useMemo(() => {
+    const busy = new Map<string, Job[]>();
+    assignedJobs.filter(job => ['hired', 'on_the_way', 'arrived'].includes(job.status))
+      .forEach(job => busy.set(job.scheduledDate, [...busy.get(job.scheduledDate) || [], job]));
+    return new Map(openJobs.map(job => [
+      job.id, cleanerProfile ? leadFit(cleanerProfile, job, busy.get(job.scheduledDate)) : undefined,
+    ]));
+  }, [openJobs, cleanerProfile, assignedJobs]);
   const filteredOpenJobs = useMemo(() => {
     return openJobs
       .filter((job) => {
@@ -1142,11 +1191,7 @@ export function WorkspaceShell({
           const dayKey = getDayKeyFromDate(job.scheduledDate);
           if (dayKey !== cleanerWeekdayFilter) return false;
         }
-        if (matchWeeklyHours && cleanerProfile?.availability) {
-          const dayKey = getDayKeyFromDate(job.scheduledDate);
-          const hours = (cleanerProfile.availability[dayKey] || '').trim().toLowerCase();
-          if (hours === 'off' || hours === '') return false;
-        }
+        if (matchWeeklyHours && !fits.get(job.id)?.available) return false;
         if (radiusMiles > 0 && cleanerOriginPoint) {
           const jobPoint = townLocations[job.town];
           if (jobPoint) {
@@ -1156,8 +1201,8 @@ export function WorkspaceShell({
         }
         return true;
       })
-      .filter(j=>!bestOnly || fits.get(j.id)===7)
-      .sort((a,b)=>(fits.get(b.id)||0)-(fits.get(a.id)||0)||a.scheduledDate.localeCompare(b.scheduledDate));
+      .filter(j=>!bestOnly || fits.get(j.id)?.score===7)
+      .sort((a,b)=>(fits.get(b.id)?.score||0)-(fits.get(a.id)?.score||0)||a.scheduledDate.localeCompare(b.scheduledDate));
   }, [
     openJobs,bestOnly,fits,
     stateFilter,
@@ -1174,58 +1219,6 @@ export function WorkspaceShell({
   ]);
 
   // Filtered solo cleaners for host directory (honors New England state + town + distance radius + min rating)
-  const filteredCleaners = useMemo(() => {
-    return allCleaners.filter((c) => {
-      if (stateFilter !== 'ALL') {
-        const homeMatches = getStateFromLocation(c.homeTown) === stateFilter;
-        const serviceMatches = c.serviceTowns.some(
-          (t) => getStateFromLocation(t) === stateFilter
-        );
-        if (!homeMatches && !serviceMatches) return false;
-      }
-      if (
-        townFilter !== 'All' &&
-        !c.serviceTowns.includes(townFilter) &&
-        c.homeTown !== townFilter
-      ) {
-        return false;
-      }
-      if (hostRadiusMiles > 0 && hostOriginPoint) {
-        const cleanerPt = townLocations[c.homeTown];
-        if (cleanerPt) {
-          const dist = computeMilesBetween(hostOriginPoint, cleanerPt, geometryLib);
-          if (dist !== null && dist > hostRadiusMiles) return false;
-        }
-      }
-      if (minRatingFilter > 0) {
-        const summary = ratingSummaryByCleaner[c.uid];
-        if (!summary || summary.reviewCount === 0 || summary.averageRating < minRatingFilter) {
-          return false;
-        }
-      }
-      if (insuredOnlyFilter && c.insuranceStatus !== 'verified') {
-        return false;
-      }
-      if (cleanerServiceFilter !== 'all') {
-        const offered = c.servicesOffered || [];
-        if (!offered.includes(cleanerServiceFilter)) return false;
-      }
-      return true;
-    });
-  }, [
-    allCleaners,
-    stateFilter,
-    townFilter,
-    hostRadiusMiles,
-    hostOriginPoint,
-    townLocations,
-    geometryLib,
-    minRatingFilter,
-    insuredOnlyFilter,
-    cleanerServiceFilter,
-    ratingSummaryByCleaner,
-  ]);
-
   const handleSelectStateFilter = useCallback(
     (nextState: NewEnglandStateCode, target: 'board' | 'cleaners') => {
       setStateFilter(nextState);
@@ -1260,25 +1253,36 @@ export function WorkspaceShell({
   );
 
   const filteredHostJobs = useMemo(() => {
+    const search = hostSearch.trim().toLowerCase();
     return hostJobsForCurrentMode
       .filter((j) => {
+        if (search && ![j.town, j.propertyName, j.assignedCleanerName, j.scheduledDate].some(value => value?.toLowerCase().includes(search))) return false;
         if (hostDateFilter && j.scheduledDate !== hostDateFilter) return false;
         return matchesHostStatusFilter(j.status, hostStatusFilter);
       })
-      .sort((a, b) => a.scheduledDate.localeCompare(b.scheduledDate));
-  }, [hostJobsForCurrentMode, hostStatusFilter, hostDateFilter]);
+      .sort((a, b) => (hostStatusFilter === 'done' ? -1 : 1) * a.scheduledDate.localeCompare(b.scheduledDate));
+  }, [hostJobsForCurrentMode, hostStatusFilter, hostDateFilter, hostSearch]);
 
   const myActiveCleanerJobs = useMemo(() => {
     const merged = new Map<string, Job>();
     for (const j of invitedJobs) merged.set(j.id, j);
     for (const j of assignedJobs) merged.set(j.id, j);
-    return Array.from(merged.values()).sort((a, b) => {
-      const aPending = a.status === 'pending_acceptance' || (a.status === 'open' && Boolean(a.selectedBidId));
-      const bPending = b.status === 'pending_acceptance' || (b.status === 'open' && Boolean(b.selectedBidId));
-      if (aPending !== bPending) return aPending ? -1 : 1;
-      return a.scheduledDate.localeCompare(b.scheduledDate);
-    });
+    const rank = (job: Job) => {
+      if (job.status === 'arrived' || job.status === 'on_the_way') return 0;
+      if (job.status === 'pending_acceptance' || job.selectedBidId && job.status === 'open') return 1;
+      if (job.status === 'hired') return 2;
+      return 3;
+    };
+    return Array.from(merged.values()).sort((a, b) => rank(a) - rank(b) ||
+      (rank(a) === 3 ? -1 : 1) * a.scheduledDate.localeCompare(b.scheduledDate) ||
+      (parseTimeWindowStrict(a.timeWindow)?.startMinutes ?? 1440) - (parseTimeWindowStrict(b.timeWindow)?.startMinutes ?? 1440));
   }, [assignedJobs, invitedJobs]);
+
+  const priorityVisit = myActiveCleanerJobs.find(job =>
+    ['arrived','on_the_way','pending_acceptance'].includes(job.status) ||
+    job.status === 'open' && job.invitedCleanerId === uid ||
+    job.status === 'hired' && job.scheduledDate === todayIsoDate()
+  );
 
   const completedCountForMe = useMemo(
     () => assignedJobs.filter((j) => j.status === 'paid' || j.status === 'completed').length,
@@ -1359,6 +1363,61 @@ export function WorkspaceShell({
     uid,
   ]);
 
+  const filteredCleaners = useMemo(() => {
+    const search = cleanerSearch.trim().toLowerCase();
+    return allCleaners.filter((c) => {
+      if (favoritesOnly && !starredCleanerIds.has(c.uid)) return false;
+      if (search && ![c.displayName, c.homeTown, ...c.serviceTowns].some(value => value?.toLowerCase().includes(search))) return false;
+      if (stateFilter !== 'ALL') {
+        const homeMatches = getStateFromLocation(c.homeTown) === stateFilter;
+        const serviceMatches = c.serviceTowns.some(
+          (t) => getStateFromLocation(t) === stateFilter
+        );
+        if (!homeMatches && !serviceMatches) return false;
+      }
+      if (
+        townFilter !== 'All' &&
+        !c.serviceTowns.includes(townFilter) &&
+        c.homeTown !== townFilter
+      ) {
+        return false;
+      }
+      if (hostRadiusMiles > 0 && hostOriginPoint) {
+        const cleanerPt = townLocations[c.homeTown];
+        if (cleanerPt) {
+          const dist = computeMilesBetween(hostOriginPoint, cleanerPt, geometryLib);
+          if (dist !== null && dist > hostRadiusMiles) return false;
+        }
+      }
+      if (minRatingFilter > 0) {
+        const summary = ratingSummaryByCleaner[c.uid];
+        if (!summary || summary.reviewCount === 0 || summary.averageRating < minRatingFilter) {
+          return false;
+        }
+      }
+      if (insuredOnlyFilter && c.insuranceStatus !== 'verified') {
+        return false;
+      }
+      if (cleanerServiceFilter !== 'all') {
+        const offered = c.servicesOffered || [];
+        if (!offered.includes(cleanerServiceFilter)) return false;
+      }
+      return true;
+    });
+  }, [
+    allCleaners, cleanerSearch, favoritesOnly, starredCleanerIds,
+    stateFilter,
+    townFilter,
+    hostRadiusMiles,
+    hostOriginPoint,
+    townLocations,
+    geometryLib,
+    minRatingFilter,
+    insuredOnlyFilter,
+    cleanerServiceFilter,
+    ratingSummaryByCleaner,
+  ]);
+
   const handleToggleFavoriteCleaner = useCallback(
     (cleanerUid: string) => {
       const isCurrentlyFav = starredCleanerIds.has(cleanerUid);
@@ -1396,7 +1455,7 @@ export function WorkspaceShell({
       notes: job.notes,
       invitedCleanerId: job.assignedCleanerId || '',
       access,
-      photos: (photos || []).map((p) => ({
+      photos: (photos || []).filter(photo => photo.photoRole !== 'completion_proof').map((p) => ({
         roomLabel: p.roomLabel,
         focusArea: p.focusArea,
         imageDataUrl: p.imageDataUrl,
@@ -1405,7 +1464,7 @@ export function WorkspaceShell({
     setShowPostModal(true);
   };
 
-  const handleQuickBookProperty = (prop: Property, date?:string, price?:number) => {
+  const handleQuickBookProperty = (prop: Property, date?:string, price?:number, routine?: Job) => {
     setPostPreset({
       propertyId: prop.id,
       propertyName: prop.name,
@@ -1421,6 +1480,7 @@ export function WorkspaceShell({
             : 'standard',
       postedPrice: price || prop.defaultPrice,
       scheduledDate: date || undefined,
+      ...(routine && { recurrence:'weekly' as const, timeWindow:routine.timeWindow, cleanType:routine.cleanType }),
       notes: '',
       invitedCleanerId: '',
       access: {
@@ -1486,6 +1546,7 @@ export function WorkspaceShell({
   const handlePostJobWithQuote = (quotePreset: {
     propertyId?: string;
     propertyName?: string;
+    recurrence?: Job['recurrence'];
     town?: string;
     beds: number;
     baths: number;
@@ -2018,7 +2079,7 @@ export function WorkspaceShell({
   };
 
   const onboardingStep = useMemo(() => {
-    if (!userAccount || loadingData) return null;
+    if (!userAccount || loadingData || dataError) return null;
     return getOnboardingStep({
       role: isCleanerAccountRole(accountRole) ? 'cleaner' : 'customer',
       propertyCount: properties.length,
@@ -2027,7 +2088,11 @@ export function WorkspaceShell({
       cleanerHasRate: Boolean(cleanerProfile?.hourlyGuide && cleanerProfile.hourlyGuide > 0),
       cleanerHasServiceTowns: Boolean(cleanerProfile?.serviceTowns?.length),
     });
-  }, [userAccount, loadingData, accountRole, properties.length, activeView, assignedJobs.length, hostJobs.length, cleanerProfile]);
+  }, [userAccount, loadingData, dataError, accountRole, properties.length, activeView, assignedJobs.length, hostJobs.length, cleanerProfile]);
+
+  useEffect(() => {
+    if (userAccount && !loadingData && onboardingStep !== 'cleaner_setup') rememberCleanerTown(null);
+  }, [userAccount, loadingData, onboardingStep]);
 
   // Getting-started steps. These render as a card inside the workspace (not a separate
   // screen) so every step's button can open the tab or pop-up it points at.
@@ -2080,6 +2145,7 @@ export function WorkspaceShell({
     }
   };
   const openHostJobs = () => {
+    setHostSearch('');
     setSelectedJobId(null);
     setHostDateFilter(null);
     setHostTab('jobs');
@@ -2147,7 +2213,7 @@ export function WorkspaceShell({
           id: 'pick',
           label: 'Pick',
           done: hostJobs.some((j) => Boolean(j.assignedCleanerId)),
-          hint: 'You get a text when a cleaner applies. Open the clean and tap Hire.',
+          hint: 'Open your job to review applicants and choose a cleaner.',
           actionLabel: 'See cleans',
           action: openHostJobs,
         },
@@ -2176,6 +2242,17 @@ export function WorkspaceShell({
   }, [allStepsDone, checklistHidden, hideChecklist]);
 
   // Rendered after every hook above so the setup screens never change the hook count.
+  if (dataError) {
+    return <div className="grid min-h-screen place-items-center p-5 bg-canvas">
+      <div role="alert" className="glass-panel rounded-2xl p-6 space-y-4">
+        <h1 className="text-xl font-semibold">Workspace unavailable</h1>
+        <p>We couldn’t load your saved details. Try again before adding anything.</p>
+        <button className="bg-cta text-cta-ink rounded-xl px-5 py-3" onClick={() => window.location.reload()}>Try again</button>
+        <button className="ml-4" onClick={onReturnHome}>Home</button>
+      </div>
+    </div>;
+  }
+  if (loadingData || !jobsReady) return <WorkspaceSkeleton />;
   if (onboardingStep === 'host_setup' && user && userAccount) {
     return (
       <HostSetupScreen
@@ -2193,7 +2270,7 @@ export function WorkspaceShell({
             setShowPostModal(false);
             setShowIcalSyncModal(false);
             if (sync && props.length) openIcalSyncModal(props[0]);
-          }).catch(() => setWorkflowError('Property saved. Refresh to load your property.'))
+          }).catch(() => setDataError(true))
             .finally(() => setLoadingData(false));
         }}
       />
@@ -2210,7 +2287,8 @@ export function WorkspaceShell({
         existsAlready={Boolean(cleanerProfile)}
         onSignOut={() => { void logout().then(() => onReturnHome()); }}
         onDone={() => {
-          refreshCleanerProfile();
+          setLoadingData(true);
+          void refreshCleanerProfile().catch(() => setDataError(true)).finally(() => setLoadingData(false));
         }}
       />
     );
@@ -2282,7 +2360,7 @@ export function WorkspaceShell({
       case 'view_cleaner': {
         const cleaner = allCleaners.find((c) => c.uid === action.cleanerId);
         if (cleaner) {
-          setSelectedViewerCleaner(cleaner);
+          directoryProfile(cleaner);
         } else {
           setHostTab('cleaners');
         }
@@ -2333,271 +2411,115 @@ export function WorkspaceShell({
     }
   };
 
+  const hostPage = (tab: HostTab) => () => {
+    setSelectedJobId(null);
+    setHostTab(tab);
+  };
+  const cleanerPage = (tab: CleanerTab) => () => {
+    setSelectedJobId(null);
+    setCleanerTab(tab);
+  };
+  const showHostJob = (jobId: string) => {
+    openHostJobs();
+    setHostStatusFilter('all');
+    setSelectedJobId(jobId);
+    requestAnimationFrame(() => document.getElementById('linx-job-list')?.scrollIntoView({block:'start'}));
+  };
+  const newJob = () => {
+    if (hostTab === 'jobs' && properties.length) {
+      setSelectedJobId(null);
+      const date = document.getElementById('quick-post-date');
+      date?.scrollIntoView({block:'center'});
+      date?.focus({preventScroll:true});
+    } else firstCleanAction();
+  };
+  const directoryProfile = (person: CleanerProfile) => {
+    clearDirectory();
+    setCleanerSearch(person.displayName);
+    setCleanerDirectoryMode('list');
+    hostPage('cleaners')();
+  };
+  function clearDirectory() {
+    setCleanerSearch('');
+    setFavoritesOnly(false);
+    setStateFilter('ALL');
+    setTownFilter('All');
+    setHostRadiusMiles(0);
+    setMinRatingFilter(0);
+    setInsuredOnlyFilter(false);
+    setCleanerServiceFilter('all');
+  }
+  function clearBoard() {
+    setBestOnly(false);
+    setMatchWeeklyHours(false);
+    setStateFilter('ALL');
+    setTownFilter('All');
+    setSearchText('');
+    setCleanTypeFilter('all');
+    setRadiusMiles(0);
+    setCleanerWeekdayFilter(null);
+  }
+  const items: Destination[] = activeView === 'host' ? [
+    {id:'jobs', label:'My jobs', icon:<ClipboardList />, badge:hostActiveCount, open:hostPage('jobs')},
+    {id:'properties', label:'Schedule & properties', compact:'Schedule', icon:<Calendar />, open:hostPage('properties')},
+    {id:'cleaners', label:'Cleaners', icon:<Users />, open:hostPage('cleaners')},
+    {id:'ledger', label:'Payments', icon:<Wallet />, open:hostPage('ledger')},
+  ] : [
+    {id:'board', label:'Find jobs', icon:<Search />, badge:filteredOpenJobs.length, open:cleanerPage('board')},
+    {id:'my_jobs', label:'My jobs', icon:<Briefcase />, badge:invitedJobs.length, open:cleanerPage('my_jobs')},
+    {id:'profile', label:'Profile & hours', compact:'Profile', icon:<User />, open:cleanerPage('profile')},
+    {id:'ledger', label:'Earnings', icon:<Wallet />, open:cleanerPage('ledger')},
+  ];
+  items.splice(2, 0, {id:'messages', label:'Messages', compact:'Chat', icon:<MessageSquare />,
+    badge:totalUnreadMessages, open:() => openMessagingDrawer(null)});
+  const tools: Destination[] = [];
+  if (isStrHost) tools.push({id:'sync', label:'Airbnb & iCal', icon:<CalendarSync />, open:() => openIcalSyncModal(null)});
+  tools.push({id:'google', label:'Google Calendar', icon:<CalendarPlus />, open:() => openGoogleCalendarModal(null)});
+  if (activeView === 'cleaner') tools.push({id:'screen', label:'Background check',icon:<ShieldCheck />, open:() => setShowBgCheckModal(true)});
+  tools.push({id:'notifications', label:'Alert settings', icon:<Bell />, open:handleOpenSmsInbox});
+  if (isPlatformAdmin) tools.push({id:'admin',label:'Admin dashboard',icon:<ShieldCheck />,open:() => navigate('/admin')});
+
   return (
-    <div className="min-h-screen bg-canvas text-ink flex flex-col">
-      {/* Modern No-Sidebar Floating Glass Top Bar */}
-      <header
-        className={`landing-header sticky top-0 z-30 bg-glass backdrop-blur-2xl border-b ${
-          headerScrolled
-            ? 'border-line shadow-[0_8px_24px_-18px_rgba(15,23,42,0.45)]'
-            : 'border-line-soft'
-        }`}
-      >
-        <div
-          className={`landing-header-inner max-w-[1320px] mx-auto px-4 sm:px-6 flex items-center justify-between gap-4 ${
-            headerScrolled ? 'h-14' : 'h-16'
-          }`}
-        >
-          {/* Left Zone: Brand Wordmark + Clean 2-Way Toggle (Only when account has both roles or previewing) */}
-          <div className="flex items-center gap-3 min-w-0 shrink-0">
-            <button
-              type="button"
-              onClick={onReturnHome}
-              aria-label="LINX home"
-              className="inline-flex items-center gap-2 hover:opacity-85 transition-opacity whitespace-nowrap shrink-0 cursor-pointer"
-            >
-              <LinxMark
-                className={`shadow-xs rounded-xl transition-[width,height] duration-200 motion-reduce:transition-none ${
-                  headerScrolled ? 'w-8 h-8' : 'w-9 h-9'
-                }`}
-              />
-              <span className="linx-wordmark hidden sm:inline text-xl font-semibold text-ink">
-                LINX
-              </span>
-            </button>
-            <span className="hidden sm:inline text-xs text-ink-muted/70 hover:text-accent transition-colors cursor-pointer select-none" onClick={onReturnHome}>
-              View site
-            </span>
-
-          </div>
-
-          {/* Center Zone: Floating Glass Pill Workspace Navigation (Desktop) */}
-          <nav
-            aria-label="Workspace navigation"
-            className="hidden lg:flex items-center gap-1 p-1 bg-surface-muted/80 backdrop-blur-md border border-line-soft rounded-full"
-          >
-            {activeView === 'cleaner' ? (
-              <>
-                <TopNavPill
-                  active={cleanerTab === 'board'}
-                  onClick={() => {
-                    setCleanerTab('board');
-                    setSelectedJobId(null);
-                  }}
-                  label="Open board"
-                  count={filteredOpenJobs.length}
-                />
-                <TopNavPill
-                  active={cleanerTab === 'my_jobs'}
-                  onClick={() => {
-                    setCleanerTab('my_jobs');
-                    setSelectedJobId(null);
-                  }}
-                  label="My jobs"
-                  count={myActiveCleanerJobs.length}
-                  dimmed={myActiveCleanerJobs.length === 0}
-                />
-                <TopNavPill
-                  active={cleanerTab === 'profile'}
-                  onClick={() => {
-                    setCleanerTab('profile');
-                    setSelectedJobId(null);
-                  }}
-                  label="Profile & hours"
-                />
-                <TopNavPill
-                  active={cleanerTab === 'ledger'}
-                  onClick={() => {
-                    setCleanerTab('ledger');
-                    setSelectedJobId(null);
-                  }}
-                  label="Earnings"
-                  dimmed={myActiveCleanerJobs.length === 0}
-                />
-              </>
-            ) : (
-              <>
-                <TopNavPill
-                  active={hostTab === 'jobs'}
-                  onClick={() => {
-                    setHostTab('jobs');
-                    setSelectedJobId(null);
-                  }}
-                  label="My Jobs"
-                  count={hostActiveCount}
-                />
-                <TopNavPill
-                  active={hostTab === 'properties'}
-                  onClick={() => {
-                    setHostTab('properties');
-                    setSelectedJobId(null);
-                  }}
-                  label="Schedule"
-                  count={properties.length}
-                />
-                <TopNavPill
-                  active={hostTab === 'cleaners'}
-                  onClick={() => {
-                    setHostTab('cleaners');
-                    setSelectedJobId(null);
-                  }}
-                  label="Cleaners"
-                  count={allCleaners.length}
-                />
-                <TopNavPill
-                  active={hostTab === 'ledger'}
-                  onClick={() => {
-                    setHostTab('ledger');
-                    setSelectedJobId(null);
-                  }}
-                  label="Payments"
-                  dimmed={hostActiveCount === 0}
-                />
-              </>
-            )}
-          </nav>
-
-          {/* Right Zone: Clean Utilities + Primary CTA + Account */}
-          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-            <button
-              type="button"
-              onClick={() => setShowQuickAsk(true)}
-              aria-haspopup="dialog"
-              aria-keyshortcuts="Control+K Meta+K"
-              aria-label="Quick ask: type where you want to go"
-              title={`Quick ask (${quickAskShortcutLabel})`}
-              className="inline-flex items-center justify-center gap-2 h-10 min-w-10 px-2.5 xl:pl-3 xl:pr-2 text-xs font-medium text-ink-muted bg-surface/85 backdrop-blur-md border border-line rounded-full hover:border-accent-line hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-            >
-              <Search className="w-3.5 h-3.5 text-accent" aria-hidden="true" />
-              <span className="hidden xl:inline">Ask LINX</span>
-              <kbd className="linx-kbd hidden xl:inline-flex" aria-hidden="true">
-                {quickAskShortcutLabel}
-              </kbd>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => openMessagingDrawer(null)}
-              title="In-app Job Messages"
-              aria-label={totalUnreadMessages > 0 ? `Chat ${totalUnreadMessages} unread messages` : 'Chat'}
-              className="inline-flex items-center justify-center gap-1.5 h-10 min-w-10 px-2.5 xl:px-3 text-xs font-semibold text-ink bg-surface/85 backdrop-blur-md border border-line rounded-full hover:border-accent-line transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-            >
-              <MessageSquare className="w-3.5 h-3.5 text-accent" aria-hidden="true" />
-              <span className="hidden xl:inline">Chat</span>
-              {totalUnreadMessages > 0 && (
-                <span className="font-mono tabular-nums text-warning font-bold">
-                  {totalUnreadMessages}
-                </span>
-              )}
-            </button>
-
-            {activeView === 'cleaner' && (
-              <button
-                type="button"
-                onClick={() => setShowBgCheckModal(true)}
-                aria-label={`Background check ${
-                  cleanerProfile?.backgroundCheckStatus === 'verified'
-                    ? 'Verified'
-                    : cleanerProfile?.backgroundCheckStatus === 'pending' ||
-                        bgCheckRecord?.status === 'pending'
-                      ? 'Pending'
-                      : 'Screening'
-                }`}
-                className={`inline-flex items-center justify-center gap-1.5 h-10 min-w-10 px-3 sm:px-3.5 text-xs font-semibold rounded-full active:scale-[0.98] transition-all whitespace-nowrap shrink-0 cursor-pointer ${
-                  cleanerProfile?.backgroundCheckStatus === 'verified'
-                    ? 'bg-success-soft border border-success-line text-success hover:border-success'
-                    : cleanerProfile?.backgroundCheckStatus === 'pending' ||
-                        bgCheckRecord?.status === 'pending'
-                      ? 'bg-warning-soft border border-warning-line text-warning hover:border-warning'
-                      : 'text-ink bg-surface/85 border border-line hover:border-accent-line'
-                }`}
-              >
-                <ShieldCheck className="w-3.5 h-3.5" aria-hidden="true" />
-                <span className="hidden sm:inline">
-                  {cleanerProfile?.backgroundCheckStatus === 'verified'
-                    ? 'Verified'
-                    : cleanerProfile?.backgroundCheckStatus === 'pending' ||
-                        bgCheckRecord?.status === 'pending'
-                      ? 'Pending'
-                      : 'Screening'}
-                </span>
-              </button>
-            )}
-
-            {activeView === 'host' && (
-              <button
-                type="button"
-                onClick={() => {
-                  if (properties.length) {
-                    openHostJobs();
-                    window.scrollTo({top:0});
-                  } else {
-                    setPostPreset(undefined);
-                    setShowPostModal(true);
-                  }
-                }}
-                aria-label="Post New Cleaning Job"
-                className="inline-flex items-center justify-center gap-1.5 h-10 w-10 sm:w-auto sm:h-auto sm:px-4 sm:py-2 text-xs font-semibold text-cta-ink bg-cta hover:bg-cta-hover rounded-full active:scale-[0.98] shadow-[0_2px_12px_-2px_rgba(37,99,235,0.4)] transition-all whitespace-nowrap shrink-0 cursor-pointer"
-              >
-                <Plus className="w-4 h-4 sm:w-3.5 sm:h-3.5" aria-hidden="true" />
-                <span className="hidden sm:inline">Post job</span>
-              </button>
-            )}
-
-              <div className="flex items-center gap-1.5 shrink-0">
-                {isPlatformAdmin && (
-                  <button
-                    type="button"
-                    onClick={() => navigate('/admin')}
-                    title="LINX SaaS Admin Dashboard"
-                    className="inline-flex items-center justify-center gap-1.5 h-10 min-w-10 px-3 text-xs font-semibold text-accent bg-accent-soft border border-accent-line rounded-full hover:bg-cta hover:text-cta-ink transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-                  >
-                    <ShieldCheck className="w-3.5 h-3.5" aria-hidden="true" />
-                    <span className="hidden sm:inline">Admin</span>
-                  </button>
-                )}
-                <button
-                  type="button"
-                  onClick={() => setShowAccountModal(true)}
-                  title={`${displayName} · Account Settings`}
-                  aria-label="Account settings"
-                  className="w-10 h-10 rounded-full bg-surface-solid border border-line hover:border-accent text-accent font-display font-bold text-xs flex items-center justify-center transition-colors cursor-pointer"
-                >
-                  {displayName.slice(0, 1).toUpperCase()}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => { void logout().then(() => onReturnHome()); }}
-                  title="Sign out"
-                  aria-label="Sign out"
-                  className="hidden sm:inline-flex items-center justify-center w-10 h-10 text-ink-secondary hover:text-danger rounded-full hover:bg-danger-soft cursor-pointer"
-                >
-                  <LogOut className="w-4 h-4" />
-                </button>
-              </div>
-          </div>
-        </div>
-      </header>
-
-
-      {/* Centered Full-Bleed Bento Workspace Canvas */}
-      <main className="flex-1 w-full max-w-[1320px] mx-auto px-4 sm:px-6 py-6 sm:py-8 pb-[calc(7.5rem+env(safe-area-inset-bottom))] lg:pb-12">
+    <div className="linx-app">
+      <WorkspaceFrame role={activeView === 'cleaner' ? 'cleaner' : isStrHost ? 'rental' : 'home'}
+        active={activeView === 'cleaner' ? cleanerTab : hostTab} name={displayName}
+        items={items} tools={tools} home={onReturnHome}
+        search={() => setShowQuickAsk(true)} shortcut={quickAskShortcutLabel}
+        settings={() => setShowAccountModal(true)} signOut={() => { void logout().then(() => onReturnHome()); }}
+        toolbar={<>
+          <WorkspaceAlerts uid={uid} cleaner={activeView === 'cleaner'} jobs={allKnownJobsMap}
+            inspect={inspectUpdate} preferences={handleOpenSmsInbox} />
+          {activeView === 'host' ?
+          <button type="button" onClick={newJob} aria-label="Post New Cleaning Job" className="ws-primary"><Plus /> Post job</button> :
+          cleanerTab === 'board' ?
+          <button type="button" className="ws-small" onClick={() => {
+            cleanerPage('profile')();
+            requestAnimationFrame(() => document.getElementById('linx-hours')?.scrollIntoView({block:'start'}));
+          }}>Edit hours</button> : null}
+        </>}>
+        {linkError && <p role="alert" className="mb-4">{linkError} <button type="button" className="text-accent" onClick={()=>setLinkError('')}>Dismiss</button></p>}
+        {reviewsError && <p role="status" className="mb-4 text-ink-muted">Reviews couldn’t load. Refresh to see recent ratings.</p>}
         {activeView === 'host' && (
-          <section aria-label="Owner shortcuts" className="mb-5 rounded-3xl border border-line bg-surface-solid p-4 space-y-3">
-            {hostTab==='jobs' && properties.length>0 && <QuickMarket properties={properties} jobs={hostJobs} cleaners={allCleaners} publish={handleTwoClickBook} advanced={handleQuickBookProperty} profile={setSelectedViewerCleaner}/>}
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              {(hostTab!=='jobs'||!properties.length) && <button type="button" onClick={() => { setPostPreset(undefined); setShowPostModal(true); }}
-                className="rounded-full bg-cta text-cta-ink px-5 py-3 text-sm font-bold w-full sm:w-auto">+ Post New Cleaning Job</button>}
-              {isStrHost && <button type="button" onClick={() => openIcalSyncModal(null)}
-                className="text-accent text-sm font-semibold py-2">{hostSyncedIcalCount ? 'Manage checkout sync' : 'Automate Airbnb cleanings with iCal'} →</button>}
-            </div>
-            <div className="grid grid-cols-3 gap-2 text-xs sm:text-sm font-semibold">
-              <button type="button" onClick={openHostJobs} className="rounded-xl bg-surface-muted py-3">My Jobs</button>
-              <button type="button" onClick={() => {setSelectedJobId(null); setHostTab('properties');}} className="rounded-xl bg-surface-muted py-3">Active Schedule {isStrHost && '(iCal)'}</button>
-              <button type="button" onClick={() => openMessagingDrawer(null)} className="rounded-xl bg-surface-muted py-3">Cleaner Chat {totalUnreadMessages > 0 && '('+totalUnreadMessages+')'}</button>
-            </div>
-            {hostTab === 'properties' && <button type="button" className="text-sm font-semibold text-accent py-2"
-              onClick={() => openGoogleCalendarModal(null,null)}>Share a schedule with Google Calendar →</button>}
+          <section aria-label="Owner shortcuts" className="ws-shortcuts">
+            {hostTab === 'jobs' && properties.length > 0 && <QuickMarket properties={properties} jobs={hostJobs} cleaners={allCleaners}
+              publish={async input => {
+                const id = await handleTwoClickBook(input);
+                openHostJobs();
+                return id;
+              }}
+              openJob={showHostJob} advanced={handleQuickBookProperty} profile={directoryProfile}/>}
+            {hostTab === 'jobs' && <OwnerOverview uid={uid} jobs={hostJobs} properties={properties} isRental={isStrHost}
+              reviewed={reviewByJobId} onOpen={showHostJob} onSchedule={hostPage('properties')} onLedger={hostPage('ledger')}
+              onRepeat={(job,date) => {
+                const property = properties.find(p => p.id === job.propertyId);
+                if (property) handleQuickBookProperty(property, date, job.agreedPrice || job.postedPrice, job);
+              }} />}
+            {hostTab === 'properties' &&
+              <JobSchedule jobs={hostJobs} open={showHostJob} chatJobs={authorizedMessageJobs} message={openMessagingDrawer}
+                create={date => {
+                  if (properties.length) handleQuickBookProperty(properties[0], date);
+                  else {setPostPreset({scheduledDate:date});setShowPostModal(true);}
+                }} />}
             {workflowError && <p role="alert" className="text-xs text-danger">{workflowError} <button onClick={() => setWorkflowVersion(v=>v+1)}>Retry</button></p>}
             {workflow.draft && <div className="flex items-center justify-between text-sm">
               <button className="font-semibold text-accent py-2" onClick={()=>{
@@ -2618,7 +2540,7 @@ export function WorkspaceShell({
             setHostStatusFilter('active');
             setSelectedJobId(id);
           }}/>}
-        {showSetupStrip && activeView === 'cleaner' && (
+        {showSetupStrip && activeView === 'cleaner' && cleanerTab === 'board' && (
           <div className="mb-6">
             <SetupStrip steps={setupSteps} onDismiss={hideChecklist} />
           </div>
@@ -2627,7 +2549,14 @@ export function WorkspaceShell({
         {activeView === 'cleaner' && cleanerTab === 'board' && (
           // Open jobs come first, then the cleaner's own schedule, then the overview tiles.
           <div className="flex flex-col gap-6">
-            <div className="order-last empty:hidden">
+            {priorityVisit && <button type="button" className="ws-priority" onClick={() => inspectUpdate(priorityVisit)}>
+              <Calendar aria-hidden="true" />
+              <span><strong>{priorityVisit.propertyName}</strong> · {formatReadableDate(priorityVisit.scheduledDate)} · {priorityVisit.timeWindow}</span>
+              <b>{priorityVisit.status === 'arrived' ? 'Continue cleaning' :
+                priorityVisit.status === 'on_the_way' ? 'Check in' :
+                priorityVisit.status === 'hired' ? 'View next stop' : 'Review request'} →</b>
+            </button>}
+            <details className="order-last ws-tools"><summary>Availability, insurance &amp; calendar</summary>
               <CleanerCockpitBento
                 netYtd={cleanerNetYtd}
                 matchingOpenCount={filteredOpenJobs.length}
@@ -2661,31 +2590,11 @@ export function WorkspaceShell({
                   setShowInsuranceModal(true);
                 }}
               />
-            </div>
+            </details>
 
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <h1 className="font-display text-2xl sm:text-3xl leading-tight font-semibold text-ink">
-                  Live Lead Feed
-                </h1>
-                {cleanerProfile && <label className="rounded-2xl bg-accent-soft p-3 text-sm cursor-pointer"><input type="checkbox" checked={bestOnly} onChange={e=>setBestOnly(e.target.checked)}/> Best matches only · {Array.from(fits.values()).filter(x=>x===7).length} fit your area, hours and estimated net rate (${cleanerProfile.hourlyGuide}/hr)</label>}
-
-                <div className="flex flex-wrap items-center gap-2.5">
-                  <label
-                    className={`inline-flex items-center gap-2 text-xs font-semibold rounded-full px-3.5 py-2 border cursor-pointer whitespace-nowrap transition-colors ${
-                      matchWeeklyHours
-                        ? 'bg-accent-soft border-accent text-ink'
-                        : 'glass-panel border-line text-ink-secondary hover:text-ink'
-                    }`}
-                  >
-                    <input
-                      type="checkbox"
-                      checked={matchWeeklyHours}
-                      onChange={(e) => setMatchWeeklyHours(e.target.checked)}
-                      className="accent-accent"
-                    />
-                    <span>Match my hours</span>
-                  </label>
-
+              <div className="ws-row">
+                <h1 className="ws-heading">Local jobs <span>{filteredOpenJobs.length}</span></h1>
+                <div>
                   <div
                     role="group"
                     aria-label="Job board display mode"
@@ -2719,17 +2628,25 @@ export function WorkspaceShell({
                 </div>
               </div>
 
-              {/* Single-Row Interactive Filter Toolbar */}
+              <div className="ws-options">
+                {cleanerProfile && <label title="Matches your service area, hours and estimated net rate">
+                  <input type="checkbox" checked={bestOnly} onChange={e=>setBestOnly(e.target.checked)}/>
+                  Best matches · ${cleanerProfile.hourlyGuide}/hr
+                </label>}
+                <label><input type="checkbox" checked={matchWeeklyHours} onChange={e=>setMatchWeeklyHours(e.target.checked)}/> My hours</label>
+                {cleanerWeekdayFilter && <button onClick={() => setCleanerWeekdayFilter(null)}>{cleanerWeekdayFilter} ×</button>}
+                {(bestOnly || matchWeeklyHours || searchText || cleanerWeekdayFilter || radiusMiles > 0 || stateFilter !== 'ALL' || townFilter !== 'All' || cleanTypeFilter !== 'all') && <button onClick={clearBoard}>Reset</button>}
+              </div>
               <div className="flex flex-wrap items-center gap-2">
                 <input
                   type="search"
                   value={searchText}
                   onChange={(e) => setSearchText(e.target.value)}
-                  placeholder="Search town or home..."
+                  placeholder="Town or property"
                   aria-label="Search open jobs by town or home"
                   className="px-3.5 py-2 text-base sm:text-sm bg-surface-solid/90 backdrop-blur-md border border-line rounded-full flex-1 min-w-0 sm:flex-none sm:w-48 focus:outline-none focus:border-accent"
                 />
-                <MobileFiltersButton
+                <FiltersButton
                   expanded={showBoardFilters}
                   controls="open-job-filters"
                   activeCount={
@@ -2742,7 +2659,7 @@ export function WorkspaceShell({
                 />
                 <div
                   id="open-job-filters"
-                  className={`${showBoardFilters ? 'grid' : 'hidden'} grid-cols-2 gap-2 w-full sm:contents`}
+                  className={`${showBoardFilters ? 'grid' : 'hidden'} ws-filters grid-cols-2 gap-2 w-full`}
                 >
                   <select
                     aria-label="Filter jobs by New England state"
@@ -2841,14 +2758,26 @@ export function WorkspaceShell({
 
               <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
                 <div className={selectedJob ? 'xl:col-span-7' : 'xl:col-span-12'}>
-                  {boardDisplayMode === 'list' && (cleanerProfile?.homeTown || radiusOriginTown) && (
-                    <div className="mb-4">
-                      <CleanerAreaMap
-                        town={cleanerProfile?.homeTown || radiusOriginTown}
-                        onOpenMap={() => setBoardDisplayMode('map')}
-                      />
-                    </div>
-                  )}
+                    {claimNotice && (
+                      <div
+                        role={claimNotice.kind === 'error' ? 'alert' : 'status'}
+                        className={`mb-3 flex items-start justify-between gap-3 rounded-2xl px-4 py-3 text-sm ${
+                          claimNotice.kind === 'error'
+                            ? 'bg-danger-soft text-danger border border-danger-line'
+                            : 'bg-success-soft text-success border border-success-line'
+                        }`}
+                      >
+                        <span>{claimNotice.text}</span>
+                        <button
+                          type="button"
+                          onClick={() => setClaimNotice(null)}
+                          aria-label="Dismiss"
+                          className="shrink-0 cursor-pointer opacity-70 hover:opacity-100"
+                        >
+                          <X className="w-4 h-4" aria-hidden="true" />
+                        </button>
+                      </div>
+                    )}
                   {boardDisplayMode === 'map' ? (
                     <div className="space-y-4">
                       {!loadingData && filteredOpenJobs.length === 0 && (
@@ -2917,86 +2846,17 @@ export function WorkspaceShell({
                     </div>
                   ) : filteredOpenJobs.length === 0 ? (
                     <div className="glass-panel rounded-3xl p-8 text-center space-y-3">
-                      <LinxBuddy className="w-20 h-auto mx-auto text-ink" />
-                      <p className="text-base font-semibold text-ink">
-                        No open jobs near you yet
-                      </p>
-                      <p className="text-sm text-ink-muted max-w-md mx-auto">
-                        Widen your state, city, or distance filters to see more jobs.
-                      </p>
-                      <div className="flex flex-wrap justify-center gap-3 pt-1">
-                        {(stateFilter !== 'ALL' || townFilter !== 'All' || searchText.trim()) && (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setStateFilter('ALL');
-                              setTownFilter('All');
-                              setSearchText('');
-                            }}
-                            className="px-4 py-2 text-xs font-medium text-ink bg-surface-subtle border border-line-strong rounded-full cursor-pointer"
-                          >
-                            Show all New England
-                          </button>
-                        )}
-                        {radiusMiles > 0 && (
-                          <button
-                            type="button"
-                            onClick={() => setRadiusMiles(0)}
-                            className="px-4 py-2 text-xs font-medium text-ink bg-surface-subtle border border-line-strong rounded-full cursor-pointer"
-                          >
-                            Any distance
-                          </button>
-                        )}
-                        {matchWeeklyHours && (
-                          <button
-                            type="button"
-                            onClick={() => setMatchWeeklyHours(false)}
-                            className="px-4 py-2 text-xs font-medium text-ink bg-surface-subtle border border-line-strong rounded-full cursor-pointer"
-                          >
-                            Show all days
-                          </button>
-                        )}
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setStateFilter('ALL');
-                          setTownFilter('All');
-                          setSearchText('');
-                          setRadiusMiles(0);
-                          setMatchWeeklyHours(false);
-                        }}
-                        className="mt-1 px-5 py-2.5 text-sm font-semibold text-cta-ink bg-cta rounded-full hover:bg-cta-hover active:scale-[0.98] transition-all shadow-sm cursor-pointer"
-                      >
-                        Browse all jobs
-                      </button>
+                      <Search className="size-6 text-ink-muted mx-auto" />
+                      <p className="text-base font-semibold text-ink">No open jobs near you yet</p>
+                      <p className="text-sm text-ink-muted">{openJobs.length ? 'Try a different town or reset your filters.' : 'New jobs will appear here when an owner posts.'}</p>
+                      {!!openJobs.length && <button className="ws-small" onClick={clearBoard}>Browse all jobs</button>}
                     </div>
                   ) : (
                     <>
-                    {claimNotice && (
-                      <div
-                        role={claimNotice.kind === 'error' ? 'alert' : 'status'}
-                        className={`mb-3 flex items-start justify-between gap-3 rounded-2xl px-4 py-3 text-sm ${
-                          claimNotice.kind === 'error'
-                            ? 'bg-danger-soft text-danger border border-danger-line'
-                            : 'bg-success-soft text-success border border-success-line'
-                        }`}
-                      >
-                        <span>{claimNotice.text}</span>
-                        <button
-                          type="button"
-                          onClick={() => setClaimNotice(null)}
-                          aria-label="Dismiss"
-                          className="shrink-0 cursor-pointer opacity-70 hover:opacity-100"
-                        >
-                          <X className="w-4 h-4" aria-hidden="true" />
-                        </button>
-                      </div>
-                    )}
-                    <div className="glass-panel rounded-3xl overflow-hidden divide-y divide-line-soft">
+                    <div className="glass-panel ws-table-leads overflow-hidden divide-y divide-line-soft">
                       {filteredOpenJobs.map((job) => (
                         <OpenJobRow
-                          bestMatch={fits.get(job.id) === 7}
+                          bestMatch={fits.get(job.id)?.score === 7}
                           key={job.id}
                           job={job}
                           distanceMiles={
@@ -3015,7 +2875,7 @@ export function WorkspaceShell({
                                   locked: Boolean(bookLockHint),
                                   hint: bookLockHint,
                                   busy: claimingJobId === job.id,
-                                  onClick: () => handleClaimJob(job),
+                                  onClick: () => job.allowBids ? setSelectedJobId(job.id) : handleClaimJob(job),
                                 }
                           }
                         />
@@ -3030,34 +2890,38 @@ export function WorkspaceShell({
                     label={`Job details: ${selectedJob.propertyName}`}
                     onClose={() => setSelectedJobId(null)}
                   >
-                    <JobDetailPanel
-                      job={selectedJob}
-                      currentUid={uid}
-                      currentUserName={displayName}
-                      activeView={activeView}
-                      hostType={hostType}
-                      cleanerProfile={cleanerProfile}
-                      availableCleaners={allCleaners}
-                      existingReview={reviewByJobId.get(selectedJob.id) || null}
-                      cleanerSummariesByUid={ratingSummaryByCleaner}
-                      smsNotifications={smsByJobId[selectedJob.id] || []}
-                      smsPrefs={SMS_SIMULATION_ENABLED ? smsPrefs : undefined}
-                      isPendingServerSync={pendingJobIds.has(selectedJob.id)}
-                      onStatusSmsTriggered={(targetJob, evt) =>
-                        dispatchSimulatedSms(targetJob, evt)
-                      }
-                      onOpenSmsSettings={handleOpenSmsInbox}
-                      onSimulateJobSms={(targetJob, evt) =>
-                        dispatchSimulatedSms(targetJob, evt, { isPreviewTest: true })
-                      }
-                      onOpenGoogleCalendarForJob={(jobId) => openGoogleCalendarModal(jobId)}
-                      onOpenMessagingDrawer={(jobId) => openMessagingDrawer(jobId)}
+                    <Suspense fallback={<div role="status" className="p-6 text-sm text-ink-muted">Loading…</div>}>
+                      <JobDetailPanel
+                        key={selectedJob.id}
+                        assignedJobs={assignedJobs}
+                        job={selectedJob}
+                        currentUid={uid}
+                        currentUserName={displayName}
+                        activeView={activeView}
+                        hostType={hostType}
+                        cleanerProfile={cleanerProfile}
+                        availableCleaners={allCleaners}
+                        existingReview={reviewByJobId.get(selectedJob.id) || null}
+                        cleanerSummariesByUid={ratingSummaryByCleaner}
+                        smsNotifications={smsByJobId[selectedJob.id] || []}
+                        smsPrefs={SMS_SIMULATION_ENABLED ? smsPrefs : undefined}
+                        isPendingServerSync={pendingJobIds.has(selectedJob.id)}
+                        onStatusSmsTriggered={(targetJob, evt) =>
+                          dispatchSimulatedSms(targetJob, evt)
+                        }
+                        onOpenSmsSettings={handleOpenSmsInbox}
+                        onSimulateJobSms={(targetJob, evt) =>
+                          dispatchSimulatedSms(targetJob, evt, { isPreviewTest: true })
+                        }
+                        onOpenGoogleCalendarForJob={(jobId) => openGoogleCalendarModal(jobId)}
+                        onOpenMessagingDrawer={(jobId) => openMessagingDrawer(jobId)}
 
-                      bookLockHint={bookLockHint}
-                      onClose={() => setSelectedJobId(null)}
-                      onRebookJob={handleOpenRebook}
-                      onJobUpdated={() => void loadStaticCollections()}
-                    />
+                        bookLockHint={bookLockHint}
+                        onClose={() => setSelectedJobId(null)}
+                        onRebookJob={handleOpenRebook}
+                        onJobUpdated={() => void loadStaticCollections()}
+                      />
+                    </Suspense>
                   </JobDetailSlot>
                 )}
               </div>
@@ -3082,12 +2946,13 @@ export function WorkspaceShell({
               <h1 className="font-display text-2xl sm:text-3xl leading-tight font-semibold text-ink">
                 My jobs
               </h1>
+              <JobSchedule jobs={myActiveCleanerJobs} chatJobs={authorizedMessageJobs} message={openMessagingDrawer} open={setSelectedJobId} />
 
               <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
                 <div className={selectedJob ? 'xl:col-span-7' : 'xl:col-span-12'}>
                   {myActiveCleanerJobs.length === 0 ? (
                     <div className="glass-panel rounded-3xl p-8 text-center space-y-3">
-                      <LinxBuddy className="w-20 h-auto mx-auto text-ink" />
+                      <Calendar className="size-6 mx-auto text-ink-muted" />
                       <p className="text-base font-semibold text-ink">
                         No hired jobs on your calendar yet
                       </p>
@@ -3102,73 +2967,7 @@ export function WorkspaceShell({
                       </div>
                     </div>
                   ) : (
-                    <div className="glass-panel rounded-3xl overflow-hidden divide-y divide-line-soft">
-                      {myActiveCleanerJobs.map((job) => {
-                        const jobRev = reviewByJobId.get(job.id);
-                        return (
-                          <button
-                            key={job.id}
-                            type="button"
-                            onClick={() => setSelectedJobId(job.id)}
-                            className={`w-full text-left p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 transition-colors cursor-pointer ${
-                              selectedJobId === job.id ? 'bg-accent-soft' : 'hover:bg-surface-subtle'
-                            }`}
-                          >
-                            <div className="space-y-1">
-                              <div className="flex flex-wrap items-center gap-x-2 text-xs text-ink-muted">
-                                <span className="font-semibold text-ink">{job.town}</span>
-                                <span aria-hidden="true">·</span>
-                                <span
-                                  className={
-                                    job.status === 'paid'
-                                      ? 'text-success font-semibold'
-                                      : 'text-accent font-semibold'
-                                  }
-                                >
-                                  {JOB_STATUS_LABELS[job.status]}
-                                </span>
-                                <span aria-hidden="true">·</span>
-                                <span>{CLEAN_TYPE_LABELS[job.cleanType]}</span>
-                                {jobRev && (
-                                  <>
-                                    <span aria-hidden="true">·</span>
-                                    <span className="font-mono tabular-nums text-warning font-medium">
-                                      {jobRev.rating.toFixed(1)} ★
-                                    </span>
-                                  </>
-                                )}
-                              </div>
-                              <p className="text-base font-semibold text-ink">
-                                {job.propertyName}
-                              </p>
-                              <p className="text-xs font-mono tabular-nums text-ink-muted">
-                                {formatReadableDate(job.scheduledDate)} · {job.timeWindow}
-                                {(job.photoCount || 0) > 0 && (
-                                  <>
-                                    {' · '}
-                                    <span className="font-sans inline-flex items-center gap-1 text-accent font-medium">
-                                      <Camera className="w-3 h-3 inline" aria-hidden="true" />
-                                      {job.photoCount} {job.photoCount === 1 ? 'photo' : 'photos'}
-                                    </span>
-                                  </>
-                                )}
-                              </p>
-                            </div>
-
-                            <div className="sm:text-right shrink-0">
-                              <p className="font-mono tabular-nums text-lg font-semibold text-ink">
-                                ${job.agreedPrice > 0 ? job.agreedPrice : job.postedPrice}
-                              </p>
-                              {(job.tipAmount || 0) > 0 && (
-                                <p className="font-mono tabular-nums text-xs font-semibold text-success">
-                                  +${Number(job.tipAmount).toFixed(2).replace(/\.00$/, '')} tip
-                                </p>
-                              )}
-                            </div>
-                          </button>
-                        );
-                      })}
-                    </div>
+                    <JobList jobs={myActiveCleanerJobs} selectedId={selectedJobId} reviews={reviewByJobId} open={setSelectedJobId} cleaner />
                   )}
                 </div>
 
@@ -3177,34 +2976,38 @@ export function WorkspaceShell({
                     label={`Job details: ${selectedJob.propertyName}`}
                     onClose={() => setSelectedJobId(null)}
                   >
-                    <JobDetailPanel
-                      job={selectedJob}
-                      currentUid={uid}
-                      currentUserName={displayName}
-                      activeView={activeView}
-                      hostType={hostType}
-                      cleanerProfile={cleanerProfile}
-                      availableCleaners={allCleaners}
-                      existingReview={reviewByJobId.get(selectedJob.id) || null}
-                      cleanerSummariesByUid={ratingSummaryByCleaner}
-                      smsNotifications={smsByJobId[selectedJob.id] || []}
-                      smsPrefs={SMS_SIMULATION_ENABLED ? smsPrefs : undefined}
-                      isPendingServerSync={pendingJobIds.has(selectedJob.id)}
-                      onStatusSmsTriggered={(targetJob, evt) =>
-                        dispatchSimulatedSms(targetJob, evt)
-                      }
-                      onOpenSmsSettings={handleOpenSmsInbox}
-                      onSimulateJobSms={(targetJob, evt) =>
-                        dispatchSimulatedSms(targetJob, evt, { isPreviewTest: true })
-                      }
-                      onOpenGoogleCalendarForJob={(jobId) => openGoogleCalendarModal(jobId)}
-                      onOpenMessagingDrawer={(jobId) => openMessagingDrawer(jobId)}
+                    <Suspense fallback={<div role="status" className="p-6 text-sm text-ink-muted">Loading…</div>}>
+                      <JobDetailPanel
+                        key={selectedJob.id}
+                        assignedJobs={assignedJobs}
+                        job={selectedJob}
+                        currentUid={uid}
+                        currentUserName={displayName}
+                        activeView={activeView}
+                        hostType={hostType}
+                        cleanerProfile={cleanerProfile}
+                        availableCleaners={allCleaners}
+                        existingReview={reviewByJobId.get(selectedJob.id) || null}
+                        cleanerSummariesByUid={ratingSummaryByCleaner}
+                        smsNotifications={smsByJobId[selectedJob.id] || []}
+                        smsPrefs={SMS_SIMULATION_ENABLED ? smsPrefs : undefined}
+                        isPendingServerSync={pendingJobIds.has(selectedJob.id)}
+                        onStatusSmsTriggered={(targetJob, evt) =>
+                          dispatchSimulatedSms(targetJob, evt)
+                        }
+                        onOpenSmsSettings={handleOpenSmsInbox}
+                        onSimulateJobSms={(targetJob, evt) =>
+                          dispatchSimulatedSms(targetJob, evt, { isPreviewTest: true })
+                        }
+                        onOpenGoogleCalendarForJob={(jobId) => openGoogleCalendarModal(jobId)}
+                        onOpenMessagingDrawer={(jobId) => openMessagingDrawer(jobId)}
 
-                      bookLockHint={bookLockHint}
-                      onClose={() => setSelectedJobId(null)}
-                      onRebookJob={handleOpenRebook}
-                      onJobUpdated={() => void loadStaticCollections()}
-                    />
+                        bookLockHint={bookLockHint}
+                        onClose={() => setSelectedJobId(null)}
+                        onRebookJob={handleOpenRebook}
+                        onJobUpdated={() => void loadStaticCollections()}
+                      />
+                    </Suspense>
                   </JobDetailSlot>
                 )}
               </div>
@@ -3213,46 +3016,50 @@ export function WorkspaceShell({
 
           {/* CLEANER: PROFILE & WEEKLY HOURS */}
           {activeView === 'cleaner' && cleanerTab === 'profile' && (
-            <CleanerProfileView
-              uid={uid}
-              defaultName={displayName}
-              profile={cleanerProfile}
-              completedJobsCount={completedCountForMe}
-              reviews={reviewsByCleaner[uid] || []}
-              bgCheckPending={bgCheckRecord?.status === 'pending'}
-              bgCheckReferenceId={bgCheckRecord?.referenceId}
-              googleCalendarConnected={calendarConnected}
-              onOpenBackgroundCheckModal={() => setShowBgCheckModal(true)}
-              onOpenInsuranceModal={() => setShowInsuranceModal(true)}
-              onOpenGoogleCalendar={() => openGoogleCalendarModal(null)}
-              onSaved={async () => {
-                await Promise.all([refreshCleanerProfile(), loadStaticCollections()]);
-              }}
-              onIdSubmitted={() => setIdSubmittedThisSession(true)}
-            />
+            <Suspense fallback={<div role="status" className="p-6 text-sm text-ink-muted">Loading…</div>}>
+              <CleanerProfileView
+                uid={uid}
+                defaultName={displayName}
+                profile={cleanerProfile}
+                completedJobsCount={completedCountForMe}
+                reviews={reviewsByCleaner[uid] || []}
+                bgCheckPending={bgCheckRecord?.status === 'pending'}
+                bgCheckReferenceId={bgCheckRecord?.referenceId}
+                googleCalendarConnected={calendarConnected}
+                onOpenBackgroundCheckModal={() => setShowBgCheckModal(true)}
+                onOpenInsuranceModal={() => setShowInsuranceModal(true)}
+                onOpenGoogleCalendar={() => openGoogleCalendarModal(null)}
+                onSaved={async () => {
+                  await Promise.all([refreshCleanerProfile(), loadStaticCollections()]);
+                }}
+                onIdSubmitted={() => setIdSubmittedThisSession(true)}
+              />
+            </Suspense>
           )}
 
           {/* CLEANER: INCOME & TAX RECORD */}
           {activeView === 'cleaner' && cleanerTab === 'ledger' && (
-            <LedgerView
-              activeView="cleaner"
-              hostType={hostType}
-              isSignedIn={true}
-              userAccount={userAccount}
-              jobs={assignedJobs}
-              properties={properties}
-              onBrowseOpenJobs={() => {
-                setCleanerTab('board');
-                setSelectedJobId(null);
-              }}
-              initialMonthKey={ledgerMonthPreset}
-              onConsumeInitialMonth={consumeLedgerMonthPreset}
-            />
+            <Suspense fallback={<div role="status" className="p-6 text-sm text-ink-muted">Loading…</div>}>
+              <LedgerView
+                activeView="cleaner"
+                hostType={hostType}
+                isSignedIn={true}
+                userAccount={userAccount}
+                jobs={assignedJobs}
+                properties={properties}
+                onBrowseOpenJobs={() => {
+                  setCleanerTab('board');
+                  setSelectedJobId(null);
+                }}
+                initialMonthKey={ledgerMonthPreset}
+                onConsumeInitialMonth={consumeLedgerMonthPreset}
+              />
+            </Suspense>
           )}
 
           {/* HOST (AIRBNB / STR OR RESIDENTIAL): BENTO OPERATIONS COCKPIT */}
           {activeView === 'host' && hostTab === 'jobs' && (
-            // Flex column so phones can show the scheduled cleans before the overview tiles.
+
             <div className="flex flex-col gap-6">
               {paymentReturn && (
                 <div
@@ -3334,6 +3141,8 @@ export function WorkspaceShell({
                 </div>
               )}
 
+              <details className="ws-tools order-last" open={quoteWidgetExpanded || undefined}>
+                <summary>Property status, estimates &amp; rebooking</summary>
               <ReadyBoard
                 properties={
                   propertiesForCurrentMode.length > 0 ? propertiesForCurrentMode : properties
@@ -3351,8 +3160,7 @@ export function WorkspaceShell({
                 }}
               />
 
-              <details className="space-y-4" open={quoteWidgetExpanded || undefined}><summary className="cursor-pointer text-accent font-semibold py-2">Planning tools · Calendar, estimates and rebooking</summary>
-              <div className="order-last md:order-none empty:hidden">
+              <div>
                 <HostCockpitBento
                   hostType={hasStrProperties ? 'str_host' : 'residential'}
                   activeCount={hostActiveCount}
@@ -3465,8 +3273,8 @@ export function WorkspaceShell({
 
               </details>
               <div className="flex flex-wrap items-center justify-between gap-3">
-                <h1 className="font-display text-2xl sm:text-3xl leading-tight font-semibold text-ink">
-                  Scheduled cleans
+                <h1 id="linx-job-list" className="ws-heading scroll-mt-20">
+                  My jobs
                 </h1>
 
                 <div className="flex items-center gap-1 p-1 bg-surface-muted/80 backdrop-blur-md border border-line-soft rounded-full">
@@ -3488,6 +3296,11 @@ export function WorkspaceShell({
                 </div>
               </div>
 
+              <div className="flex flex-wrap gap-2 items-center">
+                <input type="search" className="ws-query" aria-label="Search my jobs" placeholder="Search jobs" value={hostSearch} onChange={e => setHostSearch(e.target.value)} />
+                {hostDateFilter && <button type="button" className="ws-small" onClick={()=>setHostDateFilter(null)}>{formatReadableDate(hostDateFilter)} ×</button>}
+                {isStrHost && <button className="ws-small" type="button" onClick={()=>openIcalSyncModal(null)}><CalendarSync />{hostSyncedIcalCount ? 'Manage iCal' : 'Sync Airbnb'}</button>}
+              </div>
               <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
                 <div className={selectedJob ? 'xl:col-span-7' : 'xl:col-span-12'}>
                   {loadingData ? (
@@ -3496,146 +3309,15 @@ export function WorkspaceShell({
                     </div>
                   ) : filteredHostJobs.length === 0 ? (
                     <div className="glass-panel rounded-3xl p-8 text-center space-y-3">
-                      <LinxBuddy className="w-20 h-auto mx-auto text-ink" />
+                      <Calendar className="size-6 mx-auto text-ink-muted" />
                       <p className="text-base font-semibold text-ink">
-                        No cleans in this view yet
+                        {hostJobs.length ? 'No jobs match this view' : 'Your first job will appear here'}
                       </p>
-                      <p className="text-sm text-ink-muted max-w-md mx-auto">
-                        Post a clean, or connect your Airbnb or Google calendar.
-                      </p>
-                      <div className="flex flex-wrap justify-center gap-3 pt-1">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setPostPreset(undefined);
-                            setShowPostModal(true);
-                          }}
-                          className="px-4 py-2 text-xs font-medium text-cta-ink bg-cta rounded-full hover:bg-cta-hover cursor-pointer"
-                        >
-                          Post a Clean
-                        </button>
-                        {isStrHost && (
-                          <button
-                            type="button"
-                            onClick={() => openIcalSyncModal(null)}
-                            className="px-4 py-2 text-xs font-medium text-ink bg-surface-subtle border border-line-strong rounded-full cursor-pointer"
-                          >
-                            Sync Airbnb calendar
-                          </button>
-                        )}
-                      </div>
+                      {hostJobs.length ? <button type="button" className="ws-small" onClick={() => { openHostJobs(); setHostStatusFilter('all'); }}>Show all jobs</button> :
+                        <p className="text-sm text-ink-muted">Choose a date above to publish a cleaning job.</p>}
                     </div>
                   ) : (
-                    <div className="glass-panel rounded-3xl overflow-hidden divide-y divide-line-soft">
-                      {filteredHostJobs.map((job) => {
-                        const jobRev = reviewByJobId.get(job.id);
-                        const needsReview =
-                          (job.status === 'completed' || job.status === 'paid') &&
-                          Boolean(job.assignedCleanerId) &&
-                          !jobRev;
-                        return (
-                          <button
-                            key={job.id}
-                            type="button"
-                            onClick={() => setSelectedJobId(job.id)}
-                            className={`w-full text-left p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 transition-colors cursor-pointer ${
-                              selectedJobId === job.id ? 'bg-accent-soft' : 'hover:bg-surface-subtle'
-                            }`}
-                          >
-                            <div className="space-y-1.5 min-w-0">
-                              <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-ink-muted">
-                                <span className="font-semibold text-ink">{job.town}</span>
-                                <span aria-hidden="true">·</span>
-                                <span
-                                  className={
-                                    job.status === 'paid'
-                                      ? 'text-success font-semibold'
-                                      : job.status === 'completed'
-                                        ? 'text-warning font-semibold'
-                                        : job.status === 'cancelled'
-                                          ? 'text-danger font-medium'
-                                          : 'text-accent font-semibold'
-                                  }
-                                >
-                                  {JOB_STATUS_LABELS[job.status]}
-                                </span>
-                                <span aria-hidden="true">·</span>
-                                <span>{CLEAN_TYPE_LABELS[job.cleanType]}</span>
-                                {job.urgency === 'same_day' && (
-                                  <>
-                                    <span aria-hidden="true">·</span>
-                                    <span className="text-warning font-medium">Same-day turnover</span>
-                                  </>
-                                )}
-                                {job.source === 'airbnb_ical' && (
-                                  <>
-                                    <span aria-hidden="true">·</span>
-                                    <span>Calendar sync</span>
-                                  </>
-                                )}
-                                {jobRev && (
-                                  <>
-                                    <span aria-hidden="true">·</span>
-                                    <span className="font-mono tabular-nums text-warning font-medium">
-                                      {jobRev.rating.toFixed(1)} ★ reviewed
-                                    </span>
-                                  </>
-                                )}
-                              </div>
-
-                              <p className="text-base font-semibold text-ink truncate">
-                                {job.propertyName}
-                              </p>
-
-                              <p className="text-xs text-ink-muted">
-                                <span className="font-mono tabular-nums text-ink">
-                                  {formatReadableDate(job.scheduledDate)} · {job.timeWindow}
-                                </span>
-                                {' · '}
-                                {job.assignedCleanerName
-                                  ? job.assignedCleanerName
-                                  : 'Open'}
-                                {(job.photoCount || 0) > 0 && (
-                                  <>
-                                    {' · '}
-                                    <span className="inline-flex items-center gap-1 text-accent font-medium">
-                                      <Camera className="w-3 h-3 inline" aria-hidden="true" />
-                                      {job.photoCount} {job.photoCount === 1 ? 'photo' : 'photos'}
-                                    </span>
-                                  </>
-                                )}
-                              </p>
-                            </div>
-
-                            <div className="sm:text-right shrink-0">
-                              <p className="font-mono tabular-nums text-lg font-semibold text-ink">
-                                ${job.agreedPrice > 0 ? job.agreedPrice : job.postedPrice}
-                              </p>
-                              {(job.tipAmount || 0) > 0 && (
-                                <p className="font-mono tabular-nums text-xs font-semibold text-success">
-                                  +${Number(job.tipAmount).toFixed(2).replace(/\.00$/, '')} tip
-                                </p>
-                              )}
-                              {job.status === 'completed' ? (
-                                <span className="inline-block mt-1 px-3 py-1 rounded-full bg-cta text-cta-ink text-xs font-semibold">
-                                  {needsReview ? 'Pay & review' : 'Pay'}
-                                </span>
-                              ) : job.status === 'open' && (job.applicantCount || 0) > 0 ? (
-                                <span className="inline-block mt-1 px-3 py-1 rounded-full bg-cta text-cta-ink text-xs font-semibold">
-                                  {job.applicantCount} applied · Hire
-                                </span>
-                              ) : job.status === 'paid' && needsReview ? (
-                                <p className="text-xs font-medium text-warning">
-                                  Leave review →
-                                </p>
-                              ) : job.status === 'paid' ? (
-                                <p className="text-xs font-medium text-accent">Rebook →</p>
-                              ) : null}
-                            </div>
-                          </button>
-                        );
-                      })}
-                    </div>
+                    <JobList jobs={filteredHostJobs} selectedId={selectedJobId} reviews={reviewByJobId} open={setSelectedJobId} />
                   )}
                 </div>
 
@@ -3644,34 +3326,38 @@ export function WorkspaceShell({
                     label={`Job details: ${selectedJob.propertyName}`}
                     onClose={() => setSelectedJobId(null)}
                   >
-                    <JobDetailPanel
-                      job={selectedJob}
-                      currentUid={uid}
-                      currentUserName={displayName}
-                      activeView={activeView}
-                      hostType={hostType}
-                      cleanerProfile={cleanerProfile}
-                      availableCleaners={allCleaners}
-                      existingReview={reviewByJobId.get(selectedJob.id) || null}
-                      cleanerSummariesByUid={ratingSummaryByCleaner}
-                      smsNotifications={smsByJobId[selectedJob.id] || []}
-                      smsPrefs={SMS_SIMULATION_ENABLED ? smsPrefs : undefined}
-                      isPendingServerSync={pendingJobIds.has(selectedJob.id)}
-                      onStatusSmsTriggered={(targetJob, evt) =>
-                        dispatchSimulatedSms(targetJob, evt)
-                      }
-                      onOpenSmsSettings={handleOpenSmsInbox}
-                      onSimulateJobSms={(targetJob, evt) =>
-                        dispatchSimulatedSms(targetJob, evt, { isPreviewTest: true })
-                      }
-                      onOpenGoogleCalendarForJob={(jobId) => openGoogleCalendarModal(jobId)}
-                      onOpenMessagingDrawer={(jobId) => openMessagingDrawer(jobId)}
+                    <Suspense fallback={<div role="status" className="p-6 text-sm text-ink-muted">Loading…</div>}>
+                      <JobDetailPanel
+                        key={selectedJob.id}
+                        assignedJobs={assignedJobs}
+                        job={selectedJob}
+                        currentUid={uid}
+                        currentUserName={displayName}
+                        activeView={activeView}
+                        hostType={hostType}
+                        cleanerProfile={cleanerProfile}
+                        availableCleaners={allCleaners}
+                        existingReview={reviewByJobId.get(selectedJob.id) || null}
+                        cleanerSummariesByUid={ratingSummaryByCleaner}
+                        smsNotifications={smsByJobId[selectedJob.id] || []}
+                        smsPrefs={SMS_SIMULATION_ENABLED ? smsPrefs : undefined}
+                        isPendingServerSync={pendingJobIds.has(selectedJob.id)}
+                        onStatusSmsTriggered={(targetJob, evt) =>
+                          dispatchSimulatedSms(targetJob, evt)
+                        }
+                        onOpenSmsSettings={handleOpenSmsInbox}
+                        onSimulateJobSms={(targetJob, evt) =>
+                          dispatchSimulatedSms(targetJob, evt, { isPreviewTest: true })
+                        }
+                        onOpenGoogleCalendarForJob={(jobId) => openGoogleCalendarModal(jobId)}
+                        onOpenMessagingDrawer={(jobId) => openMessagingDrawer(jobId)}
 
-                      bookLockHint={bookLockHint}
-                      onClose={() => setSelectedJobId(null)}
-                      onRebookJob={handleOpenRebook}
-                      onJobUpdated={() => void loadStaticCollections()}
-                    />
+                        bookLockHint={bookLockHint}
+                        onClose={() => setSelectedJobId(null)}
+                        onRebookJob={handleOpenRebook}
+                        onJobUpdated={() => void loadStaticCollections()}
+                      />
+                    </Suspense>
                   </JobDetailSlot>
                 )}
               </div>
@@ -3680,36 +3366,38 @@ export function WorkspaceShell({
 
           {/* HOST: PROPERTIES & AIRBNB ICAL SYNC OR RESIDENTIAL HOME VAULT */}
           {activeView === 'host' && hostTab === 'properties' && (
-            <PropertiesCalendarView
-              hostId={uid}
-              hostName={displayName}
-              hostType={hostType}
-              properties={properties}
-              cleaners={allCleaners}
+            <Suspense fallback={<div role="status" className="p-6 text-sm text-ink-muted">Loading…</div>}>
+              <PropertiesCalendarView
+                hostId={uid}
+                hostName={displayName}
+                hostType={hostType}
+                properties={properties}
+                cleaners={allCleaners}
 
-              googleCalendarConnected={calendarConnected}
-              googleSyncRules={isStrHost ? gcalSyncRules : []}
-              syncingGoogleNow={isStrHost && gcalAutoSyncing}
-              initialAutoSchedulePropId={autoSchedulePropId}
-              onConsumeInitialAutoSchedule={() => setAutoSchedulePropId(null)}
-              onRefresh={loadStaticCollections}
-              onJobsCreated={(createdJobId) => {
-                setHostTab('jobs');
-                setHostStatusFilter('active');
-                if (createdJobId) {
-                  setSelectedJobId(createdJobId);
+                googleCalendarConnected={calendarConnected}
+                googleSyncRules={isStrHost ? gcalSyncRules : []}
+                syncingGoogleNow={isStrHost && gcalAutoSyncing}
+                initialAutoSchedulePropId={autoSchedulePropId}
+                onConsumeInitialAutoSchedule={() => setAutoSchedulePropId(null)}
+                onRefresh={loadStaticCollections}
+                onJobsCreated={(createdJobId) => {
+                  setHostTab('jobs');
+                  setHostStatusFilter('active');
+                  if (createdJobId) {
+                    setSelectedJobId(createdJobId);
+                  }
+                }}
+                onAutoScheduleJob={handleTwoClickBook}
+                onCustomizeTurnover={handleCustomizeAutoSchedule}
+                onQuickBookProperty={handleQuickBookProperty}
+                onOpenIcalSyncModal={(prop) => openIcalSyncModal(prop || null)}
+                onOpenGoogleCalendarModal={(prop) =>
+                  openGoogleCalendarModal(null, prop?.id || null)
                 }
-              }}
-              onAutoScheduleJob={handleTwoClickBook}
-              onCustomizeTurnover={handleCustomizeAutoSchedule}
-              onQuickBookProperty={handleQuickBookProperty}
-              onOpenIcalSyncModal={(prop) => openIcalSyncModal(prop || null)}
-              onOpenGoogleCalendarModal={(prop) =>
-                openGoogleCalendarModal(null, prop?.id || null)
-              }
-              onPostJobWithQuote={handlePostJobWithQuote}
-              onRunGoogleSyncNow={() => void runAutomaticGoogleCalendarSync({ force: true })}
-            />
+                onPostJobWithQuote={handlePostJobWithQuote}
+                onRunGoogleSyncNow={() => void runAutomaticGoogleCalendarSync({ force: true })}
+              />
+            </Suspense>
           )}
 
           {/* HOST: BROWSE SOLO CLEANERS */}
@@ -3752,9 +3440,13 @@ export function WorkspaceShell({
                 </div>
               </div>
 
-              {/* Single-Row Cleaner Directory Filter Toolbar */}
               <div className="flex flex-wrap items-center gap-2">
-                <MobileFiltersButton
+                <input className="ws-query" type="search" aria-label="Find cleaners" placeholder="Search by name or town"
+                  value={cleanerSearch} onChange={e => setCleanerSearch(e.target.value)} />
+                <button type="button" className="ws-small" aria-pressed={favoritesOnly} onClick={()=>setFavoritesOnly(v=>!v)}>
+                  <Heart /> Saved
+                </button>
+                <FiltersButton
                   expanded={showCleanerFilters}
                   controls="cleaner-directory-filters"
                   activeCount={
@@ -3769,7 +3461,7 @@ export function WorkspaceShell({
                 />
                 <div
                   id="cleaner-directory-filters"
-                  className={`${showCleanerFilters ? 'grid' : 'hidden'} grid-cols-2 gap-2 w-full sm:contents`}
+                  className={`${showCleanerFilters ? 'grid' : 'hidden'} ws-filters grid-cols-2 gap-2 w-full`}
                 >
                   <select
                     aria-label="Filter cleaners by New England state"
@@ -3908,14 +3600,7 @@ export function WorkspaceShell({
                       </span>
                       <button
                         type="button"
-                        onClick={() => {
-                          setHostRadiusMiles(0);
-                          setStateFilter('ALL');
-                          setTownFilter('All');
-                          setMinRatingFilter(0);
-                          setCleanerServiceFilter('all');
-                          setInsuredOnlyFilter(false);
-                        }}
+                        onClick={clearDirectory}
                         className="px-3 py-1.5 font-medium text-ink bg-surface-subtle border border-line-strong rounded-full cursor-pointer"
                       >
                         Show all cleaners
@@ -3950,21 +3635,14 @@ export function WorkspaceShell({
                   </p>
                   <button
                     type="button"
-                    onClick={() => {
-                      setHostRadiusMiles(0);
-                      setStateFilter('ALL');
-                      setTownFilter('All');
-                      setMinRatingFilter(0);
-                      setCleanerServiceFilter('all');
-                      setInsuredOnlyFilter(false);
-                    }}
+                    onClick={clearDirectory}
                     className="px-4 py-2 text-xs font-medium text-ink bg-surface-subtle border border-line-strong rounded-full cursor-pointer"
                   >
                     Show all cleaners
                   </button>
                 </div>
               ) : (
-                <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6 items-start">
+                <div className="grid grid-cols-1 md:grid-cols-2 2xl:grid-cols-3 gap-4 items-start">
                   {filteredCleaners.map((cleaner) => {
                     const distMiles =
                       hostOriginPoint && townLocations[cleaner.homeTown]
@@ -4077,6 +3755,7 @@ export function WorkspaceShell({
                             )}
                           </div>
 
+                          <details className="ws-bio"><summary>Profile &amp; availability</summary>
                           {cleaner.bio && (
                             <p className="text-xs text-ink-secondary leading-relaxed line-clamp-2">
                               {cleaner.bio}
@@ -4159,7 +3838,11 @@ export function WorkspaceShell({
                             </p>
                           </div>
 
-                          {/* Expandable Verified Reviews Drawer */}
+                          <div className="text-xs text-ink-muted space-y-1">
+                            {Object.entries(cleaner.availability || {}).map(([day,hours]) =>
+                              <div key={day} className="flex justify-between gap-2 capitalize"><span>{day}</span><span>{hours || 'Off'}</span></div>)}
+                          </div>
+                          </details>
                           {cleanerReviews.length > 0 && ratingSummary && (
                             <div className="pt-2 border-t border-line-soft space-y-3">
                               <button
@@ -4201,7 +3884,7 @@ export function WorkspaceShell({
                               {CLEANER_BOOKING_MODE_LABELS[getEffectiveCleanerBookingMode(cleaner)]}
                             </p>
                             <span className="text-xs font-mono tabular-nums text-ink-muted block">
-                              Confirmed {new Date(cleaner.availabilityUpdatedAt + 'T00:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
+                              {cleaner.availabilityUpdatedAt && 'Updated ' + new Date(cleaner.availabilityUpdatedAt + 'T00:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
                             </span>
                           </div>
                           <button
@@ -4227,43 +3910,47 @@ export function WorkspaceShell({
 
           {/* HOST: PAYMENT HISTORY / RENTAL EXPENSES / HOUSEHOLD RECEIPTS */}
           {activeView === 'host' && hostTab === 'ledger' && (
-            <LedgerView
-              activeView="host"
-              hostType={hasStrProperties ? 'str_host' : 'residential'}
-              isSignedIn={true}
-              userAccount={userAccount}
-              jobs={hostJobsForCurrentMode}
-              properties={properties}
-            />
+            <Suspense fallback={<div role="status" className="p-6 text-sm text-ink-muted">Loading…</div>}>
+              <LedgerView
+                activeView="host"
+                hostType={hasStrProperties ? 'str_host' : 'residential'}
+                isSignedIn={true}
+                userAccount={userAccount}
+                jobs={hostJobsForCurrentMode}
+                properties={properties}
+              />
+            </Suspense>
           )}
-        </main>
+      </WorkspaceFrame>
 
       {/* Post / Rebook Job Modal */}
       {showPostModal && (
-        <PostJobModal
-          hostId={uid}
-          hostName={displayName}
-          hostType={hostType}
-          properties={properties}
-          cleaners={allCleaners}
-          existingJobs={Array.from(allKnownJobsMap.values())}
-          cadences={workflow.cadences}
-          hasDraft={!!workflow.draft}
-          onDraftSaved={() => {setShowPostModal(false); setPostPreset(undefined); setWorkflowVersion(v=>v+1);}}
-          initialPreset={postPreset}
-          onClose={() => {
-            setShowPostModal(false);
-            setPostPreset(undefined);
-          }}
-          onCreated={(newJobId) => {
-            setWorkflowVersion(v=>v+1);
-            setShowPostModal(false);
-            setPostPreset(undefined);
-            openHostJobs();
-            setHostStatusFilter('active');
-            setSelectedJobId(newJobId);
-          }}
-        />
+        <Suspense fallback={<div role="status" className="fixed inset-0 z-50 grid place-items-center bg-glass backdrop-blur-sm text-ink">Loading…</div>}>
+          <PostJobModal
+            hostId={uid}
+            hostName={displayName}
+            hostType={hostType}
+            properties={properties}
+            cleaners={allCleaners}
+            existingJobs={Array.from(allKnownJobsMap.values())}
+            cadences={workflow.cadences}
+            hasDraft={!!workflow.draft}
+            onDraftSaved={() => {setShowPostModal(false); setPostPreset(undefined); setWorkflowVersion(v=>v+1);}}
+            initialPreset={postPreset}
+            onClose={() => {
+              setShowPostModal(false);
+              setPostPreset(undefined);
+            }}
+            onCreated={(newJobId) => {
+              setWorkflowVersion(v=>v+1);
+              setShowPostModal(false);
+              setPostPreset(undefined);
+              openHostJobs();
+              setHostStatusFilter('active');
+              setSelectedJobId(newJobId);
+            }}
+          />
+        </Suspense>
       )}
 
       {/* Simulated SMS toast – local preview only; production texting is via Twilio */}
@@ -4292,11 +3979,6 @@ export function WorkspaceShell({
               onInspectJob={handleInspectJobFromSms}
               onClose={() => setShowSmsInbox(false)}
             />
-      )}
-
-      {/* Role-Gated Platform Operations Admin Console */}
-      {showAdminModal && isPlatformAdmin && (
-        <AdminOperationsModal onClose={() => setShowAdminModal(false)} />
       )}
 
       {/* Signed-in Account & Role Settings Modal */}
@@ -4360,63 +4042,67 @@ export function WorkspaceShell({
 
       {/* Google Calendar Two-Way Sync Modal */}
       {showGoogleCalendarModal && (
-        <GoogleCalendarModal
-          uid={uid}
-          activeView={activeView}
-          hostType={hasStrProperties ? 'str_host' : 'residential'}
-          calendarAccessToken={calendarAccessToken}
-          connectingCalendar={connectingCalendar}
-          calendarAuthError={calendarAuthError}
-          jobs={activeView === 'cleaner' ? myActiveCleanerJobs : hostJobsForCurrentMode}
-          properties={
-            propertiesForCurrentMode.length > 0 ? propertiesForCurrentMode : properties
-          }
-          cleaners={allCleaners}
-          syncRules={isStrHost ? gcalSyncRules : []}
-          cleanerAvailability={cleanerProfile?.availability}
-          initialFocusJobId={googleCalendarFocusJobId}
-          initialPropertyId={googleCalendarPropId}
-          onConnectCalendar={() =>
-            connectGoogleCalendar({ activeView, hostType })
-          }
-          onDisconnectCalendar={disconnectGoogleCalendar}
-          onSaveSyncRule={handleSaveGoogleSyncRule}
-          onRemoveSyncRule={handleRemoveGoogleSyncRule}
-          onImportEventsAsJobs={handleImportGoogleCalendarEvents}
-          onOpenAirbnbIcalModal={
-            activeView === 'host' && isStrHost
-              ? () => openIcalSyncModal(null)
-              : undefined
-          }
-          onClose={() => {
-            setShowGoogleCalendarModal(false);
-            setGoogleCalendarFocusJobId(null);
-            setGoogleCalendarPropId(null);
-          }}
-        />
+        <Suspense fallback={<div role="status" className="fixed inset-0 z-50 grid place-items-center bg-glass backdrop-blur-sm text-ink">Loading…</div>}>
+          <GoogleCalendarModal
+            uid={uid}
+            activeView={activeView}
+            hostType={hasStrProperties ? 'str_host' : 'residential'}
+            calendarAccessToken={calendarAccessToken}
+            connectingCalendar={connectingCalendar}
+            calendarAuthError={calendarAuthError}
+            jobs={activeView === 'cleaner' ? myActiveCleanerJobs : hostJobsForCurrentMode}
+            properties={
+              propertiesForCurrentMode.length > 0 ? propertiesForCurrentMode : properties
+            }
+            cleaners={allCleaners}
+            syncRules={isStrHost ? gcalSyncRules : []}
+            cleanerAvailability={cleanerProfile?.availability}
+            initialFocusJobId={googleCalendarFocusJobId}
+            initialPropertyId={googleCalendarPropId}
+            onConnectCalendar={() =>
+              connectGoogleCalendar({ activeView, hostType })
+            }
+            onDisconnectCalendar={disconnectGoogleCalendar}
+            onSaveSyncRule={handleSaveGoogleSyncRule}
+            onRemoveSyncRule={handleRemoveGoogleSyncRule}
+            onImportEventsAsJobs={handleImportGoogleCalendarEvents}
+            onOpenAirbnbIcalModal={
+              activeView === 'host' && isStrHost
+                ? () => openIcalSyncModal(null)
+                : undefined
+            }
+            onClose={() => {
+              setShowGoogleCalendarModal(false);
+              setGoogleCalendarFocusJobId(null);
+              setGoogleCalendarPropId(null);
+            }}
+          />
+        </Suspense>
       )}
 
       {/* Dedicated Airbnb & iCal Turnover Sync Configuration Modal */}
       {showIcalSyncModal && (
-        <AirbnbIcalSyncModal
-          isSignedIn={true}
-          properties={properties}
-          savedSync={workflow.sync}
-          initialPropertyId={icalSyncPropId}
-          cleaners={allCleaners}
-          existingJobs={hostJobs}
-          onSaveSettings={handleSaveIcalSettings}
-          onImportTurnovers={handleImportIcalTurnovers}
-          onAddRentalClick={() => {
-            setHostTab('properties');
-            setSelectedJobId(null);
-          }}
-          onOpenGoogleCalendarModal={() => openGoogleCalendarModal(null)}
-          onClose={() => {
-            setShowIcalSyncModal(false);
-            setIcalSyncPropId(null);
-          }}
-        />
+        <Suspense fallback={<div role="status" className="fixed inset-0 z-50 grid place-items-center bg-glass backdrop-blur-sm text-ink">Loading…</div>}>
+          <AirbnbIcalSyncModal
+            isSignedIn={true}
+            properties={properties}
+            savedSync={workflow.sync}
+            initialPropertyId={icalSyncPropId}
+            cleaners={allCleaners}
+            existingJobs={hostJobs}
+            onSaveSettings={handleSaveIcalSettings}
+            onImportTurnovers={handleImportIcalTurnovers}
+            onAddRentalClick={() => {
+              setHostTab('properties');
+              setSelectedJobId(null);
+            }}
+            onOpenGoogleCalendarModal={() => openGoogleCalendarModal(null)}
+            onClose={() => {
+              setShowIcalSyncModal(false);
+              setIcalSyncPropId(null);
+            }}
+          />
+        </Suspense>
       )}
 
       {/* Real-Time In-App Job Coordination Messaging Drawer */}
@@ -4440,158 +4126,7 @@ export function WorkspaceShell({
         }}
       />
 
-      {/* Floating Glass Mobile App Bottom Dock */}
-      <nav
-        aria-label="Mobile workspace tabs"
-        className="lg:hidden fixed bottom-[calc(0.75rem+env(safe-area-inset-bottom))] inset-x-4 z-30 glass-focal text-ink rounded-2xl h-16 px-2 grid grid-cols-4 items-center gap-1"
-      >
-        {activeView === 'cleaner' ? (
-          <>
-            <MobileTabButton
-              active={cleanerTab === 'board'}
-              onClick={() => {
-                setCleanerTab('board');
-                setSelectedJobId(null);
-              }}
-              icon={<Search className="w-5 h-5" aria-hidden="true" />}
-              label="Board"
-            />
-            <MobileTabButton
-              active={cleanerTab === 'my_jobs'}
-              onClick={() => {
-                setCleanerTab('my_jobs');
-                setSelectedJobId(null);
-              }}
-              icon={<Briefcase className="w-5 h-5" aria-hidden="true" />}
-              label="My jobs"
-            />
-            <MobileTabButton
-              active={cleanerTab === 'profile'}
-              onClick={() => {
-                setCleanerTab('profile');
-                setSelectedJobId(null);
-              }}
-              icon={<User className="w-5 h-5" aria-hidden="true" />}
-              label="Profile"
-            />
-            <MobileTabButton
-              active={cleanerTab === 'ledger'}
-              onClick={() => {
-                setCleanerTab('ledger');
-                setSelectedJobId(null);
-              }}
-              icon={<DollarSign className="w-5 h-5" aria-hidden="true" />}
-              label="Earnings"
-            />
-          </>
-        ) : (
-          <>
-            <MobileTabButton
-              active={hostTab === 'jobs'}
-              onClick={() => {
-                setHostTab('jobs');
-                setSelectedJobId(null);
-              }}
-              icon={<Calendar className="w-5 h-5" aria-hidden="true" />}
-              label="My Jobs"
-            />
-            <MobileTabButton
-              active={hostTab === 'properties'}
-              onClick={() => {
-                setHostTab('properties');
-                setSelectedJobId(null);
-              }}
-              icon={<Home className="w-5 h-5" aria-hidden="true" />}
-              label="Schedule"
-            />
-            <MobileTabButton
-              active={hostTab === 'cleaners'}
-              onClick={() => {
-                setHostTab('cleaners');
-                setSelectedJobId(null);
-              }}
-              icon={<Users className="w-5 h-5" aria-hidden="true" />}
-              label="Cleaners"
-            />
-            <MobileTabButton
-              active={hostTab === 'ledger'}
-              onClick={() => {
-                setHostTab('ledger');
-                setSelectedJobId(null);
-              }}
-              icon={<DollarSign className="w-5 h-5" aria-hidden="true" />}
-              label="Payments"
-            />
-          </>
-        )}
-      </nav>
     </div>
-  );
-}
-
-function TopNavPill({
-  active,
-  onClick,
-  label,
-  count,
-  dimmed,
-}: {
-  active: boolean;
-  onClick: () => void;
-  label: string;
-  count?: number;
-  dimmed?: boolean;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-current={active ? 'page' : undefined}
-      className={`inline-flex items-center gap-1.5 px-4 py-1.5 text-xs rounded-full transition-all whitespace-nowrap shrink-0 cursor-pointer ${
-        active
-          ? 'bg-surface-solid text-ink font-semibold shadow-sm'
-          : dimmed
-            ? 'text-ink-muted/50 hover:text-ink-muted font-medium'
-            : 'text-ink-secondary hover:text-ink font-medium'
-      }`}
-    >
-      <span>{label}</span>
-      {typeof count === 'number' && count > 0 && (
-        <span
-          className={`font-mono tabular-nums text-xs font-semibold ${
-            active ? 'text-accent' : 'text-ink-muted'
-          }`}
-        >
-          {count}
-        </span>
-      )}
-    </button>
-  );
-}
-
-function MobileTabButton({
-  active,
-  onClick,
-  icon,
-  label,
-}: {
-  active: boolean;
-  onClick: () => void;
-  icon: React.ReactNode;
-  label: string;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-current={active ? 'page' : undefined}
-      className={`flex flex-col items-center justify-center gap-1 h-12 rounded-full transition-colors cursor-pointer ${
-        active ? 'bg-accent-soft text-accent font-semibold' : 'text-ink-muted hover:text-ink font-medium'
-      }`}
-    >
-      {icon}
-      <span className="text-xs leading-none">{label}</span>
-    </button>
   );
 }
 
@@ -4625,7 +4160,7 @@ function JobDetailSlot({
 }) {
   const isXl = useIsXlScreen();
   if (isXl) {
-    return <div className="xl:col-span-5 xl:sticky xl:top-20 xl:self-start">{children}</div>;
+    return <div id="linx-detail" className="xl:col-span-5 xl:sticky xl:top-20 xl:self-start scroll-mt-20">{children}</div>;
   }
   return (
     <JobDetailSheet label={label} onClose={onClose}>
@@ -4703,7 +4238,7 @@ function JobDetailSheet({
   );
 }
 
-function MobileFiltersButton({
+function FiltersButton({
   expanded,
   controls,
   activeCount,
@@ -4720,7 +4255,7 @@ function MobileFiltersButton({
       onClick={onToggle}
       aria-expanded={expanded}
       aria-controls={controls}
-      className={`sm:hidden inline-flex items-center justify-center gap-1.5 h-10 px-4 text-sm font-semibold rounded-full border transition-colors cursor-pointer shrink-0 ${
+      className={`inline-flex items-center justify-center gap-1.5 h-10 px-4 text-sm font-semibold rounded-full border transition-colors cursor-pointer shrink-0 ${
         expanded || activeCount > 0
           ? 'bg-accent-soft border-accent-line text-ink'
           : 'bg-surface-solid/90 border-line text-ink-secondary hover:text-ink hover:border-accent-line'

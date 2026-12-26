@@ -1,4 +1,5 @@
 import { postPreview, rememberPreview } from '../lib/postPreview';
+import { CalendarPlus, ChevronDown, CircleCheck, Plus, UserRoundSearch } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import type { Property, Job, CleanerProfile } from '../types/linx';
 import { getLocalDatePartsInTimezone, resolvePropertyTimezone } from '../lib/timezone';
@@ -13,12 +14,13 @@ interface Props {
   properties: Property[];
   jobs: Job[];
   cleaners: CleanerProfile[];
+  openJob: (id: string) => void;
   publish: (input: PostJobInput) => Promise<string>;
   advanced: (property: Property, date: string, price: number) => void;
   profile: (cleaner: CleanerProfile) => void;
 }
 const field =
-  'block w-full min-w-0 mt-1 rounded-xl bg-white text-slate-950 p-3 text-base font-semibold';
+  'ws-input';
 export function QuickMarket(props: Props) {
   const [preview] = useState(postPreview);
   const [propertyId, select] = useState(() =>
@@ -33,8 +35,10 @@ export function QuickMarket(props: Props) {
   useEffect(() => {
     rememberPreview(null);
   }, []);
+  const [date, setDate] = useState(preview?.date || '');
   const [jobId, show] = useState('');
   const [request, confirm] = useState('');
+  const [showMatches, setShowMatches] = useState(false);
   const p = props.properties.find((x) => x.id === propertyId) || props.properties[0];
   const open = props.jobs
     .filter((j) => j.status === 'open' && !j.invitedCleanerId && j.scheduledDate >= todayIsoDate())
@@ -42,29 +46,28 @@ export function QuickMarket(props: Props) {
   const job =
     open.find((j) => j.id === jobId) || open.find((j) => j.propertyId === p.id) || open[0];
   return (
-    <div className="grid lg:grid-cols-2 gap-4">
+    <div className="glass-panel ws-post">
       <Composer
         key={p.id}
-        initialDate={preview?.date}
+        date={date} setDate={setDate}
         {...props}
         p={p}
         select={(id) => {
           select(id);
           show('');
         }}
-        show={show}
+        show={id => {
+          confirm('');
+          show(id);
+          setShowMatches(false);
+        }}
       />
-      <section className="min-w-0 p-4 sm:p-6 rounded-3xl border border-line space-y-3">
-        <h2 className="font-display font-bold text-xl">
-          Find a cleaner <span className="text-sm font-medium text-ink-muted">· Optional</span>
-        </h2>
-        {request && (
-          <p role="status" className="text-sm text-success">
-            {request}
-          </p>
-        )}
-        {job ? (
-          <>
+      {request && <p role="status" className="ws-success">{request}</p>}
+      {job && <section className="ws-match">
+        <button className="ws-match-toggle" type="button" onClick={() => setShowMatches(!showMatches)} aria-expanded={showMatches}>
+          <UserRoundSearch /> Find a cleaner for an open job <ChevronDown />
+        </button>
+        {showMatches && <div className="space-y-3 pt-2">
             <select
               aria-label="Open job"
               className="bg-surface-muted rounded-xl w-full p-3"
@@ -81,7 +84,7 @@ export function QuickMarket(props: Props) {
               {job.town} · {job.timeWindow}
             </p>
             {job.applicantCount ? (
-              <p>Review applications in Scheduled cleans below.</p>
+              <button className="ws-small" onClick={() => props.openJob(job.id)}>Review {job.applicantCount} {job.applicantCount === 1 ? 'application' : 'applications'}</button>
             ) : (
               <Matches
                 confirm={confirm}
@@ -90,23 +93,14 @@ export function QuickMarket(props: Props) {
                 {...props}
               />
             )}
-          </>
-        ) : (
-          <div className="rounded-2xl bg-surface-muted p-6 space-y-2">
-            <strong>Start with a public job</strong>
-            <p className="text-sm">
-              Once you publish, compare nearby cleaners here or wait for applications. Your address
-              stays private until hiring.
-            </p>
-          </div>
-        )}
-      </section>
+        </div>}
+      </section>}
     </div>
   );
 }
 
 function Composer({
-  initialDate,
+  date, setDate,
   p,
   properties,
   select,
@@ -114,16 +108,17 @@ function Composer({
   jobs,
   publish,
   advanced,
+  openJob,
 }: Props & {
-  initialDate?: string;
+  date: string; setDate: (date: string) => void;
   p: Property;
   select: (id: string) => void;
   show: (id: string) => void;
 }) {
-  const [date, setDate] = useState(initialDate || '');
   const [pay, setPay] = useState(String(p.defaultPrice || ''));
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
+  const [published,setPublished] = useState('');
   const cleanType =
     p.propertyType === 'airbnb_str'
       ? 'turnover'
@@ -133,7 +128,7 @@ function Composer({
   const g = useMarket(p.postalCode || p.streetAddress, p.town, p.beds, p.baths, p.sqft, cleanType);
   const price = Number(pay);
   const duplicate = jobs.some(
-    (j) => j.propertyId === p.id && j.scheduledDate === date && j.status !== 'cancelled',
+    (j) => j.propertyId === p.id && j.scheduledDate === date && !['cancelled','expired'].includes(j.status),
   );
   const timeWindow = '10:30 AM – 3:30 PM';
   const local = getLocalDatePartsInTimezone(
@@ -143,10 +138,7 @@ function Composer({
   const past = date === local.isoDate && local.minutesSinceMidnight >= 630;
   return (
     <form
-      className="min-w-0 rounded-3xl p-5 sm:p-6 text-white space-y-4 shadow-lg"
-      style={{
-        background: 'radial-gradient(ellipse at top right,#12576d,transparent 68%),#0d203b',
-      }}
+      className="ws-composer"
       onSubmit={async (e) => {
         e.preventDefault();
         if (busy || duplicate || past) return;
@@ -159,6 +151,7 @@ function Composer({
           return;
         }
         setBusy(true);
+        setPublished('');
         setMessage('');
         try {
           const id = await publish({
@@ -185,7 +178,7 @@ function Composer({
             stateCode: p.stateCode,
           });
           show(id);
-          setMessage('Published for ' + date + ' · Now accepting applications.');
+          setPublished(id);
           setDate('');
         } catch (err) {
           setMessage(
@@ -196,79 +189,43 @@ function Composer({
         }
       }}
     >
-      <div className="flex items-center justify-between gap-2">
-        <h2 className="font-display text-2xl font-semibold">Post New Cleaning Job</h2>
-        <span className="text-xs font-bold uppercase tracking-widest text-teal-200">
-          Quick post
-        </span>
+      <div className="ws-row">
+        <h2><CalendarPlus /> Post a cleaning job</h2>
+        <span className="ws-mode">{cleanType === 'turnover' ? 'Rental turnover' : cleanType === 'commercial' ? 'Commercial' : 'Home cleaning'}</span>
       </div>
-      <fieldset disabled={busy} className="min-w-0 space-y-3">
-        <select
-          aria-label="Saved property"
-          className={field}
-          value={p.id}
-          onChange={(e) => select(e.target.value)}
-        >
-          {properties.map((x) => (
-            <option key={x.id} value={x.id}>
-              {x.name} · {x.town}
-            </option>
-          ))}
-        </select>
-        <p className="text-sm text-sky-100 capitalize">
-          {cleanType} · {p.sqft} sq ft · {p.beds} bed · {p.baths} bath
-        </p>
-        <div className="grid grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] gap-3 text-sm">
-          <label>
-            Cleaning date
-            <input
-              required
-              type="date"
-              className={field}
-              min={local.isoDate}
-              value={date}
-              onChange={(e) => {
-                setDate(e.target.value);
-                setMessage('');
-              }}
-            />
-          </label>
-          <label>
-            Offer ($)
-            <input
-              required
-              type="number"
-              className={field}
-              min={30}
-              max={5000}
-              value={pay}
-              onChange={(e) => setPay(e.target.value)}
-            />
-          </label>
-        </div>
-        <MarketGuide guide={g} offer={price} />
-        <div className="flex flex-wrap justify-between gap-2 text-sm">
-          {timeWindow}
-          <button
-            type="button"
-            className="underline text-teal-200"
-            onClick={() => advanced(p, date, price)}
-          >
-            Edit time, repeat or save draft
-          </button>
-        </div>
-        {duplicate && <p>Already scheduled for this date. Check My Jobs.</p>}
-        {past && <p>Choose a later time or another date.</p>}
-        <button
-          disabled={duplicate || busy || past}
-          className="w-full rounded-xl py-3 font-bold bg-teal-200 hover:bg-teal-100 text-slate-950 disabled:opacity-60"
-        >
-          {busy ? 'Publishing…' : 'Publish to Market →'}
+      <fieldset disabled={busy} className="ws-compose-fields">
+        <label>Saved property
+          <select aria-label="Saved property" className={field} value={p.id} onChange={e => select(e.target.value)}>
+            {properties.map(x => <option key={x.id} value={x.id}>{x.name} · {x.town}</option>)}
+          </select>
+        </label>
+        <label>Cleaning date
+          <input required id="quick-post-date" type="date" className={field} min={local.isoDate} value={date}
+            onChange={e => { setDate(e.target.value); setMessage(''); setPublished(''); }} />
+        </label>
+        <label>Offer ($)
+          <input required type="number" inputMode="decimal" className={field} min={30} max={5000} step="0.01"
+            value={pay} onChange={e => setPay(e.target.value)} />
+        </label>
+        <button type="submit" disabled={duplicate || busy || past} className="ws-primary">
+          <Plus /> {busy ? 'Publishing…' : 'Publish to market'}
         </button>
       </fieldset>
-      <p role="status" className="text-sm">
-        {message}
-      </p>
+      <div className="ws-post-meta">
+        <span>{p.beds} bed · {p.baths} bath · {p.sqft.toLocaleString()} sq ft</span>
+        <span>{timeWindow}</span>
+        <button type="button" disabled={busy} onClick={() => advanced(p, date, price)}>Edit time, repeat or save draft</button>
+      </div>
+      <details className="ws-rate">
+        <summary>Estimated range <strong>${g.low} – ${g.high}</strong>{price > 0 && price < g.low && <span className="text-warning">Below estimate</span>}<ChevronDown /></summary>
+        <MarketGuide guide={g} offer={price} />
+      </details>
+      {duplicate && <p role="alert">Already scheduled for this date. Check My jobs.</p>}
+      {past && <p role="alert">Choose a later time or another date.</p>}
+      {message && <p role="alert" className="text-danger">{message}</p>}
+      {published && <p role="status" className="ws-success"><CircleCheck /> Job published.
+        <button type="button" onClick={() => openJob(published)}>View job</button>
+      </p>}
     </form>
   );
 }
@@ -294,7 +251,8 @@ function Matches({
         c.uid !== job.hostId && c.idVerified && c.payoutsReady !== false && leadFit(c, job).local,
     )
     .sort((a, b) => leadFit(b, job).score - leadFit(a, job).score);
-  const visible = candidates.slice(offset, offset + 3);
+  const start = offset >= candidates.length ? 0 : offset;
+  const visible = candidates.slice(start, start + 3);
   const ids = JSON.stringify(visible.map((c) => c.uid));
   useEffect(() => {
     let active = true;
@@ -319,8 +277,7 @@ function Matches({
   return (
     <>
       <p className="text-sm text-ink-muted">
-        Matching takes this job off the feed and requests confirmation by email. A decline cancels
-        the request.
+        Matching removes the public post and emails the cleaner for confirmation. If they decline, the request is cancelled.
       </p>
       {visible.map((c) => (
         <article
@@ -369,7 +326,7 @@ function Matches({
       {candidates.length > 3 && (
         <button
           className="text-accent"
-          onClick={() => page(offset + 3 >= candidates.length ? 0 : offset + 3)}
+          onClick={() => page(start + 3 >= candidates.length ? 0 : start + 3)}
         >
           More profiles →
         </button>

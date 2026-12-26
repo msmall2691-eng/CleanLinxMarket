@@ -155,7 +155,7 @@ export interface InstantBookingEligibilityResult {
 }
 
 export function normalizeTownName(town: string): string {
-  return town.trim().toLowerCase().replace(/\s+/g, ' ');
+  return (town || '').trim().toLowerCase().replace(/\s+/g, ' ');
 }
 
 export type TownCoords = { lat: number; lng: number };

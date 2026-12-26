@@ -5,6 +5,7 @@ import {
   getDoc,
   getDocs,
   limit,
+  limitToLast,
   orderBy,
   query,
   serverTimestamp,
@@ -473,12 +474,13 @@ export async function createProperty(
     const payload = {
       hostId,
       name: clampStr(input.name, FIELD_LIMITS.propertyName) || 'My Home',
-      town: clampStr(input.town, FIELD_LIMITS.homeTown) || 'Portland, ME',
+      town: clampStr(input.town, FIELD_LIMITS.homeTown),
       streetAddress: clampStr(input.streetAddress, FIELD_LIMITS.streetAddress),
+      postalCode: input.streetAddress.match(/\b(\d{5})(?:-\d{4})?$/)?.[1] || '',
       gateCode: clampStr(input.gateCode || '', FIELD_LIMITS.gateCode),
       accessNotes: clampStr(input.accessNotes || '', FIELD_LIMITS.accessNotes),
-      beds: Math.max(0, Math.min(20, Number(input.beds) || 2)),
-      baths: Math.max(0, Math.min(20, Number(input.baths) || 1)),
+      beds: Math.max(0, Math.min(20, Number.isFinite(input.beds) ? input.beds : 2)),
+      baths: Math.max(0, Math.min(20, Number.isFinite(input.baths) ? input.baths : 1)),
       sqft: Math.max(150, Math.min(30000, Math.round(Number(input.sqft) || 1200))),
       propertyType: input.propertyType,
       icalUrl: clampStr(input.icalUrl || '', FIELD_LIMITS.icalUrl),
@@ -488,10 +490,7 @@ export async function createProperty(
       defaultCleanerName: clampStr(input.defaultCleanerName || '', FIELD_LIMITS.displayName),
       defaultPrice: Math.max(30, Math.min(5000, Math.round(Number(input.defaultPrice) || 180))),
       stateCode: deriveUsStateCode(input.town),
-      ianaTimezone: clampStr(
-        Intl.DateTimeFormat().resolvedOptions().timeZone || 'America/New_York',
-        64
-      ),
+      ianaTimezone: resolvePropertyTimezone(null, input.town),
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
     };
@@ -499,6 +498,48 @@ export async function createProperty(
     return { id, ...payload };
   } catch (error) {
     handleFirestoreError(error, OperationType.CREATE, path);
+  }
+}
+
+/** Change only fields that the owner edited. Existing calendar rules, preferred
+ * cleaners and jobs must never be overwritten by a stale property form. */
+export async function updatePropertyDetails(
+  original: Property,
+  input: Pick<Property, 'name' | 'town' | 'streetAddress' | 'gateCode' | 'accessNotes' | 'beds' | 'baths' | 'sqft' | 'defaultPrice'>
+): Promise<Property> {
+  const fields = {
+    name: clampStr(input.name, FIELD_LIMITS.propertyName),
+    streetAddress: clampStr(input.streetAddress, FIELD_LIMITS.streetAddress),
+    town: clampStr(input.town, FIELD_LIMITS.homeTown),
+    gateCode: clampStr(input.gateCode, FIELD_LIMITS.gateCode),
+    accessNotes: clampStr(input.accessNotes, FIELD_LIMITS.accessNotes),
+    beds: input.beds,
+    baths: input.baths,
+    sqft: input.sqft,
+    defaultPrice: input.defaultPrice,
+  };
+  if (!fields.name || !fields.streetAddress || !fields.town ||
+      !(fields.beds >= 0 && fields.beds <= 20 && fields.baths >= 0 && fields.baths <= 20 &&
+        fields.sqft >= 150 && fields.sqft <= 30000 && fields.defaultPrice >= 30 && fields.defaultPrice <= 5000)) {
+    throw new Error('Check the address, property size and rate before saving.');
+  }
+  const changed = Object.fromEntries(
+    Object.entries(fields).filter(([key, value]) => original[key as keyof typeof fields] !== value)
+  );
+  if (!Object.keys(changed).length) return original;
+  if ('town' in changed) {
+    changed.stateCode = deriveUsStateCode(fields.town);
+    changed.ianaTimezone = resolvePropertyTimezone(null, fields.town);
+  }
+  if ('streetAddress' in changed || 'town' in changed) {
+    changed.postalCode = fields.streetAddress.match(/\b(\d{5})(?:-\d{4})?$/)?.[1] || '';
+  }
+  const path = 'properties/' + original.id;
+  try {
+    await updateDoc(doc(db, 'properties', original.id), { ...changed, updatedAt: serverTimestamp() });
+    return { ...original, ...changed };
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
   }
 }
 
@@ -1234,7 +1275,7 @@ export async function listJobMessages(jobId: string): Promise<JobMessage[]> {
     const q = query(
       collection(db, 'jobs', jobId, 'messages'),
       orderBy('createdAt', 'asc'),
-      limit(60)
+      limitToLast(60)
     );
     const snap = await getDocs(q);
     return snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<JobMessage, 'id'>) }));

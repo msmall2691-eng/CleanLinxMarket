@@ -1,7 +1,8 @@
 interface GoogleSignInButtonProps {
   label?: string;
   disabled?: boolean;
-  onClick: () => void;
+  onClick?: () => void;
+  type?: 'button' | 'submit';
   className?: string;
 }
 
@@ -9,11 +10,12 @@ export function GoogleSignInButton({
   label = 'Sign in with Google',
   disabled = false,
   onClick,
+  type = 'button',
   className = '',
 }: GoogleSignInButtonProps) {
   return (
     <button
-      type="button"
+      type={type}
       disabled={disabled}
       onClick={onClick}
       className={`gsi-material-button ${className}`}

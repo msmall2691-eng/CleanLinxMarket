@@ -1,4 +1,12 @@
 @import "tailwindcss";
+
+@font-face {
+  font-family: "Inter";
+  src: url("/fonts/inter-latin-wght-normal.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+}
+
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
@@ -33,11 +41,11 @@
   --color-glass: var(--linx-glass);
 }
 
-/* Typography – two fonts only: Urbanist (headings) + Plus Jakarta Sans (body) */
+/* One variable family across the public site, forms and data tables. */
 :root {
-  --linx-font-display: "Urbanist", ui-sans-serif, system-ui, sans-serif;
-  --linx-font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
-  --linx-font-mono: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --linx-font-display: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --linx-font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --linx-font-mono: "Inter", ui-sans-serif, system-ui, sans-serif;
   --linx-display-tracking: -0.02em;
   --linx-hero-tracking: -0.03em;
   --linx-wordmark-tracking: -0.015em;

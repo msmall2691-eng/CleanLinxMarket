@@ -1,3 +1,4 @@
+import { jobLink } from './server/jobLinks.ts';
 import {zipMarket} from './server/zipMarket.ts';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -31,6 +32,7 @@ import {
   verifySchedulerOidcToken,
   type VerifiedOidcCaller,
 } from './server/firebaseAdmin.ts';
+import { listActiveSchedule, listAdminFollowUps, updateAdminFollowUps } from './server/adminFollowUps.ts';
 import { AdminBookingAdapter, AdminExpirationAdapter } from './server/adminAdapters.ts';
 import { profileRef, updateWorkflow } from './server/ownerWorkflow.ts';
 import type { Firestore } from 'firebase-admin/firestore';
@@ -113,6 +115,7 @@ import {
 import {
   assertAuthorizedAdmin,
   getAdminDashboardOverview,
+  getAdminJobCounts,
   getPlatformReadinessStatus,
   isAuthorizedAdmin,
   listAdminPaymentDisputes,
@@ -1093,7 +1096,7 @@ export function createLinxApp(options: CreateLinxAppOptions = {}) {
             event: nextStatus,
             subject: labels[nextStatus].subject,
             smsBody: labels[nextStatus].body,
-            emailBody: labels[nextStatus].body,
+            emailBody: labels[nextStatus].body + '\n\nView your cleaning job: ' + jobLink('host', jobId),
           });
         } catch {
           // Never fail status transitions on notification provider error
@@ -1647,10 +1650,44 @@ export function createLinxApp(options: CreateLinxAppOptions = {}) {
       const idToken = extractBearerToken(req);
       const identity = await getBookingAdapter().verifyIdToken(idToken);
       assertAuthorizedAdmin(identity);
+      if (req.query.counts === 'jobs') {
+        const db = getAdminFirestore();
+        const [counts, schedule] = await Promise.all([
+          getAdminJobCounts(db),
+          req.query.schedule === '1' ? listActiveSchedule(db, identity) : undefined,
+        ]);
+        res.set('Cache-Control', 'no-store').json({ ...counts, schedule });
+        return;
+      }
       const overview = await getAdminDashboardOverview(getAdminFirestore());
       res.status(200).json(overview);
     } catch (err: unknown) {
       handleBookingError(err, res, 'Unable to load admin overview.');
+    }
+  });
+
+  app.get('/api/admin/follow-ups', async (req: Request, res: Response) => {
+    if (!enforceRateLimit(validateIpLimiter, `ip:${getClientIp(req)}`, res, 'ip')) return;
+    try {
+      const identity = await getBookingAdapter().verifyIdToken(extractBearerToken(req));
+      assertAuthorizedAdmin(identity);
+      res.set('Cache-Control', 'no-store').json(await listAdminFollowUps(getAdminFirestore(), identity));
+    } catch (err: unknown) {
+      handleBookingError(err, res, 'Unable to load staff reminders.');
+    }
+  });
+
+  app.post('/api/admin/follow-ups', async (req: Request, res: Response) => {
+    if (!enforceRateLimit(mutateIpLimiter, `ip:${getClientIp(req)}`, res, 'ip')) return;
+    try {
+      const token = extractBearerToken(req);
+      if (!enforceRateLimit(mutateUserLimiter, `tok:${hashTokenKey(token)}`, res, 'user')) return;
+      const identity = await getBookingAdapter().verifyIdToken(token);
+      assertAuthorizedAdmin(identity);
+      const changed = await updateAdminFollowUps(getAdminFirestore(), identity, req.body);
+      res.set('Cache-Control', 'no-store').json({ changed });
+    } catch (err: unknown) {
+      handleBookingError(err, res, 'Unable to save staff reminders.');
     }
   });
 
