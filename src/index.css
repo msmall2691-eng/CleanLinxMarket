@@ -2,6 +2,10 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
+  --text-hero: clamp(2.6rem, 6vw, 4.6rem);
+  --text-section: clamp(1.75rem, 3.6vw, 2.5rem);
+  --text-caption: 0.6875rem;
+  --text-micro: 0.625rem;
   --font-display: var(--linx-font-display);
   --font-sans: var(--linx-font-sans);
   --font-mono: var(--linx-font-mono);

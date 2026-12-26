@@ -169,25 +169,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
 
       // Never overwrite an existing user's role or activeView from frontend options.
-      // Only non-role preferences (displayName / hostType for customers) may be updated.
+      // Returning through signup must not rewrite an existing profile.
       const patch: AccountSettingsPatch = {};
-      if (options?.signup && !isNewUser) {
-        if (
-          options.signup.displayName &&
-          options.signup.displayName.trim() &&
-          options.signup.displayName.trim() !== account.displayName
-        ) {
-          patch.displayName = options.signup.displayName.trim();
-          account.displayName = options.signup.displayName.trim();
-        }
-        if (
-          isCustomerAccountRole(account.role) &&
-          options.signup.hostType !== account.hostType
-        ) {
-          patch.hostType = options.signup.hostType;
-          account.hostType = options.signup.hostType;
-        }
-      } else if (
+      if (
         options?.preferredHostType &&
         isCustomerAccountRole(account.role) &&
         options.preferredHostType !== account.hostType
@@ -403,7 +387,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       // Fallback to redirect for browsers that block popups or third-party cookies
       if (
         code === 'auth/popup-blocked' ||
-        code === 'auth/popup-closed-by-user' ||
         code === 'auth/unauthorized-domain' ||
         code === 'auth/internal-error'
       ) {
@@ -462,7 +445,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         : '';
       if (
         code === 'auth/popup-blocked' ||
-        code === 'auth/popup-closed-by-user' ||
         code === 'auth/unauthorized-domain' ||
         code === 'auth/internal-error'
       ) {

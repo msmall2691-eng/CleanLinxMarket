@@ -6,12 +6,13 @@ import {
   ClipboardCheck,
   Clock,
   Home,
+  Building2,
   X,
 } from 'lucide-react';
 import {
   CURRENT_LEGAL_VERSIONS,
-  type AccountRole,
-  type HostType,
+
+
   type LegalDocumentKey,
 } from '../types/linx';
 import type { SignUpWithGoogleOptions } from '../context/AuthContext';
@@ -36,27 +37,33 @@ interface AuthModalProps {
   onClose: () => void;
   onClearAuthError?: () => void;
   onSignUp: (options: SignUpWithGoogleOptions) => Promise<void>;
-  onSignIn: () => Promise<void>;
+  onSignIn: () => Promise<'needs_signup' | void>;
   onRetrySessionVerification?: () => Promise<void>;
   onSignOutAndRetry?: () => Promise<void>;
 }
 
 const ROLE_OPTIONS: {
-  key: AccountRole;
+  key: WorkspacePersona;
   title: string;
   subtitle: string;
   icon: typeof Home;
 }[] = [
   {
-    key: 'customer',
-    title: 'I need a cleaner',
-    subtitle: 'Find and book cleaning pros for your home or rental property.',
+    key: 'residential',
+    title: 'Clean my home',
+    subtitle: 'Book a one-time or recurring home clean.',
     icon: Home,
+  },
+  {
+    key: 'str_host',
+    title: 'Manage a vacation rental',
+    subtitle: 'Schedule Airbnb or Vrbo turnovers between guests.',
+    icon: Building2,
   },
   {
     key: 'cleaner',
     title: "I'm a cleaner",
-    subtitle: 'Find cleaning work in your area and grow your client base.',
+    subtitle: 'Set your area and rate, verify your ID and find local jobs.',
     icon: ClipboardCheck,
   },
 ];
@@ -76,9 +83,7 @@ export function AuthModal({
 }: AuthModalProps) {
   const dialogRef = useDialogA11y<HTMLDivElement>(onClose);
   const [mode, setMode] = useState<AuthModalMode>(initialMode);
-  const [roleChoice, setRoleChoice] = useState<AccountRole>(
-    initialRole === 'cleaner' ? 'cleaner' : 'customer'
-  );
+  const [roleChoice, setRoleChoice] = useState<WorkspacePersona>(initialRole);
   const [displayName, setDisplayName] = useState('');
   const [termsAccepted, setTermsAccepted] = useState(false);
   const isCleanerRole = roleChoice === 'cleaner';
@@ -123,8 +128,8 @@ export function AuthModal({
 
   const buildSignUpOptions = (): SignUpWithGoogleOptions => {
     return {
-      role: roleChoice,
-      hostType: 'residential' as HostType,
+      role: isCleanerRole ? 'cleaner' : 'customer',
+      hostType: roleChoice === 'str_host' ? 'str_host' : 'residential',
       displayName: displayName.trim() || undefined,
       termsAccepted,
       termsVersion: CURRENT_LEGAL_VERSIONS.terms,
@@ -143,12 +148,17 @@ export function AuthModal({
     await onSignUp(buildSignUpOptions());
   };
 
+  const submitSignIn = async () => {
+    if (await onSignIn() === 'needs_signup') setMode('signup');
+  };
+
   const handleTriggerCurrentFlow = () => {
     if (isRateLimited || signingIn) return;
     if (mode === 'signup') {
+      if (!termsAccepted) { setTermsError(true); return; }
       void onSignUp(buildSignUpOptions());
     } else {
-      void onSignIn();
+      void submitSignIn();
     }
   };
 
@@ -261,9 +271,9 @@ export function AuthModal({
             <form onSubmit={handleSubmitSignUp} className="space-y-5">
               <div className="space-y-2">
                 <p className="text-xs font-semibold text-ink">
-                  Select your account type
+                  What would you like to do?
                 </p>
-                <div role="radiogroup" aria-label="Account type" className="space-y-2">
+                <div role="group" aria-label="Account type" className="space-y-2">
                   {ROLE_OPTIONS.map((opt) => {
                     const Icon = opt.icon;
                     const active = roleChoice === opt.key;
@@ -271,9 +281,14 @@ export function AuthModal({
                       <button
                         key={opt.key}
                         type="button"
-                        role="radio"
-                        aria-checked={active}
-                        onClick={() => setRoleChoice(opt.key)}
+                        aria-pressed={active}
+                        disabled={signingIn}
+                        onClick={() => {
+                          if (active) return;
+                          setRoleChoice(opt.key);
+                          setTermsAccepted(false);
+                          setTermsError(false);
+                        }}
                         className={`w-full text-left p-3.5 rounded-2xl border transition-all cursor-pointer flex items-start justify-between gap-3 ${
                           active
                             ? 'bg-accent-soft border-accent shadow-[0_0_0_1px_var(--linx-accent-line)]'
@@ -307,12 +322,12 @@ export function AuthModal({
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-ink-secondary mb-1">
+                <label htmlFor="signup-name" className="block text-xs font-medium text-ink-secondary mb-1">
                   Your name (optional)
                 </label>
                 <input
                   type="text"
-                  maxLength={80}
+                  id="signup-name" autoComplete="name" maxLength={80}
                   value={displayName}
                   onChange={(e) => setDisplayName(e.target.value)}
                   placeholder="Defaults to your Google name"
@@ -412,7 +427,7 @@ export function AuthModal({
               <button
                 type="button"
                 disabled={signingIn || isRateLimited}
-                onClick={() => void onSignIn()}
+                onClick={() => void submitSignIn()}
                 className="w-full h-12 inline-flex items-center justify-center gap-2 px-5 text-sm font-semibold text-cta-ink bg-cta rounded-xl hover:bg-cta-hover active:scale-[0.98] disabled:opacity-60 disabled:cursor-not-allowed transition-all shadow-sm cursor-pointer"
               >
                 {isRateLimited ? (

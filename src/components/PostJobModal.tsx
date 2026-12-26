@@ -103,7 +103,8 @@ export function PostJobModal({
 }: PostJobModalProps) {
   // No Escape-to-close here: like the backdrop, it would throw away a half-filled job.
   const dialogRef = useDialogA11y<HTMLDivElement>();
-  const isStr = hostType === 'str_host';
+  const matchedProp = properties.find((p) => p.id === initialPreset?.propertyId);
+  const isStr = matchedProp ? matchedProp.propertyType === 'airbnb_str' : hostType === 'str_host';
 
   const orderedProperties = [...properties].sort((a, b) => {
     const aMatch = isStr ? a.propertyType === 'airbnb_str' : a.propertyType === 'residential';
@@ -111,7 +112,6 @@ export function PostJobModal({
     return aMatch === bMatch ? 0 : aMatch ? -1 : 1;
   });
 
-  const matchedProp = properties.find((p) => p.id === initialPreset?.propertyId);
   const initialCleanerId = initialPreset?.invitedCleanerId || matchedProp?.defaultCleanerId || '';
 
   const [bookingPath, setBookingPath] = useState<'open_job' | 'direct_cleaner'>(
@@ -129,7 +129,7 @@ export function PostJobModal({
   const [baths, setBaths] = useState(String(initialPreset?.baths ?? matchedProp?.baths ?? 2));
   const [sqft, setSqft] = useState(String(initialPreset?.sqft ?? matchedProp?.sqft ?? 1600));
   const [cleanType, setCleanType] = useState<CleanType>(
-    initialPreset?.cleanType || (isStr ? 'turnover' : 'standard')
+    initialPreset?.cleanType || (isStr ? 'turnover' : matchedProp?.propertyType === 'commercial' ? 'commercial' : 'standard')
   );
   const [scheduledDate, setScheduledDate] = useState(
     initialPreset?.scheduledDate || todayIsoDate(3)
@@ -288,9 +288,23 @@ export function PostJobModal({
   );
 
   const handleSelectProperty = (propId: string) => {
+    if (propId === selectedPropertyId) return;
+    if ((photos.length || notes.trim()) && !window.confirm('Changing properties clears the current job photos and notes. Continue?')) return;
     setSelectedPropertyId(propId);
+    setPhotos([]);
+    setNotes('');
     const prop = properties.find((p) => p.id === propId);
-    if (!prop) return;
+    // Never carry private access instructions or a previous property's default cleaner.
+    // Keep a direct request private until the owner chooses a replacement.
+    if (selectedPropertyId) setInvitedCleanerId('');
+    if (!prop) {
+      setPropertyName('');
+      setTown('');
+      setStreetAddress('');
+      setGateCode('');
+      setAccessNotes('');
+      return;
+    }
     setPropertyName(prop.name);
     setTown(prop.town);
     setBeds(String(prop.beds));

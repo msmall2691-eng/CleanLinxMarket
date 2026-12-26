@@ -34,23 +34,11 @@ jobs:
         run: npx eslint firestore.rules
 
       - name: Run TypeScript typecheck and production Vite build
-        run: npm run lint && npm run build
+        run: npm run lint && npm run build:all
 
-      - name: Run backend and marketplace unit/integration tests (no emulator required)
-        env:
-          GOOGLE_APPLICATION_CREDENTIALS: tests/fixtures/dummy-service-account.json
-        run: |
-          npx tsx --test \
-            tests/phase0-phase1-verification.test.ts \
-            tests/phase2-booking-architecture.test.ts \
-            tests/phase2-hardening.test.ts \
-            tests/phase25-backend.test.ts \
-            tests/funnel-analytics.test.ts \
-            tests/job-alerts.test.ts
-
-      - name: Run live Firestore security rules tests against Firestore Emulator
+      - name: Run marketplace, dashboard and rules tests against local Firestore
         env:
           FIRESTORE_PROJECT_ID: linx-marketplace
         run: |
           firebase emulators:exec --only firestore --project linx-marketplace \
-            "npx tsx --test tests/firestore-rules.emulator.test.ts"
+            "npx tsx --test --test-concurrency=1 tests/*.test.ts"

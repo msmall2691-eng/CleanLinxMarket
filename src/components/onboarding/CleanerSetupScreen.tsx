@@ -34,7 +34,7 @@ export function CleanerSetupScreen({
     );
   };
 
-  const canSubmit = isValidTownValue(homeTown) && serviceTowns.length >= 1 && hourlyRate > 0;
+  const canSubmit = isValidTownValue(homeTown) && serviceTowns.length >= 1 && hourlyRate >= 15 && hourlyRate <= 300;
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -142,6 +142,12 @@ export function CleanerSetupScreen({
                 placeholder="Add a town, like Biddeford, ME"
                 inputClassName="w-full px-2 py-1.5 text-base sm:text-sm bg-transparent border-none text-ink placeholder:text-ink-muted"
               />
+              {isValidTownValue(homeTown) && !serviceTowns.includes(homeTown.trim()) && (
+                <button type="button" className="text-sm font-semibold text-accent py-2"
+                  onClick={() => toggleServiceTown(homeTown.trim())}>
+                  + Add {homeTown.trim()} as a service town
+                </button>
+              )}
               {serviceTowns.length > 0 && (
                 <div className="flex flex-wrap gap-1.5 mt-2">
                   {serviceTowns.map((t) => (
@@ -166,10 +172,10 @@ export function CleanerSetupScreen({
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-ink-secondary mb-1">
+            <label htmlFor="setup-hourly-rate" className="block text-xs font-semibold text-ink-secondary mb-1">
               Hourly rate * ($/hr)
             </label>
-            <input
+            <input id="setup-hourly-rate"
               type="number"
               required
               min={15}
@@ -181,11 +187,11 @@ export function CleanerSetupScreen({
               }}
               placeholder="35"
               className={`w-full px-3.5 py-2.5 text-base sm:text-sm bg-surface-solid/90 border rounded-xl text-ink ${
-                hourlyRate > 0 && hourlyRate < 15 ? 'border-danger' : 'border-line-strong'
+                hourlyRate > 0 && (hourlyRate < 15 || hourlyRate > 300) ? 'border-danger' : 'border-line-strong'
               }`}
             />
-            {hourlyRate > 0 && hourlyRate < 15 && (
-              <p className="text-xs text-danger mt-1">Minimum rate is $15/hr.</p>
+            {hourlyRate > 0 && (hourlyRate < 15 || hourlyRate > 300) && (
+              <p className="text-xs text-danger mt-1">Enter a rate between $15 and $300 per hour.</p>
             )}
             <p className="text-xs text-ink-muted mt-1">Most New England cleaners charge $30–$50/hr. You can change this anytime.</p>
           </div>

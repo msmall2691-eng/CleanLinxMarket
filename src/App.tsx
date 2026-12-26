@@ -307,11 +307,11 @@ function LinxAppShell() {
     }
   };
 
-  const handleSignInSubmit = async () => {
+  const handleSignInSubmit = async (): Promise<'needs_signup' | void> => {
     const result = await signInWithGoogle();
     if (result === 'needs_signup') {
       setAuthModal((prev) => ({ ...prev, open: true, mode: 'signup' }));
-      return;
+      return 'needs_signup';
     }
     if (result) {
       setAuthModal((prev) => ({ ...prev, open: false }));

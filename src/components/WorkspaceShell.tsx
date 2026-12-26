@@ -2172,6 +2172,7 @@ export function WorkspaceShell({
   if (onboardingStep === 'host_setup' && user && userAccount) {
     return (
       <HostSetupScreen
+        initialHostType={hostType}
         hostId={user.uid}
         hostName={userAccount.displayName || user.displayName || 'Host'}
         setHostType={setHostType}

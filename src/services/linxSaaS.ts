@@ -121,6 +121,8 @@ export interface AdminOverviewResponse {
     totalProperties?: number;
     pendingVerifications: number;
     activeJobs: number;
+    openJobs?: number;
+    pendingJobs?: number;
     completedJobs?: number;
     grossVolumeCents?: number;
     disputedOrFailedPayments: number;

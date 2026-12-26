@@ -65,7 +65,7 @@ export function UpcomingJobsCard({ jobs, onSelectJob, onOpenAll }: UpcomingJobsC
                     </span>
                   </span>
                   <span
-                    className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-bold ${
+                    className={`shrink-0 rounded-full px-2.5 py-1 text-caption font-bold ${
                       isToday ? 'bg-accent-soft text-accent' : 'bg-success-soft text-success'
                     }`}
                   >

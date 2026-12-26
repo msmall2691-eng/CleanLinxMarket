@@ -116,7 +116,7 @@ export async function getPlatformReadinessStatus(identity: VerifiedAuthIdentity)
 }
 
 export async function getAdminDashboardOverview(db: Firestore) {
-  const [usersSnap, cleanersSnap, propertiesSnap, activeJobsSnap, completedJobsSnap, disputedSnap, auditSnap] =
+  const [usersSnap, cleanersSnap, propertiesSnap, activeJobsSnap, openJobsSnap, pendingJobsSnap, completedJobsSnap, disputedSnap, auditSnap] =
     await Promise.all([
       db.collection('users').limit(300).get(),
       db.collection('cleanerProfiles').limit(300).get(),
@@ -124,8 +124,9 @@ export async function getAdminDashboardOverview(db: Firestore) {
       db
         .collection('jobs')
         .where('status', 'in', ['open', 'pending_acceptance', 'hired', 'on_the_way', 'arrived'])
-        .limit(300)
-        .get(),
+        .count().get(),
+      db.collection('jobs').where('status', '==', 'open').count().get(),
+      db.collection('jobs').where('status', '==', 'pending_acceptance').count().get(),
       db
         .collection('jobs')
         .where('status', 'in', ['completed', 'paid'])
@@ -207,7 +208,9 @@ export async function getAdminDashboardOverview(db: Firestore) {
       suspendedUsers,
       totalProperties: propertiesSnap.size,
       pendingVerifications,
-      activeJobs: activeJobsSnap.size,
+      activeJobs: activeJobsSnap.data().count,
+      openJobs: openJobsSnap.data().count,
+      pendingJobs: pendingJobsSnap.data().count,
       completedJobs: completedJobsSnap.size,
       grossVolumeCents,
       disputedOrFailedPayments: disputedSnap.size,

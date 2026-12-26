@@ -8,6 +8,7 @@ import { hostTypeForPropertyType } from '../../lib/onboarding';
 import type { PropertyType } from '../../types/linx';
 
 interface HostSetupScreenProps {
+  initialHostType: 'str_host' | 'residential';
   hostId: string;
   hostName: string;
   onDone: () => void;
@@ -16,6 +17,7 @@ interface HostSetupScreenProps {
 }
 
 export function HostSetupScreen({
+  initialHostType,
   hostId,
   hostName,
   onDone,
@@ -23,7 +25,7 @@ export function HostSetupScreen({
   onSignOut,
 }: HostSetupScreenProps) {
   const [showWelcome, setShowWelcome] = useState(true);
-  const [propertyType, setPropertyType] = useState<PropertyType>('airbnb_str');
+  const [propertyType, setPropertyType] = useState<PropertyType>(initialHostType === 'str_host' ? 'airbnb_str' : 'residential');
   const [name, setName] = useState('');
   const [town, setTown] = useState('');
   const [streetAddress, setStreetAddress] = useState('');
@@ -119,8 +121,8 @@ export function HostSetupScreen({
 
         <form onSubmit={handleSave} className="soft-card rounded-3xl p-6 space-y-5">
           <div>
-            <label className="block text-xs font-semibold text-ink-secondary mb-1">Property type</label>
-            <select
+            <label htmlFor="setup-property-type" className="block text-xs font-semibold text-ink-secondary mb-1">Property type</label>
+            <select id="setup-property-type"
               value={propertyType}
               onChange={(e) => setPropertyType(e.target.value as PropertyType)}
               className="w-full px-3.5 py-2.5 text-base sm:text-sm bg-surface-solid/90 border border-line-strong rounded-xl text-ink"
@@ -132,8 +134,8 @@ export function HostSetupScreen({
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-ink-secondary mb-1">Property name</label>
-            <input
+            <label htmlFor="setup-property-name" className="block text-xs font-semibold text-ink-secondary mb-1">Property name</label>
+            <input id="setup-property-name"
               type="text"
               maxLength={FIELD_LIMITS.propertyName}
               value={name}
@@ -165,8 +167,8 @@ export function HostSetupScreen({
 
           <div className="grid grid-cols-3 gap-4">
             <div>
-              <label className="block text-xs font-semibold text-ink-secondary mb-1">Beds</label>
-              <input
+              <label htmlFor="setup-beds" className="block text-xs font-semibold text-ink-secondary mb-1">Beds</label>
+              <input id="setup-beds"
                 type="number"
                 min={0}
                 max={20}
@@ -176,8 +178,8 @@ export function HostSetupScreen({
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-ink-secondary mb-1">Baths</label>
-              <input
+              <label htmlFor="setup-baths" className="block text-xs font-semibold text-ink-secondary mb-1">Baths</label>
+              <input id="setup-baths"
                 type="number"
                 min={0}
                 max={20}
@@ -187,8 +189,8 @@ export function HostSetupScreen({
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-ink-secondary mb-1">Sq ft</label>
-              <input
+              <label htmlFor="setup-sq-ft" className="block text-xs font-semibold text-ink-secondary mb-1">Sq ft</label>
+              <input id="setup-sq-ft"
                 type="number"
                 min={150}
                 max={30000}
@@ -205,7 +207,7 @@ export function HostSetupScreen({
 
           <button
             type="submit"
-            disabled={saving || !town.trim()}
+            disabled={saving || !isValidTownValue(town)}
             className="w-full py-3 rounded-full bg-cta hover:bg-cta-hover text-cta-ink font-semibold text-sm shadow-sm active:scale-[0.98] transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed disabled:active:scale-100"
           >
             {saving ? 'Saving...' : 'Save & continue'}

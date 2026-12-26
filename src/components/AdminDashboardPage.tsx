@@ -118,6 +118,7 @@ export function AdminDashboardPage({
   const [verifications, setVerifications] = useState<AdminVerificationQueueItem[]>([]);
   const [disputes, setDisputes] = useState<Job[]>([]);
   const [funnel, setFunnel] = useState<AdminFunnelResponse | null>(null);
+  const [refreshKey, setRefreshKey] = useState(0);
   const [funnelDays, setFunnelDays] = useState(30);
   const [funnelError, setFunnelError] = useState<string | null>(null);
 
@@ -166,6 +167,7 @@ export function AdminDashboardPage({
 
   useEffect(() => {
     let cancelled = false;
+    setFunnel(null);
     setFunnelError(null);
     fetchAdminFunnel(funnelDays)
       .then((data) => {
@@ -179,7 +181,7 @@ export function AdminDashboardPage({
     return () => {
       cancelled = true;
     };
-  }, [funnelDays]);
+  }, [funnelDays, refreshKey]);
 
   const filteredUsers = useMemo(() => {
     const list = usersData?.users ?? [];
@@ -355,8 +357,8 @@ export function AdminDashboardPage({
           <div className="flex items-center gap-2">
             <button
               type="button"
-              onClick={() => void loadAll()}
-              disabled={loading}
+              onClick={() => { setRefreshKey(k => k + 1); void loadAll(); }}
+              disabled={loading} aria-label="Refresh dashboard"
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-line bg-surface hover:bg-canvas text-xs font-medium text-ink transition-colors disabled:opacity-50"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
@@ -433,10 +435,10 @@ export function AdminDashboardPage({
                 </p>
               </div>
               <div className="glass-panel rounded-2xl p-4 space-y-1">
-                <p className="text-xs font-medium text-ink-muted">Visitors ({funnelDays}d)</p>
-                <p className="text-2xl font-bold text-ink tabular-nums">{totalVisitors}</p>
+                <p className="text-xs font-medium text-ink-muted">Landing views ({funnelDays}d)</p>
+                <p className="text-2xl font-bold text-ink tabular-nums">{funnel ? totalVisitors : '—'}</p>
                 <p className="text-xs text-ink-muted">
-                  {totalSignups} sign-ups ({percentOf(totalSignups, totalVisitors)})
+                  {funnel ? totalSignups + ' signup completions' : funnelError ? 'Analytics unavailable' : 'Loading analytics…'}
                 </p>
               </div>
               <div className="glass-panel rounded-2xl p-4 space-y-1">
@@ -449,7 +451,7 @@ export function AdminDashboardPage({
                 </p>
               </div>
               <div className="glass-panel rounded-2xl p-4 space-y-1">
-                <p className="text-xs font-medium text-ink-muted">Gross Job Volume</p>
+                <p className="text-xs font-medium text-ink-muted">Completed job value</p>
                 <p className="text-2xl font-bold text-ink tabular-nums">
                   {formatCurrencyFromCents(overview?.counts.grossVolumeCents ?? 0)}
                 </p>
@@ -458,6 +460,17 @@ export function AdminDashboardPage({
                 </p>
               </div>
             </div>
+            {overview && <section aria-label="Live job demand" className="glass-panel rounded-2xl p-5 space-y-3">
+              <h2 className="text-sm font-semibold text-ink">Jobs awaiting a cleaner</h2>
+              <div className="grid grid-cols-2 gap-4">
+                <div><p className="text-2xl font-bold text-ink tabular-nums">{overview.counts.openJobs ?? '—'}</p>
+                  <p className="text-xs text-ink-muted">Open marketplace jobs</p></div>
+                <div><p className="text-2xl font-bold text-ink tabular-nums">{overview.counts.pendingJobs ?? '—'}</p>
+                  <p className="text-xs text-ink-muted">Waiting for acceptance</p></div>
+              </div>
+              <p className="text-xs text-ink-muted">Active job counts include all matching jobs. Account, property and completed job metrics use up to 300 records each. Job value includes unpaid completions.</p>
+            </section>}
+
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               <div className="glass-panel rounded-2xl p-5 space-y-3">
@@ -565,7 +578,7 @@ export function AdminDashboardPage({
               <div>
                 <h1 className="text-lg font-semibold text-ink">Visitors, Traffic & Sign-up Funnel</h1>
                 <p className="text-xs text-ink-muted">
-                  First-party privacy-friendly analytics (no cookies or third-party trackers).
+                  These counts measure events. People can visit or try again, so percentages compare event totals.
                 </p>
               </div>
               <div className="inline-flex rounded-xl border border-line bg-surface p-1">
@@ -590,16 +603,18 @@ export function AdminDashboardPage({
               </div>
             )}
 
+            {!funnel && !funnelError && <p role="status">Loading analytics…</p>}
+            {funnel && <>
             <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
               <div className="glass-panel rounded-2xl p-4 space-y-1">
-                <p className="text-xs text-ink-muted">Landing Visitors</p>
-                <p className="text-2xl font-bold text-ink tabular-nums">{totalVisitors}</p>
-                <p className="text-xs text-ink-muted">Unique visit sessions</p>
+                <p className="text-xs text-ink-muted">Landing views</p>
+                <p className="text-2xl font-bold text-ink tabular-nums">{funnel ? totalVisitors : '—'}</p>
+                <p className="text-xs text-ink-muted">Once per page load</p>
               </div>
               <div className="glass-panel rounded-2xl p-4 space-y-1">
                 <p className="text-xs text-ink-muted">Picked a Path</p>
                 <p className="text-2xl font-bold text-ink tabular-nums">{totalPathPicks}</p>
-                <p className="text-xs text-ink-muted">{percentOf(totalPathPicks, totalVisitors)} of visitors</p>
+                <p className="text-xs text-ink-muted">{percentOf(totalPathPicks, totalVisitors)} of views</p>
               </div>
               <div className="glass-panel rounded-2xl p-4 space-y-1">
                 <p className="text-xs text-ink-muted">Started Sign-up</p>
@@ -609,7 +624,7 @@ export function AdminDashboardPage({
               <div className="glass-panel rounded-2xl p-4 space-y-1">
                 <p className="text-xs text-ink-muted">Completed Sign-up</p>
                 <p className="text-2xl font-bold text-success tabular-nums">{totalSignups}</p>
-                <p className="text-xs text-ink-muted">{percentOf(totalSignups, totalVisitors)} overall conv.</p>
+                <p className="text-xs text-ink-muted">{percentOf(totalSignups, totalVisitors)} of views</p>
               </div>
             </div>
 
@@ -618,7 +633,7 @@ export function AdminDashboardPage({
               <div className="flex items-center justify-between">
                 <h2 className="text-sm font-semibold text-ink flex items-center gap-2">
                   <TrendingUp className="w-4 h-4 text-accent" />
-                  Daily Visitors & Sign-ups
+                  Daily landing views & Sign-ups
                 </h2>
                 <span className="text-xs text-ink-muted">
                   {funnel ? `${funnel.from} → ${funnel.to}` : 'Loading...'}
@@ -634,7 +649,7 @@ export function AdminDashboardPage({
                     <Area
                       type="monotone"
                       dataKey="visitors"
-                      name="Visitors"
+                      name="Landing views"
                       stroke="#2563eb"
                       fill="#2563eb"
                       fillOpacity={0.18}
@@ -696,6 +711,7 @@ export function AdminDashboardPage({
                         <th className="py-2 px-2 font-medium text-right">Picked</th>
                         <th className="py-2 px-2 font-medium text-right">Started</th>
                         <th className="py-2 pl-2 font-medium text-right">Completed</th>
+                        <th className="py-2 pl-3 text-right">Completed / started</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -709,7 +725,10 @@ export function AdminDashboardPage({
                             {funnel?.totals.signupStarted[path] ?? 0}
                           </td>
                           <td className="py-2.5 pl-2 text-right font-semibold text-success tabular-nums">
-                            {funnel?.totals.signupCompleted[path] ?? 0}
+                            {funnel.totals.signupCompleted[path]}
+                          </td>
+                          <td className="py-2 pl-3 text-right tabular-nums">
+                            {percentOf(funnel.totals.signupCompleted[path], funnel.totals.signupStarted[path])}
                           </td>
                         </tr>
                       ))}
@@ -718,6 +737,7 @@ export function AdminDashboardPage({
                 </div>
               </div>
             </div>
+            </>}
           </div>
         )}
 

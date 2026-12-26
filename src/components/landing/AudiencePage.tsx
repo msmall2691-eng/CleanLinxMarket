@@ -73,7 +73,7 @@ export function AudiencePage({ kind, startLabel, onStart, onOpenOther }: Audienc
   return (
     <>
       <section className="max-w-[1160px] mx-auto px-6 pt-10 pb-6 text-center">
-        <h1 className="linx-hero-title text-[clamp(2.6rem,6vw,4.5rem)] leading-[0.98] font-extrabold text-ink">
+        <h1 className="linx-hero-title text-hero leading-[0.98] font-extrabold text-ink">
           {isHosts ? (
             <>
               For hosts and <span className="linx-grad-text">homeowners.</span>
@@ -292,7 +292,7 @@ export function AudiencePage({ kind, startLabel, onStart, onOpenOther }: Audienc
               </span>
               <h2
                 id={`${f.key}-title`}
-                className="font-display text-[clamp(1.8rem,4vw,2.8rem)] font-extrabold leading-none tracking-tight text-ink"
+                className="font-display text-section font-extrabold leading-none tracking-tight text-ink"
               >
                 {f.title}
               </h2>
@@ -315,7 +315,7 @@ export function AudiencePage({ kind, startLabel, onStart, onOpenOther }: Audienc
       </div>
 
       <section aria-labelledby={`${kind}-cta-title`} className="flex flex-col items-center gap-4 px-6 pt-8 pb-6 text-center">
-        <h2 id={`${kind}-cta-title`} className="font-display text-[clamp(1.6rem,3.6vw,2.4rem)] font-extrabold tracking-tight text-ink">
+        <h2 id={`${kind}-cta-title`} className="font-display text-section font-extrabold tracking-tight text-ink">
           {isHosts ? 'Cleaning instead?' : 'Need a cleaner instead?'}
         </h2>
         <a
