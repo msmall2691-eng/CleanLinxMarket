@@ -185,7 +185,7 @@ function LinxAppShell() {
       : redirectSignInOutcome.hostType || 'residential';
     if (redirectSignInOutcome.flow === 'signup') trackFunnel('signup_completed', persona);
     setAuthModal((prev) => ({ ...prev, open: false }));
-    void handleOpenPersona(persona);
+    void handleOpenPersona(persona, consumeSyncStart(persona) ? 'ical_sync' : 'default');
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [redirectSignInOutcome, user, userAccount]);
 
@@ -227,7 +227,11 @@ function LinxAppShell() {
     };
   }, [adminRoute !== null, authReady, user]);
 
-  const handleOpenAuthModal = (mode: AuthModalMode, role?: WorkspacePersona) => {
+  const handleOpenAuthModal = (mode: AuthModalMode, role?: WorkspacePersona, sync = false) => {
+    try {
+      if (sync) sessionStorage.setItem('linx-sync-start','1');
+      else sessionStorage.removeItem('linx-sync-start');
+    } catch {}
     if (mode === 'signup' && !user) trackFunnel('path_selected', role ?? null);
     if (!hasActiveRateLimit) {
       clearAuthError();
@@ -240,6 +244,7 @@ function LinxAppShell() {
   };
 
   const handleCloseAuthModal = () => {
+    try { sessionStorage.removeItem('linx-sync-start'); } catch {}
     if (!hasActiveRateLimit) {
       clearAuthError();
     }
@@ -278,7 +283,17 @@ function LinxAppShell() {
     window.scrollTo({ top: 0, behavior: 'instant' });
   };
 
+  function consumeSyncStart(persona: WorkspacePersona) {
+    try {
+      const sync = sessionStorage.getItem('linx-sync-start');
+      sessionStorage.removeItem('linx-sync-start');
+      return sync === '1' && persona === 'str_host';
+    } catch { return false; }
+  }
+
   const openWorkspaceForPersona = (persona: WorkspacePersona) => {
+    const sync = consumeSyncStart(persona);
+    setLaunchIntent(prev => ({action:sync ? 'ical_sync' : 'default',nonce:prev.nonce+1}));
     setSelectedPersona(persona);
     setAuthModal((prev) => ({ ...prev, open: false }));
     goToWorkspace(persona === 'cleaner' ? 'cleaner' : 'host');

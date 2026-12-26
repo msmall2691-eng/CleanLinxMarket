@@ -31,6 +31,7 @@ import {
   type VerifiedOidcCaller,
 } from './server/firebaseAdmin.ts';
 import { AdminBookingAdapter, AdminExpirationAdapter } from './server/adminAdapters.ts';
+import { profileRef, updateWorkflow } from './server/ownerWorkflow.ts';
 import type { Firestore } from 'firebase-admin/firestore';
 import {
   addJobPhotosOnBackend,
@@ -730,6 +731,14 @@ export function createLinxApp(options: CreateLinxAppOptions = {}) {
       }
       const payload = req.body as ScheduleRecurringOccurrenceRequestPayload;
       const result = await scheduleRecurringOccurrence(payload, idToken, getBookingAdapter());
+      if (result.status === 'open') {
+        queueNearbyCleanerAlerts(getAdminFirestore, result.jobId, new Date().toISOString().slice(0, 10));
+      } else {
+        queueCleanerWorkAlert(getAdminFirestore, {
+          jobId: result.jobId,
+          kind: result.status === 'hired' ? 'instant_booking' : 'direct_request',
+        });
+      }
       res.status(201).json(result);
     } catch (err: unknown) {
       handleBookingError(err, res, 'Unable to schedule next recurring occurrence right now.');
@@ -755,6 +764,27 @@ export function createLinxApp(options: CreateLinxAppOptions = {}) {
   // -------------------------------------------------------------------------
   // Marketplace Jobs, Bids, Offers, Execution, Photos, Payment & Reviews
   // -------------------------------------------------------------------------
+  app.all('/api/owner-workflow', async (req, res) => {
+    res.set('Cache-Control', 'private, no-store');
+    if (!enforceRateLimit(mutateIpLimiter, 'workflow:'+getClientIp(req), res, 'ip')) return;
+    try {
+      const adapter = getMarketplaceAdapter();
+      const {uid} = await adapter.verifyIdToken(extractBearerToken(req));
+      const account = await adapter.getUserAccount(uid);
+      if (!account || account.accountSuspended || !['customer','host'].includes(account.role)) {
+        res.sendStatus(403); return;
+      }
+      const db = getAdminFirestore();
+      if (req.method === 'GET') {
+        res.json((await profileRef(db, uid).get()).data() || {});
+      } else if (req.method === 'POST' && await updateWorkflow(db, uid, req.body || {})) {
+        res.json({ok:true});
+      } else res.sendStatus(400);
+    } catch (err) {
+      handleBookingError(err, res, 'Unable to access saved settings.');
+    }
+  });
+
   app.post('/api/jobs', async (req: Request, res: Response) => {
     if (!enforceRateLimit(mutateIpLimiter, `ip:${getClientIp(req)}`, res, 'ip')) return;
     try {
@@ -768,7 +798,7 @@ export function createLinxApp(options: CreateLinxAppOptions = {}) {
         getMarketplaceAdapter()
       );
       if (result.bookingType === 'direct_request') {
-        // The job's invited cleaner gets a text/email, not just an in-app note.
+        // Direct assignments use email alongside the in-app request.
         queueCleanerWorkAlert(getAdminFirestore, {
           jobId: result.jobId,
           kind: 'direct_request',

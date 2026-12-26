@@ -1,3 +1,4 @@
+import { profileRef, type SyncDefaults } from './ownerWorkflow.ts';
 import { lookup } from 'node:dns/promises';
 import net from 'node:net';
 import { FieldValue, type Firestore } from 'firebase-admin/firestore';
@@ -244,13 +245,7 @@ export async function syncPropertyIcalOnBackend(params: {
   const upcomingEvents = allEvents.filter((ev) => ev.checkoutDate >= today);
   const fetchedAt = new Date().toISOString();
 
-  await propRef.update({
-    icalUrl: targetUrl.slice(0, 500),
-    icalConnected: true,
-    lastSyncedAt: fetchedAt,
-    updatedAt: FieldValue.serverTimestamp(),
-  });
-
+  // Preview only. Enabling the sweep requires an explicit save with its posting preferences.
   return {
     propertyId: prop.id,
     fetchedAt,
@@ -279,7 +274,8 @@ export function buildIcalImportMarkerId(propertyId: string, eventUid: string): s
  */
 export function buildIcalTurnoverJobPayload(
   prop: Property,
-  event: ParsedTurnoverEvent
+  event: ParsedTurnoverEvent,
+  defaults?: SyncDefaults
 ): CreateMarketplaceJobPayload {
   const platform: 'airbnb' | 'vrbo' = /vrbo|homeaway/i.test(prop.icalUrl || '') ? 'vrbo' : 'airbnb';
   const basePrice = Math.max(40, Math.min(5000, Number(prop.defaultPrice) || ICAL_FALLBACK_TURNOVER_PRICE));
@@ -292,15 +288,15 @@ export function buildIcalTurnoverJobPayload(
     sqft: prop.sqft,
     cleanType: 'turnover',
     scheduledDate: event.checkoutDate,
-    timeWindow: event.sameDayFlip
+    timeWindow: defaults?.defaultTimeWindow || (event.sameDayFlip
       ? ICAL_DEFAULT_TIME_WINDOW
-      : event.timeWindow || ICAL_DEFAULT_TIME_WINDOW,
+      : event.timeWindow || ICAL_DEFAULT_TIME_WINDOW),
     urgency: event.sameDayFlip ? 'same_day' : 'standard',
-    postedPrice: basePrice,
-    allowBids: true,
+    postedPrice: Math.min(5000, basePrice + (event.sameDayFlip ? defaults?.sameDayBonus ?? 0 : 0)),
+    allowBids: defaults?.allowBids ?? true,
     source: 'airbnb_ical',
     guestCheckoutNote: event.note,
-    notes: `Auto-imported from ${platform.toUpperCase()} calendar (${event.summary}).`,
+    notes: `Auto-imported from ${platform.toUpperCase()} calendar checkout.`,
     invitedCleanerId: prop.defaultCleanerId || '',
     streetAddress: prop.streetAddress,
     gateCode: prop.gateCode,
@@ -382,7 +378,8 @@ async function createTurnoverJobFromEvent(
   caller: { identity: VerifiedAuthIdentity; account: UserAccount },
   prop: Property,
   event: ParsedTurnoverEvent,
-  now: Date
+  now: Date,
+  defaults?: SyncDefaults
 ): Promise<CreateMarketplaceJobResult | 'exists'> {
   const markerRef = db
     .collection(ICAL_IMPORT_MARKERS_COLLECTION)
@@ -403,16 +400,15 @@ async function createTurnoverJobFromEvent(
     throw err;
   }
 
-  const payload = buildIcalTurnoverJobPayload(prop, event);
+  const payload = buildIcalTurnoverJobPayload(prop, event, defaults);
   try {
     try {
       const result = await createMarketplaceJobForHost(payload, caller, adapter, now);
       await markerRef.update({ jobId: result.jobId });
       return result;
     } catch (err) {
-      // A preferred cleaner who is inactive or not payout-ready must not block the
-      // turnover from reaching the open board.
-      if (payload.invitedCleanerId && err instanceof InstantBookingError) {
+      // Legacy feeds allowed a public fallback. New private requests stay private.
+      if (!defaults && payload.invitedCleanerId && err instanceof InstantBookingError) {
         const result = await createMarketplaceJobForHost(
           { ...payload, invitedCleanerId: '' },
           caller,
@@ -481,6 +477,7 @@ export async function runScheduledIcalSyncSweep(
           };
           const existingJobs = await listPropertyJobsForDedupe(db, prop.id, today);
           const fresh = selectNewIcalCheckouts(events, existingJobs, today, options.horizonDays);
+          const defaults = fresh.length ? (await profileRef(db, prop.hostId).get()).data()?.sync?.['p_'+prop.id] : undefined;
           for (const event of fresh) {
             try {
               const result = await createTurnoverJobFromEvent(
@@ -489,7 +486,7 @@ export async function runScheduledIcalSyncSweep(
                 caller,
                 prop,
                 event,
-                now
+                now, defaults
               );
               if (result === 'exists') {
                 summary.jobsSkippedExisting += 1;

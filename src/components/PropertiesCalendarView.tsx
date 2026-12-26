@@ -329,9 +329,8 @@ export function PropertiesCalendarView({
         source: prop.propertyType === 'airbnb_str' ? 'airbnb_ical' : 'manual',
         guestCheckoutNote: liveTurnoverCalc.guestCheckoutNote,
         notes:
-          prop.accessNotes ||
           `Auto-scheduled ${liveTurnoverCalc.estimatedLabel} est. clean (${prop.beds} bd / ${prop.baths} ba).`,
-        invitedCleanerId: prop.defaultCleanerId || '',
+        invitedCleanerId: '',
         streetAddress: prop.streetAddress,
         gateCode: prop.gateCode,
         accessNotes: prop.accessNotes,
@@ -460,7 +459,7 @@ export function PropertiesCalendarView({
           allowBids: true,
           source: 'airbnb_ical',
           guestCheckoutNote: evt.note,
-          notes: `Auto-created from Airbnb calendar (${evt.summary}). Strip beds, reset kitchen & baths.`,
+          notes: `Airbnb checkout cleaning. Strip beds, reset kitchen & baths.`,
           invitedCleanerId: prop.defaultCleanerId || '',
           streetAddress: prop.streetAddress,
           gateCode: prop.gateCode,

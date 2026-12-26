@@ -1,3 +1,4 @@
+import type {OwnerWorkflow} from '../services/ownerWorkflow';
 import React, { useEffect, useMemo, useState } from 'react';
 import { useDialogA11y } from '../hooks/useDialogA11y';
 import {
@@ -35,6 +36,7 @@ export interface IcalSyncRuleConfig {
 }
 
 interface AirbnbIcalSyncModalProps {
+  savedSync?: OwnerWorkflow['sync'];
   isSignedIn?: boolean;
   properties: Property[];
   initialPropertyId?: string | null;
@@ -74,6 +76,7 @@ export function AirbnbIcalSyncModal({
   onImportTurnovers,
   onAddRentalClick,
   onOpenGoogleCalendarModal,
+  savedSync,
   onClose,
 }: AirbnbIcalSyncModalProps) {
   const dialogRef = useDialogA11y<HTMLDivElement>(onClose);
@@ -125,18 +128,22 @@ export function AirbnbIcalSyncModal({
 
   useEffect(() => {
     if (!selectedProp) return;
-    setAutoSyncEnabled(selectedProp.icalConnected ?? false);
+    const saved = savedSync?.['p_'+selectedProp.id];
+    setDefaultTimeWindow(saved?.defaultTimeWindow ?? '10:30 AM – 3:30 PM');
+    setAllowBids(saved?.allowBids ?? true);
+    setSameDayBonus(String(saved?.sameDayBonus ?? 25));
+    setAutoSyncEnabled(selectedProp.icalUrl ? !!selectedProp.icalConnected : true);
     const savedUrl = selectedProp.icalUrl || '';
     setIcalUrl(savedUrl);
     if (savedUrl.toLowerCase().includes('vrbo')) setPlatform('vrbo');
     else if (savedUrl.toLowerCase().includes('airbnb')) setPlatform('airbnb');
     else setPlatform('other');
     setTurnoverRate(String(selectedProp.defaultPrice || 210));
-    setPreferredCleanerId(selectedProp.defaultCleanerId || '');
+    setPreferredCleanerId(selectedProp.icalUrl ? selectedProp.defaultCleanerId || '' : '');
     setRawIcsInput('');
     setFetchNote(null);
     setErrorMsg(null);
-  }, [selectedProp]);
+  }, [selectedProp, savedSync]);
 
   const parsedEvents = useMemo(() => {
     const all = parseAirbnbIcs(rawIcsInput);
@@ -213,7 +220,7 @@ export function AirbnbIcalSyncModal({
         setFetchNote(
           synced.upcomingEvents.length > 0
             ? `Server-side sync loaded ${synced.upcomingEvents.length} upcoming checkout(s) directly from your feed.`
-            : `Connected to feed via LINX server (${synced.totalEvents} total events, 0 upcoming checkouts found).`
+            : `Previewed feed via LINX server (${synced.totalEvents} total events, 0 upcoming checkouts found).`
         );
         return;
       }
@@ -292,9 +299,7 @@ export function AirbnbIcalSyncModal({
       const rules = buildRuleConfig();
       const enriched = chosen.map((ev) => ({
         ...ev,
-        timeWindow: ev.sameDayFlip
-          ? rules.defaultTimeWindow
-          : ev.timeWindow || rules.defaultTimeWindow,
+        timeWindow: rules.defaultTimeWindow,
       }));
       await onImportTurnovers(
         selectedProp,
@@ -397,7 +402,7 @@ export function AirbnbIcalSyncModal({
                         onChange={(e) => setAutoSyncEnabled(e.target.checked)}
                         className="accent-accent rounded"
                       />
-                      <span>Auto-sync active</span>
+                      <span>Post each new checkout</span>
                     </label>
                   </div>
 
@@ -500,6 +505,7 @@ export function AirbnbIcalSyncModal({
                 {/* Step 2: Turnover Rules */}
                 <div className="bg-surface-subtle/80 border border-line rounded-2xl p-4 space-y-3">
                   <p className="text-xs font-bold text-ink">2. Automatic Turnover Rules</p>
+                  <p className="text-xs text-ink-muted">Save to apply these settings to future checkouts. Choose the job board for local cleaners or send private requests by email only.</p>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
@@ -529,7 +535,7 @@ export function AirbnbIcalSyncModal({
 
                     <div>
                       <label className="block text-xs font-medium text-ink-secondary mb-1">
-                        Preferred solo cleaner auto-invite
+                        Optional private request · Email only
                       </label>
                       <select
                         value={preferredCleanerId}

@@ -793,6 +793,7 @@ export async function scheduleNextRecurringOccurrence(
     method: 'POST',
     body: {
       planId: plan.id,
+      expectedDate: plan.nextOccurrenceDate,
       ...(access?.streetAddress ? { streetAddress: access.streetAddress } : {}),
       ...(access?.gateCode !== undefined ? { gateCode: access.gateCode } : {}),
       ...(access?.accessNotes !== undefined ? { accessNotes: access.accessNotes } : {}),

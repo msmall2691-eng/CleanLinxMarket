@@ -11,7 +11,8 @@ interface HostSetupScreenProps {
   initialHostType: 'str_host' | 'residential';
   hostId: string;
   hostName: string;
-  onDone: () => void;
+  startWithSync?: boolean;
+  onDone: (sync: boolean) => void;
   setHostType: (ht: 'str_host' | 'residential') => Promise<void>;
   onSignOut: () => void;
 }
@@ -21,10 +22,11 @@ export function HostSetupScreen({
   hostId,
   hostName,
   onDone,
+  startWithSync,
   setHostType,
   onSignOut,
 }: HostSetupScreenProps) {
-  const [showWelcome, setShowWelcome] = useState(true);
+  const [useSync, setUseSync] = useState(!!startWithSync);
   const [propertyType, setPropertyType] = useState<PropertyType>(initialHostType === 'str_host' ? 'airbnb_str' : 'residential');
   const [name, setName] = useState('');
   const [town, setTown] = useState('');
@@ -56,7 +58,7 @@ export function HostSetupScreen({
         propertyType,
         defaultPrice: isStr ? 180 : 120,
       });
-      onDone();
+      onDone(isStr && useSync);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not save property. Please try again.');
     } finally {
@@ -64,48 +66,6 @@ export function HostSetupScreen({
     }
   };
 
-  if (showWelcome) {
-    return (
-      <div className="min-h-screen bg-canvas text-ink">
-        <SetupHeader onSignOut={onSignOut} />
-        <div className="max-w-lg mx-auto px-4 py-8 sm:py-12 text-center">
-          <div className="mb-6">
-            <OnboardingProgress persona="host" current={1} />
-          </div>
-          <h1 className="font-display text-3xl sm:text-4xl font-bold tracking-tight text-ink mb-3">
-            Welcome, {hostName.split(' ')[0]}!
-          </h1>
-          <p className="text-base text-ink-secondary mb-8 max-w-sm mx-auto">
-            Let's get your first property set up so cleaners can find you. It takes about 2 minutes.
-          </p>
-          <div className="soft-card rounded-3xl p-6 text-left space-y-4 mb-8">
-            <h3 className="text-sm font-semibold text-ink-secondary uppercase tracking-wider">What's next</h3>
-            <ol className="space-y-3 text-sm text-ink">
-              <li className="flex items-start gap-3">
-                <span className="shrink-0 w-6 h-6 rounded-full bg-cta/10 text-cta text-xs font-bold flex items-center justify-center">1</span>
-                <span>Add your first property (name, town, size)</span>
-              </li>
-              <li className="flex items-start gap-3">
-                <span className="shrink-0 w-6 h-6 rounded-full bg-surface-muted text-ink-muted text-xs font-bold flex items-center justify-center">2</span>
-                <span>Post a cleaning job</span>
-              </li>
-              <li className="flex items-start gap-3">
-                <span className="shrink-0 w-6 h-6 rounded-full bg-surface-muted text-ink-muted text-xs font-bold flex items-center justify-center">3</span>
-                <span>Review cleaner bids and hire</span>
-              </li>
-            </ol>
-          </div>
-          <button
-            type="button"
-            onClick={() => setShowWelcome(false)}
-            className="w-full max-w-xs py-3 rounded-full bg-cta hover:bg-cta-hover text-cta-ink font-semibold text-sm shadow-sm active:scale-[0.98] transition-all cursor-pointer"
-          >
-            Let's go
-          </button>
-        </div>
-      </div>
-    );
-  }
 
   return (
     <div className="min-h-screen bg-canvas text-ink">
@@ -116,7 +76,7 @@ export function HostSetupScreen({
         </div>
         <h2 className="font-display text-2xl font-bold tracking-tight text-ink mb-2">Set up your first property</h2>
         <p className="text-sm text-ink-secondary mb-6">
-          Only the cleaner you hire sees the street address. You can add a gate code later.
+          Enter these details once. We’ll fill them in for future jobs. Only your hired cleaner sees the address.
         </p>
 
         <form onSubmit={handleSave} className="soft-card rounded-3xl p-6 space-y-5">
@@ -151,9 +111,9 @@ export function HostSetupScreen({
           </div>
 
           <div>
-            <label htmlFor="setup-street" className="block text-xs font-semibold text-ink-secondary mb-1">Street address</label>
+            <label htmlFor="setup-street" className="block text-xs font-semibold text-ink-secondary mb-1">Street address *</label>
             <input
-              id="setup-street"
+              id="setup-street" required
               type="text"
               autoComplete="street-address"
               maxLength={FIELD_LIMITS.streetAddress}
@@ -201,16 +161,21 @@ export function HostSetupScreen({
             </div>
           </div>
 
+          {isStr && <fieldset className="space-y-2 text-sm">
+            <legend className="font-semibold">How would you like to start?</legend>
+            <label className="flex gap-2"><input type="radio" checked={!useSync} onChange={()=>setUseSync(false)} name="firstJob"/>Post one cleaning or a repeating plan</label>
+            <label className="flex gap-2"><input type="radio" checked={useSync} onChange={()=>setUseSync(true)} name="firstJob"/>Sync Airbnb or Vrbo checkouts with iCal</label>
+          </fieldset>}
           {error && (
             <p role="alert" className="text-sm text-danger bg-danger-soft border border-danger-line rounded-xl px-4 py-2">{error}</p>
           )}
 
           <button
             type="submit"
-            disabled={saving || !isValidTownValue(town)}
+            disabled={saving || !isValidTownValue(town) || !streetAddress.trim()}
             className="w-full py-3 rounded-full bg-cta hover:bg-cta-hover text-cta-ink font-semibold text-sm shadow-sm active:scale-[0.98] transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed disabled:active:scale-100"
           >
-            {saving ? 'Saving...' : 'Save & continue'}
+            {saving ? 'Saving...' : isStr && useSync ? 'Save & connect calendar' : 'Save & review first job'}
           </button>
         </form>
       </div>

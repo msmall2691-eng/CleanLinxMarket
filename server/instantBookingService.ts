@@ -103,6 +103,7 @@ export interface RescheduleConfirmedResult {
 }
 
 export interface ScheduleRecurringOccurrenceRequestPayload {
+  expectedDate?: string;
   planId: string;
   streetAddress?: string;
   gateCode?: string;
@@ -1000,6 +1001,9 @@ export async function scheduleRecurringOccurrence(
     }
 
     const scheduledDate = plan.nextOccurrenceDate;
+    if (raw.expectedDate && raw.expectedDate !== scheduledDate) {
+      throw new InstantBookingError(409, 'PLAN_CHANGED', 'The plan changed. Refresh your schedule before posting again.');
+    }
     if (!isValidCalendarIsoDate(scheduledDate)) {
       throw new InstantBookingError(400, 'INVALID_DATE', 'Recurring plan nextOccurrenceDate is invalid.');
     }

@@ -1,3 +1,4 @@
+import {ownerWorkflow, type OwnerWorkflow} from '../services/ownerWorkflow';
 import React, { useEffect, useMemo, useState } from 'react';
 import { useDialogA11y } from '../hooks/useDialogA11y';
 import { AlertCircle, CheckCircle2, Clock, Lock, Repeat, Sparkles, X, Zap } from 'lucide-react';
@@ -68,7 +69,18 @@ interface PostJobModalProps {
   properties: Property[];
   cleaners: CleanerProfile[];
   existingJobs?: Job[];
+  onDraftSaved: () => void;
+  hasDraft: boolean;
+  cadences?: OwnerWorkflow['cadences'];
   initialPreset?: {
+    fromDraft?: boolean;
+    direct?: boolean;
+    allowBids?: boolean;
+    recurrence?: JobRecurrence;
+    flexibility?: SchedulingFlexibility;
+    timeStart?: string;
+    timeEnd?: string;
+    preferInstantBook?: boolean;
     propertyId?: string;
     propertyName?: string;
     town?: string;
@@ -97,13 +109,15 @@ export function PostJobModal({
   properties,
   cleaners,
   existingJobs = [],
-  initialPreset,
+  initialPreset, onDraftSaved, hasDraft, cadences,
   onClose,
   onCreated,
 }: PostJobModalProps) {
   // No Escape-to-close here: like the backdrop, it would throw away a half-filled job.
   const dialogRef = useDialogA11y<HTMLDivElement>();
-  const matchedProp = properties.find((p) => p.id === initialPreset?.propertyId);
+  const matchedProp = initialPreset?.propertyId
+    ? properties.find(p => p.id === initialPreset.propertyId)
+    : !initialPreset && properties.length === 1 ? properties[0] : undefined;
   const isStr = matchedProp ? matchedProp.propertyType === 'airbnb_str' : hostType === 'str_host';
 
   const orderedProperties = [...properties].sort((a, b) => {
@@ -112,13 +126,13 @@ export function PostJobModal({
     return aMatch === bMatch ? 0 : aMatch ? -1 : 1;
   });
 
-  const initialCleanerId = initialPreset?.invitedCleanerId || matchedProp?.defaultCleanerId || '';
+  const initialCleanerId = initialPreset?.invitedCleanerId || '';
 
   const [bookingPath, setBookingPath] = useState<'open_job' | 'direct_cleaner'>(
-    initialCleanerId ? 'direct_cleaner' : 'open_job'
+    initialCleanerId || initialPreset?.direct ? 'direct_cleaner' : 'open_job'
   );
-  const [preferInstantBook, setPreferInstantBook] = useState<boolean>(true);
-  const [selectedPropertyId, setSelectedPropertyId] = useState(initialPreset?.propertyId || '');
+  const [preferInstantBook, setPreferInstantBook] = useState<boolean>(initialPreset?.preferInstantBook ?? false);
+  const [selectedPropertyId, setSelectedPropertyId] = useState(matchedProp?.id || '');
   const [propertyName, setPropertyName] = useState(
     initialPreset?.propertyName || matchedProp?.name || ''
   );
@@ -132,7 +146,7 @@ export function PostJobModal({
     initialPreset?.cleanType || (isStr ? 'turnover' : matchedProp?.propertyType === 'commercial' ? 'commercial' : 'standard')
   );
   const [scheduledDate, setScheduledDate] = useState(
-    initialPreset?.scheduledDate || todayIsoDate(3)
+    initialPreset?.scheduledDate ?? todayIsoDate(3)
   );
   const parseTimeWindow = (tw: string): [string, string] => {
     const m = tw.match(/(\d{1,2}:\d{2})\s*(AM|PM)?\s*[–-]\s*(\d{1,2}:\d{2})\s*(AM|PM)?/i);
@@ -147,8 +161,8 @@ export function PostJobModal({
   };
   const defaultTw = initialPreset?.timeWindow || (isStr ? '10:30 AM – 3:30 PM' : '09:30 AM – 1:30 PM');
   const [twParsed] = useState(() => parseTimeWindow(defaultTw));
-  const [timeStart, setTimeStart] = useState(twParsed[0]);
-  const [timeEnd, setTimeEnd] = useState(twParsed[1]);
+  const [timeStart, setTimeStart] = useState(initialPreset?.timeStart ?? twParsed[0]);
+  const [timeEnd, setTimeEnd] = useState(initialPreset?.timeEnd ?? twParsed[1]);
   const fmt12 = (t: string) => {
     let [h, min] = t.split(':').map(Number);
     const ampm = h >= 12 ? 'PM' : 'AM';
@@ -160,12 +174,12 @@ export function PostJobModal({
   const [urgency, setUrgency] = useState<JobUrgency>(
     initialPreset?.urgency || (isStr ? 'same_day' : 'standard')
   );
-  const [recurrence, setRecurrence] = useState<JobRecurrence>('one_time');
-  const [flexibility, setFlexibility] = useState<SchedulingFlexibility>('exact');
+  const [recurrence, setRecurrence] = useState<JobRecurrence>(initialPreset?.recurrence ?? cadences?.['p_'+selectedPropertyId] ?? 'one_time');
+  const [flexibility, setFlexibility] = useState<SchedulingFlexibility>(initialPreset?.flexibility ?? 'exact');
   const [postedPrice, setPostedPrice] = useState(
     String(initialPreset?.postedPrice ?? matchedProp?.defaultPrice ?? (isStr ? 210 : 225))
   );
-  const [allowBids, setAllowBids] = useState(true);
+  const [allowBids, setAllowBids] = useState(initialPreset?.allowBids ?? true);
   const [invitedCleanerId, setInvitedCleanerId] = useState(initialCleanerId);
   const [guestCheckoutNote, setGuestCheckoutNote] = useState(
     initialPreset?.guestCheckoutNote || ''
@@ -291,12 +305,15 @@ export function PostJobModal({
     if (propId === selectedPropertyId) return;
     if ((photos.length || notes.trim()) && !window.confirm('Changing properties clears the current job photos and notes. Continue?')) return;
     setSelectedPropertyId(propId);
+    setRecurrence(cadences?.['p_'+propId] ?? 'one_time');
+    setGuestCheckoutNote('');
     setPhotos([]);
     setNotes('');
     const prop = properties.find((p) => p.id === propId);
     // Never carry private access instructions or a previous property's default cleaner.
     // Keep a direct request private until the owner chooses a replacement.
     if (selectedPropertyId) setInvitedCleanerId('');
+    setPreferInstantBook(false);
     if (!prop) {
       setPropertyName('');
       setTown('');
@@ -321,15 +338,42 @@ export function PostJobModal({
           ? 'commercial'
           : 'standard'
     );
-    if (prop.defaultCleanerId) {
+    if (bookingPath === 'direct_cleaner' && prop.defaultCleanerId) {
       setInvitedCleanerId(prop.defaultCleanerId);
       setBookingPath('direct_cleaner');
     }
   };
 
+  const saveDraft = async () => {
+    if (hasDraft && !initialPreset?.fromDraft && !window.confirm('Replace your previous draft?')) return;
+    if (photos.length && !window.confirm('Drafts save text and settings only. You will need to attach photos again. Continue?')) return;
+    setSubmitting(true);
+    try {
+      await ownerWorkflow({action:'draft', data:{
+        propertyId:selectedPropertyId, propertyName, town, beds, baths, sqft, cleanType, scheduledDate,
+        timeStart, timeEnd, urgency, postedPrice, allowBids, guestCheckoutNote, notes, recurrence,
+        flexibility, preferInstantBook, direct:bookingPath==='direct_cleaner',
+        invitedCleanerId:bookingPath==='direct_cleaner'?invitedCleanerId:'',
+        access:{streetAddress,gateCode,accessNotes},
+      }});
+      onDraftSaved();
+    } catch {setFormError('Draft was not saved. Please try again.');}
+    finally {setSubmitting(false);}
+  };
+
+  const published = async (jobId:string) => {
+    try {
+      await ownerWorkflow({action:'published',jobId,fromDraft:!!initialPreset?.fromDraft});
+    } catch {
+      window.alert('Your job was created. Saved preferences or drafts could not be updated. Check My Jobs before posting again.');
+    }
+    onCreated(jobId);
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setFormError(null);
+    if (submitting) return;
     if (!propertyName.trim() || !streetAddress.trim()) {
       setFormError('Please enter a property title and private street address.');
       return;
@@ -403,7 +447,7 @@ export function PostJobModal({
           flexibility: payload.flexibility,
           photos: payload.photos,
         });
-        onCreated(res.jobId);
+        await published(res.jobId);
         return;
       }
 
@@ -411,7 +455,7 @@ export function PostJobModal({
         ...payload,
         bookingType: targetBookingType === 'direct_request' ? 'direct_request' : 'open_job',
       });
-      onCreated(id);
+      await published(id);
     } catch (err) {
       setFormError(
         err instanceof Error
@@ -447,7 +491,7 @@ export function PostJobModal({
           </div>
           <button
             type="button"
-            onClick={onClose}
+            disabled={submitting} onClick={onClose}
             aria-label="Close modal"
             className="inline-flex items-center justify-center w-10 h-10 shrink-0 text-ink-muted hover:text-ink rounded-full hover:bg-surface-muted transition-colors cursor-pointer"
           >
@@ -461,9 +505,10 @@ export function PostJobModal({
           className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-5 sm:px-6 pt-5 sm:pt-6 space-y-5"
         >
           {/* Primary Booking Path Selector */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <div className="grid grid-cols-1 sm:grid-cols-[3fr_2fr] gap-2.5">
             <button
               type="button"
+              aria-pressed={bookingPath === 'open_job'}
               onClick={() => setBookingPath('open_job')}
               className={`text-left p-3.5 rounded-2xl border transition-all cursor-pointer ${
                 bookingPath === 'open_job'
@@ -473,7 +518,7 @@ export function PostJobModal({
             >
               <div className="flex items-center gap-2 text-xs font-bold text-ink">
                 <Sparkles className="w-3.5 h-3.5 text-accent" aria-hidden="true" />
-                <span>Post an open job</span>
+                <span>Post to the job board</span>
               </div>
               <p className="text-xs text-ink-muted mt-1">
                 Receive applications &amp; quotes from cleaners in your area, then send an offer.
@@ -482,7 +527,11 @@ export function PostJobModal({
 
             <button
               type="button"
-              onClick={() => setBookingPath('direct_cleaner')}
+              aria-pressed={bookingPath === 'direct_cleaner'}
+              onClick={() => {
+                setBookingPath('direct_cleaner');
+                if (!invitedCleanerId) setInvitedCleanerId(properties.find(p=>p.id===selectedPropertyId)?.defaultCleanerId || '');
+              }}
               className={`text-left p-3.5 rounded-2xl border transition-all cursor-pointer ${
                 bookingPath === 'direct_cleaner'
                   ? 'bg-accent-soft/80 border-accent ring-1 ring-accent/30'
@@ -491,27 +540,22 @@ export function PostJobModal({
             >
               <div className="flex items-center gap-2 text-xs font-bold text-ink">
                 <Zap className="w-3.5 h-3.5 text-accent" aria-hidden="true" />
-                <span>Book a specific cleaner</span>
+                <span>Assign to Specific Cleaner</span>
               </div>
               <p className="text-xs text-ink-muted mt-1">
-                Instant book eligible slots or send a 24-hour direct booking request.
+                Optional · Private request by email, no SMS. Email preferences apply.
               </p>
             </button>
           </div>
-
-          {formError && (
-            <p className="text-xs font-medium text-danger bg-danger-soft border border-danger-line rounded-xl px-3.5 py-2.5">
-              {formError}
-            </p>
-          )}
 
           {bookingPath === 'direct_cleaner' && (
             <div className="space-y-3 bg-surface-subtle/70 border border-line rounded-2xl p-4">
               <div>
                 <label className="block text-xs font-semibold text-ink-secondary mb-1">
-                  Select solo cleaner *
+                  Select a cleaner *
                 </label>
                 <select
+                  aria-label="Assign to Specific Cleaner"
                   value={invitedCleanerId}
                   onChange={(e) => setInvitedCleanerId(e.target.value)}
                   className="w-full px-3.5 py-2.5 text-base sm:text-sm bg-surface-solid border border-line-strong rounded-xl text-ink"
@@ -599,9 +643,10 @@ export function PostJobModal({
           {orderedProperties.length > 0 && (
             <div>
               <label className="block text-xs font-semibold text-ink-secondary mb-1">
-                Fill from saved property (optional)
+                Saved property
               </label>
               <select
+                aria-label="Saved property"
                 value={selectedPropertyId}
                 onChange={(e) => handleSelectProperty(e.target.value)}
                 className="w-full px-3.5 py-2.5 text-base sm:text-sm bg-surface-subtle/80 border border-line-strong rounded-xl text-ink"
@@ -616,7 +661,11 @@ export function PostJobModal({
             </div>
           )}
 
-          {/* ── Property Details ── */}
+          <details key={selectedPropertyId} open={!selectedPropertyId || !streetAddress || !propertyName || !isValidTownValue(town)}
+            className="rounded-xl border border-line p-3 space-y-3">
+            <summary className="cursor-pointer text-sm font-semibold text-ink">
+              {selectedPropertyId ? propertyName+' · '+town+' · '+sqft+' sq ft · Edit' : 'Property details'}
+            </summary>
           <div className="pt-1">
             <h3 className="text-xs font-bold uppercase tracking-wider text-ink-muted">Property Details</h3>
             <div className="mt-1 border-t border-line-soft" />
@@ -690,6 +739,7 @@ export function PostJobModal({
             </div>
           </div>
 
+          </details>
           {/* ── Scheduling ── */}
           <div className="pt-1">
             <h3 className="text-xs font-bold uppercase tracking-wider text-ink-muted">Scheduling</h3>
@@ -717,6 +767,7 @@ export function PostJobModal({
                 type="date"
                 required
                 min={todayIsoDate(0)}
+                aria-label="Cleaning date"
                 value={scheduledDate}
                 onChange={(e) => setScheduledDate(e.target.value)}
                 className="w-full px-3.5 py-2.5 text-base sm:text-sm font-mono tabular-nums bg-surface-subtle border border-line-strong rounded-xl text-ink"
@@ -751,6 +802,7 @@ export function PostJobModal({
                 <input
                   type="time"
                   required
+                  aria-label="Earliest cleaning start"
                   value={timeStart}
                   onChange={(e) => setTimeStart(e.target.value)}
                   className="flex-1 px-3 py-2.5 text-base sm:text-sm bg-surface-subtle border border-line-strong rounded-xl text-ink"
@@ -759,6 +811,7 @@ export function PostJobModal({
                 <input
                   type="time"
                   required
+                  aria-label="Finish by"
                   value={timeEnd}
                   onChange={(e) => setTimeEnd(e.target.value)}
                   className="flex-1 px-3 py-2.5 text-base sm:text-sm bg-surface-subtle border border-line-strong rounded-xl text-ink"
@@ -774,6 +827,7 @@ export function PostJobModal({
                 min={30}
                 max={5000}
                 required
+                aria-label="Price per cleaning"
                 value={postedPrice}
                 onChange={(e) => setPostedPrice(e.target.value)}
                 className="w-full px-3.5 py-2.5 text-base sm:text-sm font-mono tabular-nums bg-surface-subtle border border-line-strong rounded-xl text-ink"
@@ -801,6 +855,7 @@ export function PostJobModal({
                 Recurrence
               </label>
               <select
+                aria-label="Repeat cleaning"
                 value={recurrence}
                 onChange={(e) => setRecurrence(e.target.value as JobRecurrence)}
                 className="w-full px-3.5 py-2.5 text-base sm:text-sm bg-surface-subtle border border-line-strong rounded-xl text-ink"
@@ -837,7 +892,7 @@ export function PostJobModal({
               <span>
                 Saves a <strong className="text-ink">{JOB_RECURRENCE_LABELS[recurrence]}</strong>{' '}
                 recurring service plan and creates <strong className="text-ink">Occurrence #1</strong>{' '}
-                as its own individual appointment (future visits generate separate bookings with independent status &amp; payment tracking).
+                as its own individual appointment (use Active Schedule to post each next visit).
               </span>
             </div>
           )}
@@ -956,12 +1011,19 @@ export function PostJobModal({
           </div>
 
           <div className="sticky bottom-0 -mx-5 sm:-mx-6 px-5 sm:px-6 py-4 bg-surface-solid border-t border-line-soft flex flex-wrap items-center justify-end gap-3">
+          {formError && (
+            <p role="alert" className="w-full text-xs font-medium text-danger bg-danger-soft border border-danger-line rounded-xl px-3.5 py-2.5">
+              {formError}
+            </p>
+          )}
+
             <button
               type="button"
-              onClick={onClose}
+              disabled={submitting}
+              onClick={saveDraft}
               className="px-4 py-2.5 text-sm font-semibold text-ink-secondary hover:text-ink hover:bg-surface-muted rounded-full transition-colors cursor-pointer"
             >
-              Cancel
+              Save draft
             </button>
             <button
               type="submit"
@@ -973,7 +1035,7 @@ export function PostJobModal({
                 {submitting
                   ? 'Processing...'
                   : bookingPath === 'open_job'
-                    ? 'Post open job to marketplace'
+                    ? 'Post to job board'
                     : willUseInstantBook
                       ? `Instant book ${selectedCleaner?.displayName.split(' ')[0]}`
                       : `Send booking request to ${selectedCleaner?.displayName.split(' ')[0] || 'Cleaner'}`}

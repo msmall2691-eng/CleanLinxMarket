@@ -1,3 +1,5 @@
+import { RepeatVisits } from './host/RepeatVisits';
+import {ownerWorkflow, type OwnerWorkflow} from '../services/ownerWorkflow';
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import {
   collection,
@@ -54,9 +56,6 @@ import {
   updateCleanerInsuranceVerification,
   updateCleanerVerificationStatus,
   updateJobExecutionStatus,
-  updatePropertyDefaultCleaner,
-  updatePropertyDefaultPrice,
-  updatePropertyIcal,
   upsertUserCalendarRule,
 } from '../services/linxFirestore';
 import {
@@ -568,6 +567,19 @@ export function WorkspaceShell({
   const geometryLib = useMapsLibrary('geometry');
 
   const uid = user?.uid || '';
+  const [workflow, setWorkflow] = useState<OwnerWorkflow>({});
+  const [workflowError, setWorkflowError] = useState('');
+  const [workflowVersion, setWorkflowVersion] = useState(0);
+  useEffect(() => {setWorkflow({}); setWorkflowError('');}, [uid, activeView]);
+  useEffect(() => {
+    let active = true;
+    if (uid && activeView === 'host') {
+      ownerWorkflow().then(data => {
+        if (active) { setWorkflow(data); setWorkflowError(''); }
+      }).catch(() => { if (active) setWorkflowError('Saved drafts and preferences are unavailable.'); });
+    }
+    return () => { active = false; };
+  }, [uid, activeView, workflowVersion]);
 
   // The getting-started checklist shows as a card on the main screen; a user can hide it.
   const [checklistHidden, setChecklistHidden] = useState<boolean>(false);
@@ -1401,8 +1413,8 @@ export function WorkspaceShell({
             ? 'commercial'
             : 'standard',
       postedPrice: prop.defaultPrice,
-      notes: prop.accessNotes,
-      invitedCleanerId: prop.defaultCleanerId || '',
+      notes: '',
+      invitedCleanerId: '',
       access: {
         hostId: prop.hostId,
         streetAddress: prop.streetAddress,
@@ -1428,8 +1440,8 @@ export function WorkspaceShell({
       urgency: preset.urgency,
       guestCheckoutNote: preset.guestCheckoutNote,
       postedPrice: preset.postedPrice,
-      notes: prop.accessNotes,
-      invitedCleanerId: prop.defaultCleanerId || '',
+      notes: '',
+      invitedCleanerId: '',
       access: {
         hostId: prop.hostId,
         streetAddress: prop.streetAddress,
@@ -1566,17 +1578,11 @@ export function WorkspaceShell({
     icalConnected: boolean,
     rules: IcalSyncRuleConfig
   ) => {
-    await updatePropertyIcal(prop.id, icalUrl, icalConnected);
-    if (rules.preferredCleanerId !== prop.defaultCleanerId) {
-      await updatePropertyDefaultCleaner(
-        prop.id,
-        rules.preferredCleanerId,
-        rules.preferredCleanerName
-      );
+    if (icalConnected && !icalUrl.startsWith('https://')) {
+      throw new Error('Paste an HTTPS calendar link or turn off automatic posting.');
     }
-    if (rules.turnoverRate !== prop.defaultPrice) {
-      await updatePropertyDefaultPrice(prop.id, rules.turnoverRate);
-    }
+    await ownerWorkflow({...rules, action:'sync', propertyId:prop.id, icalUrl, icalConnected});
+    setWorkflowVersion(v => v + 1);
     await loadStaticCollections();
   };
 
@@ -1588,14 +1594,7 @@ export function WorkspaceShell({
     rules: IcalSyncRuleConfig
   ) => {
 
-    await updatePropertyIcal(prop.id, icalUrl, icalConnected);
-    if (rules.preferredCleanerId !== prop.defaultCleanerId) {
-      await updatePropertyDefaultCleaner(
-        prop.id,
-        rules.preferredCleanerId,
-        rules.preferredCleanerName
-      );
-    }
+    await handleSaveIcalSettings(prop, icalUrl, icalConnected, rules);
     let firstJobId: string | null = null;
     for (const evt of events) {
       const pay = evt.sameDayFlip
@@ -1612,11 +1611,11 @@ export function WorkspaceShell({
         scheduledDate: evt.checkoutDate,
         timeWindow: evt.timeWindow || rules.defaultTimeWindow,
         urgency: evt.sameDayFlip ? 'same_day' : 'standard',
-        postedPrice: pay,
+        postedPrice: Math.min(5000, pay),
         allowBids: rules.allowBids,
         source: 'airbnb_ical',
         guestCheckoutNote: evt.note,
-        notes: `Auto-imported from ${rules.platform.toUpperCase()} calendar (${evt.summary}).`,
+        notes: 'Checkout cleaning',
         invitedCleanerId: rules.preferredCleanerId || '',
         streetAddress: prop.streetAddress,
         gateCode: prop.gateCode,
@@ -1629,6 +1628,7 @@ export function WorkspaceShell({
     }
     await loadStaticCollections();
     setHostTab('jobs');
+    setHostDateFilter(null);
     setHostStatusFilter('active');
     if (firstJobId) setSelectedJobId(firstJobId);
   };
@@ -1643,6 +1643,7 @@ export function WorkspaceShell({
     }
     await loadStaticCollections();
     setHostTab('jobs');
+    setHostDateFilter(null);
     setHostStatusFilter('active');
     if (firstJobId) setSelectedJobId(firstJobId);
     if (inputs.length > 0) {
@@ -1723,10 +1724,8 @@ export function WorkspaceShell({
               postedPrice: pay,
               allowBids: rule.allowBids,
               source: 'airbnb_ical',
-              guestCheckoutNote: t.sameDayFlip
-                ? `Same-day turnover · ${t.summary}`
-                : `Google Calendar checkout · ${t.summary}`,
-              notes: `Auto-synced from Google Calendar (${rule.googleCalendarSummary}: ${t.summary}).`,
+              guestCheckoutNote: t.sameDayFlip ? 'Same-day turnover' : 'Checkout cleaning',
+              notes: '',
               invitedCleanerId: rule.preferredCleanerId || prop.defaultCleanerId || '',
               streetAddress: prop.streetAddress,
               gateCode: prop.gateCode,
@@ -1849,7 +1848,7 @@ export function WorkspaceShell({
             ? lastJob.agreedPrice
             : lastJob.postedPrice
           : targetProp?.defaultPrice,
-      notes: lastJob?.notes || targetProp?.accessNotes,
+      notes: lastJob?.notes || '',
       invitedCleanerId: cleaner.uid,
       access: targetProp
         ? {
@@ -2133,7 +2132,7 @@ export function WorkspaceShell({
           label: 'Post',
           done: hostJobs.length > 0,
           hint: 'Your place is filled in. Pick a date, a time and a price.',
-          actionLabel: 'Post a clean',
+          actionLabel: 'Post New Cleaning Job',
           action: firstCleanAction,
         },
         {
@@ -2173,16 +2172,22 @@ export function WorkspaceShell({
     return (
       <HostSetupScreen
         initialHostType={hostType}
+        startWithSync={launchAction === 'ical_sync'}
         hostId={user.uid}
         hostName={userAccount.displayName || user.displayName || 'Host'}
         setHostType={setHostType}
         onSignOut={() => { void logout().then(() => onReturnHome()); }}
-        onDone={() => {
+        onDone={(sync) => {
           setLoadingData(true);
           listHostProperties(user.uid).then((props) => {
             setFsProperties(props);
-            setLoadingData(false);
-          });
+            setHostTab('jobs');
+            setShowPostModal(false);
+            setShowIcalSyncModal(false);
+            if (sync && props.length) openIcalSyncModal(props[0]);
+            else if (props.length === 1) handleQuickBookProperty(props[0]);
+          }).catch(() => setWorkflowError('Property saved. Refresh to load your property.'))
+            .finally(() => setLoadingData(false));
         }}
       />
     );
@@ -2236,8 +2241,8 @@ export function WorkspaceShell({
                 baths: prop.baths,
                 sqft: prop.sqft,
                 postedPrice: prop.defaultPrice,
-                notes: prop.accessNotes,
-                invitedCleanerId: prop.defaultCleanerId || '',
+                notes: '',
+                invitedCleanerId: '',
                 access: {
                   hostId: prop.hostId,
                   streetAddress: prop.streetAddress,
@@ -2410,7 +2415,7 @@ export function WorkspaceShell({
                     setHostTab('jobs');
                     setSelectedJobId(null);
                   }}
-                  label="Dashboard"
+                  label="My Jobs"
                   count={hostActiveCount}
                 />
                 <TopNavPill
@@ -2419,7 +2424,7 @@ export function WorkspaceShell({
                     setHostTab('properties');
                     setSelectedJobId(null);
                   }}
-                  label="Properties"
+                  label="Schedule"
                   count={properties.length}
                 />
                 <TopNavPill
@@ -2518,11 +2523,11 @@ export function WorkspaceShell({
                   setPostPreset(undefined);
                   setShowPostModal(true);
                 }}
-                aria-label="Post a clean"
+                aria-label="Post New Cleaning Job"
                 className="inline-flex items-center justify-center gap-1.5 h-10 w-10 sm:w-auto sm:h-auto sm:px-4 sm:py-2 text-xs font-semibold text-cta-ink bg-cta hover:bg-cta-hover rounded-full active:scale-[0.98] shadow-[0_2px_12px_-2px_rgba(37,99,235,0.4)] transition-all whitespace-nowrap shrink-0 cursor-pointer"
               >
                 <Plus className="w-4 h-4 sm:w-3.5 sm:h-3.5" aria-hidden="true" />
-                <span className="hidden sm:inline">Post clean</span>
+                <span className="hidden sm:inline">Post job</span>
               </button>
             )}
 
@@ -2564,7 +2569,42 @@ export function WorkspaceShell({
 
       {/* Centered Full-Bleed Bento Workspace Canvas */}
       <main className="flex-1 w-full max-w-[1320px] mx-auto px-4 sm:px-6 py-6 sm:py-8 pb-[calc(7.5rem+env(safe-area-inset-bottom))] lg:pb-12">
-        {showSetupStrip && (
+        {activeView === 'host' && (
+          <section aria-label="Owner shortcuts" className="mb-5 rounded-3xl border border-line bg-surface-solid p-4 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <button type="button" onClick={() => { setPostPreset(undefined); setShowPostModal(true); }}
+                className="rounded-full bg-cta text-cta-ink px-5 py-3 text-sm font-bold w-full sm:w-auto">+ Post New Cleaning Job</button>
+              {isStrHost && <button type="button" onClick={() => openIcalSyncModal(null)}
+                className="text-accent text-sm font-semibold py-2">{hostSyncedIcalCount ? 'Manage checkout sync' : 'Automate Airbnb cleanings with iCal'} →</button>}
+            </div>
+            <div className="grid grid-cols-3 gap-2 text-xs sm:text-sm font-semibold">
+              <button type="button" onClick={openHostJobs} className="rounded-xl bg-surface-muted py-3">My Jobs</button>
+              <button type="button" onClick={() => {setSelectedJobId(null); setHostTab('properties');}} className="rounded-xl bg-surface-muted py-3">Active Schedule {isStrHost && '(iCal)'}</button>
+              <button type="button" onClick={() => openMessagingDrawer(null)} className="rounded-xl bg-surface-muted py-3">Cleaner Chat {totalUnreadMessages > 0 && '('+totalUnreadMessages+')'}</button>
+            </div>
+            {hostTab === 'properties' && <button type="button" className="text-sm font-semibold text-accent py-2"
+              onClick={() => openGoogleCalendarModal(null,null)}>Share a schedule with Google Calendar →</button>}
+            {workflowError && <p role="alert" className="text-xs text-danger">{workflowError} <button onClick={() => setWorkflowVersion(v=>v+1)}>Retry</button></p>}
+            {workflow.draft && <div className="flex items-center justify-between text-sm">
+              <button className="font-semibold text-accent py-2" onClick={()=>{
+                try {setPostPreset({...JSON.parse(workflow.draft!), fromDraft:true}); setShowPostModal(true);}
+                catch {setWorkflowError('This draft cannot be opened.');}
+              }}>Resume saved draft →</button>
+              <button onClick={async ()=>{
+                if(!window.confirm('Discard your saved job draft?')) return;
+                try {await ownerWorkflow({action:'discard'}); setWorkflowVersion(v=>v+1);}
+                catch {setWorkflowError('Could not discard draft.');}
+              }}>Discard</button>
+            </div>}
+          </section>
+        )}
+        {activeView === 'host' && hostTab === 'properties' &&
+          <RepeatVisits uid={uid} name={displayName} properties={properties} onCreated={id=>{
+            openHostJobs();
+            setHostStatusFilter('active');
+            setSelectedJobId(id);
+          }}/>}
+        {showSetupStrip && activeView === 'cleaner' && (
           <div className="mb-6">
             <SetupStrip steps={setupSteps} onDismiss={hideChecklist} />
           </div>
@@ -4189,15 +4229,19 @@ export function WorkspaceShell({
           properties={properties}
           cleaners={allCleaners}
           existingJobs={Array.from(allKnownJobsMap.values())}
+          cadences={workflow.cadences}
+          hasDraft={!!workflow.draft}
+          onDraftSaved={() => {setShowPostModal(false); setPostPreset(undefined); setWorkflowVersion(v=>v+1);}}
           initialPreset={postPreset}
           onClose={() => {
             setShowPostModal(false);
             setPostPreset(undefined);
           }}
           onCreated={(newJobId) => {
+            setWorkflowVersion(v=>v+1);
             setShowPostModal(false);
             setPostPreset(undefined);
-            setHostTab('jobs');
+            openHostJobs();
             setHostStatusFilter('active');
             setSelectedJobId(newJobId);
           }}
@@ -4339,6 +4383,7 @@ export function WorkspaceShell({
         <AirbnbIcalSyncModal
           isSignedIn={true}
           properties={properties}
+          savedSync={workflow.sync}
           initialPropertyId={icalSyncPropId}
           cleaners={allCleaners}
           existingJobs={hostJobs}
@@ -4430,7 +4475,7 @@ export function WorkspaceShell({
                 setSelectedJobId(null);
               }}
               icon={<Calendar className="w-5 h-5" aria-hidden="true" />}
-              label="Dashboard"
+              label="My Jobs"
             />
             <MobileTabButton
               active={hostTab === 'properties'}
@@ -4439,7 +4484,7 @@ export function WorkspaceShell({
                 setSelectedJobId(null);
               }}
               icon={<Home className="w-5 h-5" aria-hidden="true" />}
-              label="Properties"
+              label="Schedule"
             />
             <MobileTabButton
               active={hostTab === 'cleaners'}

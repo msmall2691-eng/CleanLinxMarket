@@ -1,12 +1,11 @@
 import type { Firestore } from 'firebase-admin/firestore';
 
 /**
- * Text and email alerts that tell a cleaner new work is waiting for them.
+ * Email alerts for work offered to a specific cleaner.
  *
  * In-app notifications already exist for these moments, but a cleaner who is
  * not looking at LINX would miss a request that expires in a few hours. These
- * alerts go out through the same Twilio/Resend dispatcher as the host's
- * on-the-way/arrived/completed texts, respecting the cleaner's opt-in.
+ * alerts use only the email channel and respect the cleaner’s preferences.
  *
  * Every call is fire-and-forget: an alert failure must never fail a booking.
  */
@@ -169,6 +168,7 @@ export async function sendCleanerWorkAlert(params: {
       db: params.db,
       recipientUid: cleanerId,
       event: 'new_work',
+      channels: 'email',
       subject,
       smsBody,
       emailBody: body,

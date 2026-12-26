@@ -102,7 +102,7 @@ interface LandingOverviewProps {
   authErrorDetails?: AuthErrorFeedback | null;
   onClearAuthError?: () => void;
   onOpenPersona: (persona: WorkspacePersona, action?: WorkspaceLaunchAction) => void;
-  onOpenAuthModal: (mode: AuthModalMode, role?: WorkspacePersona) => void;
+  onOpenAuthModal: (mode: AuthModalMode, role?: WorkspacePersona, sync?: boolean) => void;
 }
 
 const HOST_ROWS = [
@@ -518,6 +518,11 @@ export function LandingOverview({
                 </button>
               </div>
 
+              <button type="button" className="mt-4 inline-flex flex-wrap justify-center gap-x-2 rounded-2xl border border-accent-line bg-accent-soft px-4 py-3 text-sm text-ink"
+                onClick={() => isSignedIn ? onOpenPersona('str_host','ical_sync') : onOpenAuthModal('signup','str_host',true)}>
+                <strong>Sync Airbnb or Vrbo with iCal →</strong>
+                <span>Automatically post a cleaning for every checkout.</span>
+              </button>
               {isSignedIn && (
                 <p className="mt-3 text-xs text-ink-muted">
                   Signed in as{' '}
@@ -819,7 +824,7 @@ export function LandingOverview({
               onClick={() =>
                 isSignedIn
                   ? onOpenPersona('str_host', 'ical_sync')
-                  : onOpenAuthModal('signup', 'str_host')
+                  : onOpenAuthModal('signup', 'str_host', true)
               }
               className="relative w-full py-3 text-sm font-semibold text-cta-ink bg-cta hover:bg-cta-hover rounded-full transition-colors cursor-pointer"
             >
