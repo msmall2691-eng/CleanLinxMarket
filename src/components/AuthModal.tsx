@@ -1,26 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useDialogA11y } from '../hooks/useDialogA11y';
-import {
-  ArrowRight,
-  Check,
-  ClipboardCheck,
-  Clock,
-  Home,
-  Building2,
-  X,
-} from 'lucide-react';
-import {
-  CURRENT_LEGAL_VERSIONS,
-
-
-  type LegalDocumentKey,
-} from '../types/linx';
+import { ArrowRight, Clock, X } from 'lucide-react';
+import { CURRENT_LEGAL_VERSIONS, type LegalDocumentKey } from '../types/linx';
 import type { SignUpWithGoogleOptions } from '../context/AuthContext';
-import {
-  formatAuthCountdown,
-  normalizeAuthError,
-  type AuthErrorFeedback,
-} from '../lib/authErrors';
+import { formatAuthCountdown, normalizeAuthError, type AuthErrorFeedback } from '../lib/authErrors';
 import { AuthFeedbackAlert } from './AuthFeedbackAlert';
 import { LegalDocumentsModal } from './LegalDocumentsModal';
 import { LinxMark } from './brand/LinxMark';
@@ -46,25 +29,21 @@ const ROLE_OPTIONS: {
   key: WorkspacePersona;
   title: string;
   subtitle: string;
-  icon: typeof Home;
 }[] = [
   {
     key: 'residential',
-    title: 'Clean my home',
+    title: 'Homeowner',
     subtitle: 'Book a one-time or recurring home clean.',
-    icon: Home,
   },
   {
     key: 'str_host',
-    title: 'Manage a vacation rental',
+    title: 'Vacation rental host',
     subtitle: 'Schedule Airbnb or Vrbo turnovers between guests.',
-    icon: Building2,
   },
   {
     key: 'cleaner',
-    title: "I'm a cleaner",
+    title: 'Cleaner',
     subtitle: 'Set your area and rate, verify your ID and find local jobs.',
-    icon: ClipboardCheck,
   },
 ];
 
@@ -84,13 +63,12 @@ export function AuthModal({
   const dialogRef = useDialogA11y<HTMLDivElement>(onClose);
   const [mode, setMode] = useState<AuthModalMode>(initialMode);
   const [roleChoice, setRoleChoice] = useState<WorkspacePersona>(initialRole);
-  const [displayName, setDisplayName] = useState('');
+  const [newToLinx, setNewToLinx] = useState(false);
   const [termsAccepted, setTermsAccepted] = useState(false);
   const isCleanerRole = roleChoice === 'cleaner';
   const [termsError, setTermsError] = useState(false);
   const [legalModalTab, setLegalModalTab] = useState<LegalDocumentKey | null>(null);
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
-
 
   const effectiveError = useMemo<AuthErrorFeedback | null>(() => {
     if (authErrorDetails) return authErrorDetails;
@@ -130,7 +108,7 @@ export function AuthModal({
     return {
       role: isCleanerRole ? 'cleaner' : 'customer',
       hostType: roleChoice === 'str_host' ? 'str_host' : 'residential',
-      displayName: displayName.trim() || undefined,
+      displayName: undefined,
       termsAccepted,
       termsVersion: CURRENT_LEGAL_VERSIONS.terms,
       privacyVersion: CURRENT_LEGAL_VERSIONS.privacy,
@@ -149,13 +127,19 @@ export function AuthModal({
   };
 
   const submitSignIn = async () => {
-    if (await onSignIn() === 'needs_signup') setMode('signup');
+    if ((await onSignIn()) === 'needs_signup') {
+      setNewToLinx(true);
+      setMode('signup');
+    }
   };
 
   const handleTriggerCurrentFlow = () => {
     if (isRateLimited || signingIn) return;
     if (mode === 'signup') {
-      if (!termsAccepted) { setTermsError(true); return; }
+      if (!termsAccepted) {
+        setTermsError(true);
+        return;
+      }
       void onSignUp(buildSignUpOptions());
     } else {
       void submitSignIn();
@@ -192,7 +176,9 @@ export function AuthModal({
               </h2>
               <p className="text-xs text-ink-muted">
                 {mode === 'signup'
-                  ? 'Pick whether you need cleaning or do the cleaning.'
+                  ? newToLinx
+                    ? 'We couldn’t find an account for that Google sign-in. Create one below.'
+                    : 'We’ll use your Google name and email.'
                   : 'Sign in with Google to open your account.'}
               </p>
             </div>
@@ -209,42 +195,6 @@ export function AuthModal({
           </button>
         </div>
 
-        {/* Mode Switcher */}
-        <div className="px-6 pb-4">
-          <div
-            role="tablist"
-            aria-label="Authentication mode"
-            className="grid grid-cols-2 gap-1 p-1 bg-surface-muted rounded-xl"
-          >
-            <button
-              type="button"
-              role="tab"
-              aria-selected={mode === 'signup'}
-              onClick={() => handleSwitchMode('signup')}
-              className={`py-2 text-xs font-semibold rounded-xl transition-all cursor-pointer ${
-                mode === 'signup'
-                  ? 'bg-surface-solid text-ink shadow-xs'
-                  : 'text-ink-secondary hover:text-ink'
-              }`}
-            >
-              Create Account
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={mode === 'signin'}
-              onClick={() => handleSwitchMode('signin')}
-              className={`py-2 text-xs font-semibold rounded-xl transition-all cursor-pointer ${
-                mode === 'signin'
-                  ? 'bg-surface-solid text-ink shadow-xs'
-                  : 'text-ink-secondary hover:text-ink'
-              }`}
-            >
-              Sign In
-            </button>
-          </div>
-        </div>
-
         {/* Body */}
         <div className="px-6 pb-6 min-h-0 overflow-y-auto overscroll-contain space-y-5">
           {effectiveError && (
@@ -257,11 +207,7 @@ export function AuthModal({
                   ? () => void onRetrySessionVerification()
                   : handleTriggerCurrentFlow
               }
-              onSignOutAndRetry={
-                onSignOutAndRetry
-                  ? () => void onSignOutAndRetry()
-                  : undefined
-              }
+              onSignOutAndRetry={onSignOutAndRetry ? () => void onSignOutAndRetry() : undefined}
               onRetrySignIn={handleTriggerCurrentFlow}
               onDismiss={onClearAuthError}
             />
@@ -269,71 +215,28 @@ export function AuthModal({
 
           {mode === 'signup' ? (
             <form onSubmit={handleSubmitSignUp} className="space-y-5">
-              <div className="space-y-2">
-                <p className="text-xs font-semibold text-ink">
-                  What would you like to do?
-                </p>
-                <div role="group" aria-label="Account type" className="space-y-2">
-                  {ROLE_OPTIONS.map((opt) => {
-                    const Icon = opt.icon;
-                    const active = roleChoice === opt.key;
-                    return (
-                      <button
-                        key={opt.key}
-                        type="button"
-                        aria-pressed={active}
-                        disabled={signingIn}
-                        onClick={() => {
-                          if (active) return;
-                          setRoleChoice(opt.key);
-                          setTermsAccepted(false);
-                          setTermsError(false);
-                        }}
-                        className={`w-full text-left p-3.5 rounded-2xl border transition-all cursor-pointer flex items-start justify-between gap-3 ${
-                          active
-                            ? 'bg-accent-soft border-accent shadow-[0_0_0_1px_var(--linx-accent-line)]'
-                            : 'bg-surface-subtle border-line hover:border-accent-line'
-                        }`}
-                      >
-                        <div className="flex items-start gap-3 min-w-0">
-                          <div
-                            className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 mt-0.5 ${
-                              active
-                                ? 'bg-cta text-cta-ink'
-                                : 'bg-surface-muted text-ink-secondary'
-                            }`}
-                          >
-                            <Icon className="w-4 h-4" aria-hidden="true" />
-                          </div>
-                          <div className="min-w-0 space-y-0.5">
-                            <p className="text-sm font-semibold text-ink">{opt.title}</p>
-                            <p className="text-xs text-ink-secondary leading-snug">{opt.subtitle}</p>
-                          </div>
-                        </div>
-                        {active && (
-                          <span className="w-5 h-5 rounded-full bg-cta text-cta-ink flex items-center justify-center shrink-0 mt-0.5">
-                            <Check className="w-3 h-3" aria-hidden="true" />
-                          </span>
-                        )}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              <div>
-                <label htmlFor="signup-name" className="block text-xs font-medium text-ink-secondary mb-1">
-                  Your name (optional)
-                </label>
-                <input
-                  type="text"
-                  id="signup-name" autoComplete="name" maxLength={80}
-                  value={displayName}
-                  onChange={(e) => setDisplayName(e.target.value)}
-                  placeholder="Defaults to your Google name"
-                  className="w-full px-3.5 py-2.5 text-base sm:text-sm bg-surface-subtle border border-line-strong rounded-xl text-ink"
-                />
-              </div>
+              <label className="block text-sm font-medium">
+                Account type
+                <select
+                  className="mt-2 block w-full rounded-xl border border-line bg-surface-solid p-3 text-base text-ink"
+                  value={roleChoice}
+                  disabled={signingIn}
+                  onChange={(e) => {
+                    setRoleChoice(e.target.value as WorkspacePersona);
+                    setTermsAccepted(false);
+                    setTermsError(false);
+                  }}
+                >
+                  {ROLE_OPTIONS.map((opt) => (
+                    <option key={opt.key} value={opt.key}>
+                      {opt.title}
+                    </option>
+                  ))}
+                </select>
+                <span className="block mt-2 text-sm text-ink-secondary">
+                  {ROLE_OPTIONS.find((opt) => opt.key === roleChoice)?.subtitle}
+                </span>
+              </label>
 
               <div className="space-y-1.5">
                 <label className="flex items-start gap-2.5 text-xs text-ink-secondary cursor-pointer leading-snug">
@@ -400,30 +303,15 @@ export function AuthModal({
                 ) : (
                   <>
                     <span>
-                      {signingIn
-                        ? 'Verifying & creating account...'
-                        : 'Continue with Google'}
+                      {signingIn ? 'Verifying & creating account...' : 'Continue with Google'}
                     </span>
                     <ArrowRight className="w-4 h-4" aria-hidden="true" />
                   </>
                 )}
               </button>
-
-              <p className="text-xs text-ink-muted text-center leading-relaxed">
-                LINX uses Google for secure, passwordless sign-in. Host and cleaner accounts stay separate.
-              </p>
             </form>
           ) : (
-            <div className="space-y-5 pt-1">
-              <div className="bg-surface-subtle border border-line rounded-2xl p-5 space-y-2">
-                <p className="text-sm font-semibold text-ink">
-                  One-tap Google Sign-In
-                </p>
-                <p className="text-xs text-ink-secondary leading-relaxed">
-                  LINX uses Google for secure sign-in — no extra password to remember. Your jobs, properties and payments load right away.
-                </p>
-              </div>
-
+            <div className="pt-1">
               <button
                 type="button"
                 disabled={signingIn || isRateLimited}
@@ -444,17 +332,24 @@ export function AuthModal({
                   </>
                 )}
               </button>
-
             </div>
           )}
+          <p className="text-center text-sm text-ink-secondary">
+            {mode === 'signup' ? 'Already have an account? ' : 'New to LINX? '}
+            <button
+              type="button"
+              disabled={signingIn}
+              className="font-semibold text-accent py-2"
+              onClick={() => handleSwitchMode(mode === 'signup' ? 'signin' : 'signup')}
+            >
+              {mode === 'signup' ? 'Sign in' : 'Create an account'}
+            </button>
+          </p>
         </div>
       </div>
 
       {legalModalTab && (
-        <LegalDocumentsModal
-          initialTab={legalModalTab}
-          onClose={() => setLegalModalTab(null)}
-        />
+        <LegalDocumentsModal initialTab={legalModalTab} onClose={() => setLegalModalTab(null)} />
       )}
     </div>
   );

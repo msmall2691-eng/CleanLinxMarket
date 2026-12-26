@@ -107,25 +107,6 @@ export function HostSetupScreen({
         <form onSubmit={handleSave} className="soft-card rounded-3xl p-6 space-y-5">
           <div>
             <label
-              htmlFor="setup-property-type"
-              className="block text-xs font-semibold text-ink-secondary mb-1"
-            >
-              Property type
-            </label>
-            <select
-              id="setup-property-type"
-              value={propertyType}
-              onChange={(e) => setPropertyType(e.target.value as PropertyType)}
-              className="w-full px-3.5 py-2.5 text-base sm:text-sm bg-surface-solid/90 border border-line-strong rounded-xl text-ink"
-            >
-              <option value="airbnb_str">Short-term rental (Airbnb, VRBO)</option>
-              <option value="residential">Residential home</option>
-              <option value="commercial">Commercial / Office</option>
-            </select>
-          </div>
-
-          <div>
-            <label
               htmlFor="setup-street"
               className="block text-xs font-semibold text-ink-secondary mb-1"
             >
@@ -167,31 +148,6 @@ export function HostSetupScreen({
               />
             </label>
           )}
-          <MarketGuide guide={guide} />
-          <div>
-            <label
-              htmlFor="setup-property-name"
-              className="block text-xs font-semibold text-ink-secondary mb-1"
-            >
-              Property name
-            </label>
-            <input
-              id="setup-property-name"
-              type="text"
-              maxLength={FIELD_LIMITS.propertyName}
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder={
-                isStr
-                  ? 'Beach House on Harbor'
-                  : propertyType === 'commercial'
-                    ? 'Main Street Office'
-                    : 'My Home'
-              }
-              className="w-full px-3.5 py-2.5 text-base sm:text-sm bg-surface-solid/90 border border-line-strong rounded-xl text-ink"
-            />
-          </div>
-
           <div>
             <label
               htmlFor="setup-town"
@@ -210,59 +166,107 @@ export function HostSetupScreen({
             />
           </div>
 
-          <div className="grid grid-cols-3 gap-4">
+          <details className="space-y-3" open={!preview || undefined}>
+            <summary className="cursor-pointer text-sm font-semibold text-accent">
+              {isStr ? 'Vacation rental' : propertyType === 'commercial' ? 'Office' : 'Home'} ·{' '}
+              {beds} bed · {baths} bath · {sqft} sq ft · Edit
+            </summary>
             <div>
               <label
-                htmlFor="setup-beds"
+                htmlFor="setup-property-type"
                 className="block text-xs font-semibold text-ink-secondary mb-1"
               >
-                Beds
+                Property type
+              </label>
+              <select
+                id="setup-property-type"
+                value={propertyType}
+                onChange={(e) => setPropertyType(e.target.value as PropertyType)}
+                className="w-full px-3.5 py-2.5 text-base sm:text-sm bg-surface-solid/90 border border-line-strong rounded-xl text-ink"
+              >
+                <option value="airbnb_str">Short-term rental (Airbnb, VRBO)</option>
+                <option value="residential">Residential home</option>
+                <option value="commercial">Commercial / Office</option>
+              </select>
+            </div>
+            <div className="grid grid-cols-3 gap-4">
+              <div>
+                <label
+                  htmlFor="setup-beds"
+                  className="block text-xs font-semibold text-ink-secondary mb-1"
+                >
+                  Beds
+                </label>
+                <input
+                  id="setup-beds"
+                  type="number"
+                  min={0}
+                  max={20}
+                  value={beds}
+                  onChange={(e) => setBeds(Number(e.target.value))}
+                  className="w-full px-3.5 py-2.5 text-base sm:text-sm bg-surface-solid/90 border border-line-strong rounded-xl text-ink"
+                />
+              </div>
+              <div>
+                <label
+                  htmlFor="setup-baths"
+                  className="block text-xs font-semibold text-ink-secondary mb-1"
+                >
+                  Baths
+                </label>
+                <input
+                  id="setup-baths"
+                  type="number"
+                  min={0}
+                  max={20}
+                  value={baths}
+                  onChange={(e) => setBaths(Number(e.target.value))}
+                  className="w-full px-3.5 py-2.5 text-base sm:text-sm bg-surface-solid/90 border border-line-strong rounded-xl text-ink"
+                />
+              </div>
+              <div>
+                <label
+                  htmlFor="setup-sq-ft"
+                  className="block text-xs font-semibold text-ink-secondary mb-1"
+                >
+                  Sq ft
+                </label>
+                <input
+                  id="setup-sq-ft"
+                  type="number"
+                  min={150}
+                  max={30000}
+                  value={sqft}
+                  onChange={(e) => setSqft(Number(e.target.value))}
+                  className="w-full px-3.5 py-2.5 text-base sm:text-sm bg-surface-solid/90 border border-line-strong rounded-xl text-ink"
+                />
+              </div>
+            </div>{' '}
+            <div>
+              <label
+                htmlFor="setup-property-name"
+                className="block text-xs font-semibold text-ink-secondary mb-1"
+              >
+                Property nickname (optional)
               </label>
               <input
-                id="setup-beds"
-                type="number"
-                min={0}
-                max={20}
-                value={beds}
-                onChange={(e) => setBeds(Number(e.target.value))}
+                id="setup-property-name"
+                type="text"
+                maxLength={FIELD_LIMITS.propertyName}
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                placeholder={
+                  isStr
+                    ? 'Beach House on Harbor'
+                    : propertyType === 'commercial'
+                      ? 'Main Street Office'
+                      : 'My Home'
+                }
                 className="w-full px-3.5 py-2.5 text-base sm:text-sm bg-surface-solid/90 border border-line-strong rounded-xl text-ink"
               />
             </div>
-            <div>
-              <label
-                htmlFor="setup-baths"
-                className="block text-xs font-semibold text-ink-secondary mb-1"
-              >
-                Baths
-              </label>
-              <input
-                id="setup-baths"
-                type="number"
-                min={0}
-                max={20}
-                value={baths}
-                onChange={(e) => setBaths(Number(e.target.value))}
-                className="w-full px-3.5 py-2.5 text-base sm:text-sm bg-surface-solid/90 border border-line-strong rounded-xl text-ink"
-              />
-            </div>
-            <div>
-              <label
-                htmlFor="setup-sq-ft"
-                className="block text-xs font-semibold text-ink-secondary mb-1"
-              >
-                Sq ft
-              </label>
-              <input
-                id="setup-sq-ft"
-                type="number"
-                min={150}
-                max={30000}
-                value={sqft}
-                onChange={(e) => setSqft(Number(e.target.value))}
-                className="w-full px-3.5 py-2.5 text-base sm:text-sm bg-surface-solid/90 border border-line-strong rounded-xl text-ink"
-              />
-            </div>
-          </div>
+          </details>
+          <MarketGuide guide={guide} />
 
           {isStr && (
             <fieldset className="space-y-2 text-sm">

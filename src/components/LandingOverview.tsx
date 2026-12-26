@@ -349,10 +349,10 @@ export function LandingOverview({
                 <button
                   type="button"
                   disabled={signingIn}
-                  onClick={() => onOpenAuthModal('signup', 'residential')}
+                  onClick={() => onOpenAuthModal('signup', page==='cleaners'?'cleaner':'residential')}
                   className="inline-flex items-center min-h-10 px-3.5 sm:px-5 py-2 text-xs font-semibold text-cta-ink bg-cta hover:bg-cta-hover rounded-full active:scale-[0.98] disabled:opacity-60 transition-all whitespace-nowrap shrink-0 cursor-pointer"
                 >
-                  Get started
+                  Sign up
                 </button>
               </>
             )}

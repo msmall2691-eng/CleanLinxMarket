@@ -2203,6 +2203,7 @@ export function WorkspaceShell({
   if (onboardingStep === 'cleaner_setup' && user && userAccount) {
     return (
       <CleanerSetupScreen
+        initialProfile={cleanerProfile}
         uid={user.uid}
         displayName={userAccount.displayName || user.displayName || 'Cleaner'}
         photoUrl={user.photoURL || ''}

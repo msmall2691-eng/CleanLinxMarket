@@ -1,5 +1,13 @@
-import { useEffect, useState, type RefObject } from 'react';
-import { ArrowRight, CalendarSync, Mail, UsersRound, Activity } from 'lucide-react';
+import { useRef, useEffect, useState, type RefObject } from 'react';
+import {
+  House,
+  BriefcaseBusiness,
+  ArrowRight,
+  CalendarSync,
+  Mail,
+  UsersRound,
+  Activity,
+} from 'lucide-react';
 import { useStaggerReveal } from '../../hooks/useScrollReveal';
 import { apiFetchJson } from '../../lib/apiClient';
 import { rememberPreview, previewSize } from '../../lib/postPreview';
@@ -37,7 +45,8 @@ function Ticker() {
       document.removeEventListener('visibilitychange', update);
     };
   }, []);
-  const items = events?.map((e, i) => (
+  if (failed || !events?.length) return null;
+  const items = events.map((e, i) => (
     <span key={i} className="pr-10">
       Cleaning posted in <strong>{e.town}</strong> ·{' '}
       {e.minutes < 1
@@ -54,13 +63,7 @@ function Ticker() {
     >
       <Activity className="text-accent shrink-0" size={19} />
       <strong className="hidden sm:block shrink-0">New England</strong>
-      {failed ? (
-        'Activity temporarily unavailable'
-      ) : !items ? (
-        'Checking activity…'
-      ) : !items.length ? (
-        'No new open jobs reported in the last 24 hours.'
-      ) : items.length === 1 ? (
+      {items.length === 1 ? (
         <div>{items}</div>
       ) : (
         <>
@@ -114,6 +117,12 @@ export function PostGateway({
     rental ? 'turnover' : 'standard',
     true,
   );
+  const [posting, setPosting] = useState(false);
+  const ownerButton = useRef<HTMLButtonElement>(null);
+  const formTitle = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (posting) formTitle.current?.focus({ preventScroll: true });
+  }, [posting]);
   const count = g.area?.open;
   const snapshots = useStaggerReveal(3);
   const field =
@@ -126,148 +135,199 @@ export function PostGateway({
             New England cleaning marketplace
           </p>
           <h1 className="my-3 sm:my-6 font-display text-3xl sm:text-6xl lg:text-7xl font-bold tracking-tight leading-none">
-            Post a clean.
+            {cleanerAccount ? 'Find cleaning jobs' : 'Find a cleaner'}
             <br />
-            <span className="linx-grad-text">Find your pro.</span>
+            <span className="linx-grad-text">near you.</span>
           </h1>
-          <p className="text-ink-secondary text-sm sm:text-lg max-w-md mx-auto lg:mx-0">
-            Check rates by ZIP. Aim to post in 60 seconds.
+          <p className="text-ink-secondary text-base sm:text-lg max-w-md mx-auto lg:mx-0">
+            {cleanerAccount
+              ? 'See open jobs that fit your schedule and rates.'
+              : 'Post a job for your home or vacation rental. Compare local cleaners and choose who to hire.'}
           </p>
-          <div className="flex flex-wrap items-center justify-center lg:justify-start gap-x-3 sm:gap-x-6 gap-y-1 mt-1 sm:mt-7 font-semibold text-xs sm:text-sm">
-            <button onClick={cleaner} className="text-accent py-2">
-              Find cleaning jobs →
-            </button>
-            <button onClick={sync} className="py-2 flex items-center gap-2">
-              <CalendarSync size={17} />
-              Sync Airbnb iCal
-            </button>
-          </div>
         </div>
         <div ref={cta} className="w-full min-w-0 max-w-lg mx-auto">
-          <form
-            className="post-glass text-white rounded-3xl p-4 sm:p-7 space-y-3 sm:space-y-4"
-            onSubmit={(e) => {
-              e.preventDefault();
-              if (cleanerAccount) {
-                cleaner();
-                return;
-              }
-              rememberPreview({ zip, date, beds, baths, rental });
-              host(rental);
-            }}
-          >
-            <div className="flex justify-between items-center">
-              <h2 className="text-xl font-semibold">Quick Post</h2>
-              <span className="text-xs text-teal-200">Free estimate</span>
-            </div>
-            <div className="grid grid-cols-2 rounded-2xl bg-black/20 p-1 text-sm font-semibold">
-              {['Home clean', 'Airbnb turnover'].map((label, i) => (
+          {!posting || cleanerAccount ? (
+            <div className="space-y-3">
+              {!cleanerAccount && (
                 <button
-                  key={label}
-                  type="button"
-                  aria-pressed={rental === !!i}
-                  onClick={() => choose(!!i)}
-                  className="py-2.5 rounded-xl aria-pressed:bg-white aria-pressed:text-slate-950"
+                  ref={ownerButton}
+                  onClick={() => (signedIn ? host(false) : setPosting(true))}
+                  className="post-glass text-white w-full rounded-3xl flex items-center gap-4 text-left p-5 sm:p-7"
                 >
-                  {label}
+                  <House className="shrink-0 text-teal-200" size={26} />
+                  <span className="flex-1">
+                    <strong className="block text-lg">I need a cleaner</strong>
+                    <span className="text-sm text-sky-100">
+                      {signedIn
+                        ? 'Post a job for a saved property'
+                        : 'Get a free estimate and post a job'}
+                    </span>
+                  </span>
+                  <ArrowRight className="shrink-0" size={20} />
                 </button>
-              ))}
+              )}
+              {(!signedIn || cleanerAccount) && (
+                <button
+                  onClick={cleaner}
+                  className="soft-card w-full rounded-3xl flex items-center gap-4 text-left p-5 sm:p-7"
+                >
+                  <BriefcaseBusiness className="shrink-0 text-accent" size={26} />
+                  <span className="flex-1">
+                    <strong className="block text-lg">
+                      {cleanerAccount ? 'View my jobs' : 'I’m a cleaner'}
+                    </strong>
+                    <span className="text-sm text-ink-secondary">
+                      Find cleaning jobs in my area
+                    </span>
+                  </span>
+                  <ArrowRight className="shrink-0" size={20} />
+                </button>
+              )}
+              {!cleanerAccount && (
+                <button
+                  className="flex gap-2 items-center text-sm font-semibold justify-center w-full py-3"
+                  onClick={sync}
+                >
+                  <CalendarSync size={18} />
+                  Airbnb host? Sync your calendar →
+                </button>
+              )}
             </div>
-            <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)] gap-3 text-sm">
-              <label>
-                ZIP code
-                <input
-                  className={field}
-                  autoComplete="postal-code"
-                  inputMode="numeric"
-                  required={!cleanerAccount}
-                  pattern="[0-9]{5}"
-                  placeholder="04101"
-                  value={zip}
-                  onChange={(e) => setZip(e.target.value.replace(/\D/g, '').slice(0, 5))}
-                />
-              </label>
-              <label>
-                Cleaning date
-                <input
-                  type="date"
-                  required={!cleanerAccount}
-                  className={field}
-                  min={getTodayIsoDateInTimezone(new Date(), 'America/New_York')}
-                  value={date}
-                  onChange={(e) => setDate(e.target.value)}
-                />
-              </label>
-              {['Bedrooms', 'Bathrooms'].map((label, i) => (
-                <label key={label}>
-                  {label}
-                  <select
-                    className={field}
-                    value={i ? baths : beds}
-                    onChange={(e) => (i ? setBaths : setBeds)(+e.target.value)}
-                  >
-                    {Array.from({ length: i ? 6 : 8 }, (_, j) => (
-                      <option className="bg-slate-900" key={j}>
-                        {j + 1}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              ))}
-            </div>
-            <div aria-live="polite" className="border-t border-white/20 pt-3 space-y-1 text-sm">
-              <p className="flex flex-wrap justify-between items-center gap-1">
-                Estimated market rate{' '}
-                <strong className="text-xl text-teal-200 tabular-nums">
-                  ${g.low} – ${g.high}
-                </strong>
-              </p>
-              <p className="text-sky-100 text-xs">
-                {g.source} · ~{previewSize(beds)} sq ft · {g.duration}
-              </p>
-              <div className="flex gap-3 items-center pt-2">
-                <span
-                  aria-hidden
-                  className="pulse-ring"
-                  title="Ring fills at ten open jobs"
-                  style={{
-                    background:
-                      'conic-gradient(#65f5db ' +
-                      (count == null ? 0 : Math.min(100, count * 10)) +
-                      '%, #ffffff26 0)',
+          ) : (
+            <form
+              className="post-glass text-white rounded-3xl p-4 sm:p-7 space-y-3 sm:space-y-4"
+              onSubmit={(e) => {
+                e.preventDefault();
+                rememberPreview({ zip, date, beds, baths, rental });
+                host(rental);
+              }}
+            >
+              <div className="flex justify-between items-center">
+                <h2 ref={formTitle} tabIndex={-1} className="text-xl font-semibold outline-none">
+                  Estimate your cleaning
+                </h2>
+                <button
+                  type="button"
+                  className="text-sm text-teal-200 py-2"
+                  onClick={() => {
+                    setPosting(false);
+                    requestAnimationFrame(() => ownerButton.current?.focus());
                   }}
-                />
-                <span>
-                  <strong>MarketPulse</strong> ·{' '}
-                  {count == null
-                    ? 'Town demand by ZIP'
-                    : g.area?.town +
-                      ' · ' +
-                      count +
-                      (g.area?.capped ? '+' : '') +
-                      ' open ' +
-                      (count === 1 ? 'job' : 'jobs')}
-                </span>
+                >
+                  ← Back
+                </button>
               </div>
-            </div>
-            <button className="flex justify-center items-center gap-2 w-full rounded-xl bg-teal-200 text-slate-950 py-3 font-bold hover:bg-teal-100">
-              {cleanerAccount
-                ? 'Open my lead feed'
-                : signedIn
-                  ? 'Review saved property'
-                  : 'Continue to sign up'}{' '}
-              <ArrowRight size={18} />
-            </button>
-            <p className="text-center text-xs text-sky-100">
-              {cleanerAccount
-                ? 'Use this estimate to compare jobs in your area.'
-                : 'Review the price and property before publishing.'}
-            </p>
-          </form>
+              <div className="grid grid-cols-2 rounded-2xl bg-black/20 p-1 text-sm font-semibold">
+                {['Home clean', 'Airbnb turnover'].map((label, i) => (
+                  <button
+                    key={label}
+                    type="button"
+                    aria-pressed={rental === !!i}
+                    onClick={() => choose(!!i)}
+                    className="py-2.5 rounded-xl aria-pressed:bg-white aria-pressed:text-slate-950"
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+              <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)] gap-3 text-sm">
+                <label>
+                  ZIP code
+                  <input
+                    className={field}
+                    autoComplete="postal-code"
+                    inputMode="numeric"
+                    required
+                    pattern="[0-9]{5}"
+                    placeholder="Enter ZIP"
+                    value={zip}
+                    onChange={(e) => setZip(e.target.value.replace(/\D/g, '').slice(0, 5))}
+                  />
+                </label>
+                <label>
+                  Cleaning date
+                  <input
+                    type="date"
+                    required
+                    className={field}
+                    min={getTodayIsoDateInTimezone(new Date(), 'America/New_York')}
+                    value={date}
+                    onChange={(e) => setDate(e.target.value)}
+                  />
+                </label>
+                {['Bedrooms', 'Bathrooms'].map((label, i) => (
+                  <label key={label}>
+                    {label}
+                    <select
+                      className={field}
+                      value={i ? baths : beds}
+                      onChange={(e) => (i ? setBaths : setBeds)(+e.target.value)}
+                    >
+                      {Array.from({ length: i ? 6 : 8 }, (_, j) => (
+                        <option className="bg-slate-900" key={j}>
+                          {j + 1}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                ))}
+              </div>
+              <div aria-live="polite" className="border-t border-white/20 pt-3 space-y-1 text-sm">
+                {zip.length !== 5 ? (
+                  'Enter your 5-digit ZIP to see a price estimate.'
+                ) : !g.area ? (
+                  'Checking local rates…'
+                ) : (
+                  <>
+                    <p className="flex flex-wrap justify-between items-center gap-1">
+                      Estimated price{' '}
+                      <strong className="text-xl text-teal-200 tabular-nums">
+                        ${g.low} – ${g.high}
+                      </strong>
+                    </p>
+                    <p className="text-sm text-sky-100">
+                      {g.area.hourly
+                        ? 'Based on cleaner rates in ' + g.area.town
+                        : 'Based on home size. Local rates unavailable.'}
+                    </p>
+                    <details className="text-sm text-sky-100">
+                      <summary className="cursor-pointer py-2">How we estimated this</summary>
+                      <p>
+                        About {previewSize(beds)} sq ft · {g.duration} for one cleaner
+                      </p>
+                      {g.area.hourly && <p>{g.source}</p>}
+                      {count != null && (
+                        <p className="flex items-center gap-2 mt-2">
+                          <span
+                            className="pulse-ring"
+                            aria-hidden
+                            style={{
+                              background:
+                                'conic-gradient(#65f5db ' +
+                                Math.min(100, count * 10) +
+                                '%, #ffffff26 0)',
+                            }}
+                          />
+                          {g.area.town} · {count}
+                          {g.area.capped ? '+' : ''} open {count === 1 ? 'job' : 'jobs'}
+                        </p>
+                      )}
+                    </details>
+                  </>
+                )}
+              </div>
+              <button className="flex justify-center items-center gap-2 w-full rounded-xl bg-teal-200 text-slate-950 py-3 font-bold hover:bg-teal-100">
+                Sign up to post your job <ArrowRight size={18} />
+              </button>
+              <p className="text-center text-xs text-sky-100">
+                You’ll confirm the details before your job goes live.
+              </p>
+            </form>
+          )}
         </div>
       </div>
-      <Ticker />
-      <div ref={snapshots.ref} className="grid sm:grid-cols-3 gap-4 py-8">
+      {!posting && <Ticker />}
+      <div hidden={posting} ref={snapshots.ref} className="grid sm:grid-cols-3 gap-4 py-8">
         {(
           [
             [CalendarSync, 'iCal sync', 'Turn Airbnb and Vrbo checkouts into cleaning jobs.'],
