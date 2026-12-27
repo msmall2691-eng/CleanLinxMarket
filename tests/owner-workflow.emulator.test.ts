@@ -18,6 +18,13 @@ test('private owner draft, published job and saved schedule settings', async () 
     assert.equal(await updateWorkflow(db,'owner',{action:'draft',data:draft}),true);
     assert.deepEqual(JSON.parse((await profile.get()).get('draft')),draft);
     assert.equal((await profile.get()).get('state'),'Draft');
+    for (const hostType of ['residential','str_host']) {
+      await updateWorkflow(db,'owner',{action:'draft',hostType,data:{hostType}});
+    }
+    await updateWorkflow(db,'owner',{action:'discard',hostType:'residential'});
+    const scoped = (await profile.get()).get('drafts');
+    assert.equal(scoped.residential, null);
+    assert.deepEqual(JSON.parse(scoped.str_host),{hostType:'str_host'});
     assert.equal((await job.get()).exists,false);
     assert.equal((await profileRef(db,'other').get()).exists,false);
     await db.doc('properties/house').set({hostId:'owner',propertyType:'airbnb_str'});

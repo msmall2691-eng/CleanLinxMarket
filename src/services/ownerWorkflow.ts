@@ -1,6 +1,7 @@
 import { auth } from '../lib/firebase';
 import type { JobRecurrence } from '../types/linx';
 export interface OwnerWorkflow {
+  drafts?: Partial<Record<'str_host' | 'residential', string | null>>;
   draft?: string | null;
   cadences?: Record<string, JobRecurrence>;
   sync?: Record<string, { sameDayBonus: number; allowBids: boolean; defaultTimeWindow: string }>;

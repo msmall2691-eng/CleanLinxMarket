@@ -22,7 +22,10 @@ interface Props {
 const field =
   'ws-input';
 export function QuickMarket(props: Props) {
-  const [preview] = useState(postPreview);
+  const [preview] = useState(() => {
+    const saved = postPreview();
+    return saved && props.properties.some(p => (p.propertyType === 'airbnb_str') === saved.rental) ? saved : null;
+  });
   const [propertyId, select] = useState(() =>
     preview
       ? props.properties.find(

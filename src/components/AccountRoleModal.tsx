@@ -131,16 +131,17 @@ export function AccountRoleModal({
             </div>
           ) : (
             <div>
-              <label htmlFor="account-focus">Default property type</label>
+              <label htmlFor="account-focus">Active workspace</label>
               <select
                 id="account-focus"
                 value={hostType}
                 disabled={!!pending}
                 onChange={(e) => setHostType(e.target.value as HostType)}
               >
-                <option value="residential">Home or office</option>
-                <option value="str_host">Vacation rental</option>
+                <option value="residential">Homeowner · Home or office</option>
+                <option value="str_host">Rental host · Vacation rentals</option>
               </select>
+              <p className="mt-2 text-sm text-ink-muted">Switching changes which properties, jobs and payments you see. Your saved records stay in place.</p>
             </div>
           )}
           {error && <p role="alert" className="text-sm text-danger">{error}</p>}

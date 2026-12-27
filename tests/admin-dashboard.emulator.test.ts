@@ -23,3 +23,27 @@ test('dashboard separates marketplace demand from active, cancelled and paid wor
     await deleteApp(app);
   }
 });
+
+test('admin totals include accounts, properties, and completed jobs beyond former limits', async () => {
+  assert.ok(process.env.FIRESTORE_EMULATOR_HOST);
+  const app = initializeApp({ projectId: 'demo-linx-counts' }, 'counts-test');
+  const db = getFirestore(app);
+  try {
+    await Promise.all(['users','properties','jobs'].map(async collection => {
+      const batch = db.batch();
+      for (let i=0; i<305; i++) {
+        const data = collection === 'users' ? {role:'customer'} :
+          collection === 'properties' ? {hostId:'owner'} :
+          {status:'completed', paymentStatus:'failed', postedPrice:100, agreedPrice:110};
+        batch.set(db.doc(collection + '/row' + i), data);
+      }
+      await batch.commit();
+    }));
+    const {counts} = await getAdminDashboardOverview(db);
+    assert.equal(counts.totalHosts,305);
+    assert.equal(counts.totalProperties,305);
+    assert.equal(counts.completedJobs,305);
+    assert.equal(counts.disputedOrFailedPayments,305);
+    assert.equal(counts.grossVolumeCents,305 * 11000);
+  } finally { await deleteApp(app); }
+});

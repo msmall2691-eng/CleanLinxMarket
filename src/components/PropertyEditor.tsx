@@ -97,7 +97,7 @@ export function PropertyEditor({ initial, defaultType, hostId, properties, onClo
             <label className="owner-label">
               Property type
               <select disabled={!!initial} value={propertyType} onChange={e => setType(e.target.value as PropertyType)}>
-                {Object.entries(PROPERTY_TYPE_LABELS).map(([id,label]) => <option key={id} value={id}>{label}</option>)}
+                {Object.entries(PROPERTY_TYPE_LABELS).filter(([id]) => (id === 'airbnb_str') === (defaultType === 'airbnb_str')).map(([id,label]) => <option key={id} value={id}>{label}</option>)}
               </select>
             </label>
           </div>

@@ -166,7 +166,7 @@ test('isPrivateOrReservedIp and assertSafeIcalUrl block SSRF targets (localhost,
   assert.equal(parsed.hostname, 'www.airbnb.com');
 });
 
-test('isAuthorizedAdmin enforces verified email or admin custom claim', () => {
+test('isAuthorizedAdmin enforces the single verified owner even with an admin claim', () => {
   assert.equal(
     isAuthorizedAdmin({
       uid: 'u1',
@@ -202,7 +202,7 @@ test('isAuthorizedAdmin enforces verified email or admin custom claim', () => {
       emailVerified: true,
       isAdmin: true,
     }),
-    true
+    false
   );
   assert.throws(
     () =>
@@ -290,6 +290,11 @@ test('HTTP endpoints enforce admin RBAC, Stripe webhook signature checks, and Tw
     assert.equal(adminResp.status, 403);
     const adminBody = (await adminResp.json()) as { code: string };
     assert.equal(adminBody.code, 'ADMIN_ACCESS_REQUIRED');
+
+    const events = await fetch(`${baseUrl}/api/admin/job-events`, {
+      headers: { Authorization: `Bearer ${validJwt}` },
+    });
+    assert.equal(events.status, 403);
 
     // 2. /api/platform/status returns isAdmin: false and non-sensitive integration booleans
     const statusResp = await fetch(`${baseUrl}/api/platform/status`, {

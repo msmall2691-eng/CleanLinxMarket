@@ -190,10 +190,10 @@ function JobDetailContents({
   onJobUpdated,
   bookLockHint = '',
 }: JobDetailPanelProps) {
-  const isHost = job.hostId === currentUid;
-  const isAssignedCleaner = !!currentUid && job.assignedCleanerId === currentUid;
-  const isInvitedCleaner = job.invitedCleanerId === currentUid;
-  const isStrHost = hostType === 'str_host';
+  const isHost = activeView === 'host' && !!currentUid && job.hostId === currentUid;
+  const isAssignedCleaner = activeView === 'cleaner' && !!currentUid && job.assignedCleanerId === currentUid;
+  const isInvitedCleaner = activeView === 'cleaner' && !!currentUid && job.invitedCleanerId === currentUid;
+  const isStrHost = isHost && hostType === 'str_host';
   const canSeeAccess =
     (activeView === 'host' && isHost) ||
     (isAssignedCleaner &&
@@ -828,78 +828,23 @@ function JobDetailContents({
   return (
     <div className="glass-panel rounded-3xl overflow-hidden flex flex-col">
       {/* Header */}
-      <div className="p-4 sm:px-6 border-b border-line flex items-start justify-between gap-2">
-        <div className="space-y-1 min-w-0">
-          {cleanerVisit ? (
-            <>
-              <p className="text-xs font-medium text-ink-secondary">{job.town} · {CLEAN_TYPE_LABELS[job.cleanType]}</p>
-              <h2 className="text-lg font-semibold text-ink break-words">{job.propertyName}</h2>
-              <p className="text-sm text-ink-secondary">{formatReadableDate(job.scheduledDate)} · {job.timeWindow}</p>
-            </>
-          ) : <>
-          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-ink-muted">
-            <span className="font-semibold text-ink">{job.town}</span>
-            <span aria-hidden="true">·</span>
-            <span>{CLEAN_TYPE_LABELS[job.cleanType]}</span>
-            <span aria-hidden="true">·</span>
-            <span className="font-mono tabular-nums">
-              {job.beds} bd / {job.baths} ba / {job.sqft.toLocaleString()} sqft
-            </span>
-            <span aria-hidden="true">·</span>
-            <span className="font-mono tabular-nums text-ink">
-              Est. ~{estDurationLabel}
-            </span>
-            <span aria-hidden="true">·</span>
-            <span
-              className={
-                job.status === 'paid'
-                  ? 'text-success font-medium'
-                  : job.status === 'cancelled' || job.status === 'expired'
-                    ? 'text-danger font-medium'
-                    : 'text-accent font-medium'
-              }
-            >
-              {JOB_STATUS_LABELS[job.status]}
-            </span>
-            <span aria-hidden="true">·</span>
-            <span className="text-ink-secondary font-medium">
-              Payment: {JOB_PAYMENT_STATUS_LABELS[effectivePaymentStatus]}
-            </span>
-          </div>
-          <h2 className="font-display text-xl font-semibold text-ink truncate">
-            {job.propertyName}
-          </h2>
-          <p className="text-xs font-mono tabular-nums text-ink-muted flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
-            <span>
-              {formatReadableDate(job.scheduledDate)} · {job.timeWindow} ·{' '}
-              {URGENCY_LABELS[job.urgency]}
-            </span>
-            {job.bookingType && (
-              <>
-                <span aria-hidden="true">·</span>
-                <span className="font-sans text-ink-secondary">
-                  {JOB_BOOKING_TYPE_LABELS[job.bookingType]}
-                </span>
-              </>
-            )}
-            {job.recurrence && job.recurrence !== 'one_time' ? (
-              <>
-                <span aria-hidden="true">·</span>
-                <span className="font-sans inline-flex items-center gap-1 text-accent font-medium">
-                  <Repeat className="w-3 h-3" aria-hidden="true" />
-                  {JOB_RECURRENCE_LABELS[job.recurrence]}
-                  {job.occurrenceIndex ? ` (#${job.occurrenceIndex})` : ''}
-                </span>
-              </>
-            ) : (
-              <>
-                <span aria-hidden="true">·</span>
-                <span className="font-sans">
-                  {job.source === 'airbnb_ical' ? 'STR Calendar Sync' : 'One-Time Clean'}
-                </span>
-              </>
-            )}
-          </p>
+      <div className="p-4 border-b border-line flex flex-wrap items-start justify-between gap-3">
+        <div className="flex-1 min-w-[min(100%,14rem)] space-y-1">
+          <h2 className="text-lg font-semibold text-ink break-words">{job.propertyName}</h2>
+          <p className="text-sm text-ink">{formatReadableDate(job.scheduledDate)} · {job.timeWindow}</p>
+          <p className="text-xs text-ink-secondary">{job.town} · {CLEAN_TYPE_LABELS[job.cleanType]}</p>
+          {!cleanerVisit && <>
+            <p className="text-xs text-ink-secondary">
+              {job.beds} bd · {job.baths} ba · {job.sqft.toLocaleString()} sq ft · ~{estDurationLabel}
+            </p>
+            <p className="text-xs font-medium text-ink">
+              {JOB_STATUS_LABELS[job.status]} · Payment {JOB_PAYMENT_STATUS_LABELS[effectivePaymentStatus]}
+            </p>
+            <p className="text-xs text-ink-secondary">
+              {job.urgency === 'same_day' && job.cleanType !== 'turnover' ? 'Same day' : URGENCY_LABELS[job.urgency]}
+              {job.bookingType && ' · ' + JOB_BOOKING_TYPE_LABELS[job.bookingType]}
+              {job.recurrence && job.recurrence !== 'one_time' && ' · ' + JOB_RECURRENCE_LABELS[job.recurrence]}
+            </p>
           </>}
         </div>
 

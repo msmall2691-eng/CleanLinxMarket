@@ -1,12 +1,6 @@
-import type { CleanType, JobStatus } from '../types/linx.ts';
-
-export const activeStatuses = [
-  'open',
-  'pending_acceptance',
-  'hired',
-  'on_the_way',
-  'arrived',
-] as const satisfies readonly JobStatus[];
+import type { CleanType } from '../types/linx.ts';
+import { activeStatuses } from './jobState.ts';
+export { activeStatuses };
 export const activeLimit = 100;
 export type ActiveScheduleJob = {
   id: string;

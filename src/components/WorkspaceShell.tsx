@@ -135,6 +135,9 @@ import {
   type SmsTriggerEvent,
 } from '../lib/smsSimulation';
 import { SmsInboxModal, SmsSimulationToast } from './SmsNotificationCenter';
+import { ArrowLeftRight } from 'lucide-react';
+import { ownerScope } from '../lib/ownerScope';
+import { needsPayment } from '../lib/jobState';
 import { AccountRoleModal } from './AccountRoleModal';
 import { BookAgainQuickCard } from './BookAgainQuickCard';
 import { ReadyBoard } from './host/ReadyBoard';
@@ -339,9 +342,11 @@ export function WorkspaceShell({
   const activeView: ActiveView = isCleanerAccountRole(accountRole)
     ? 'cleaner'
     : 'host';
-  const hostType: HostType = userAccount?.hostType || 'str_host';
-  const currentPersona: WorkspacePersona =
-    activeView === 'cleaner' ? 'cleaner' : hostType;
+  const hostType: HostType = userAccount?.hostType || 'residential';
+  const isStrHost = activeView === 'host' && hostType === 'str_host';
+  const [switching, setSwitching] = useState(false);
+  const [switchError, setSwitchError] = useState('');
+
 
   // The tab lives in the address bar (`/host/ledger`, `/cleaner/profile`…) so tabs are
   // shareable and the back button works. Stripe return flags in the query string are
@@ -529,13 +534,13 @@ export function WorkspaceShell({
   useEffect(() => {
     // 'default' leaves the tab to the address bar, so a deep link such as
     // /host/ledger opens on that tab.
-    if (!launchAction || launchAction === 'default') return;
+    if (!launchAction || launchAction === 'default' || (activeView === 'host' && initialPersona !== hostType)) return;
     setSelectedJobId(null);
-    if (launchAction === 'post_job') {
+    if (launchAction === 'post_job' && activeView === 'host') {
       setHostTab('jobs');
       setPostPreset(undefined);
       setShowPostModal(false);
-    } else if (launchAction === 'ical_sync') {
+    } else if (isStrHost && launchAction === 'ical_sync') {
       setHostTab('properties');
       setIcalSyncPropId(null);
       setShowIcalSyncModal(true);
@@ -547,19 +552,19 @@ export function WorkspaceShell({
       setSmsHistory((prev) => prev.map((item) => (item.read ? item : { ...item, read: true })));
       setShowSmsInbox(true);
     } else if (launchAction === 'profile_hours') {
-      if (initialPersona === 'cleaner') {
+      if (activeView === 'cleaner') {
         setCleanerTab('profile');
       } else {
         setHostTab('properties');
       }
     } else if (launchAction === 'ledger') {
-      if (initialPersona === 'cleaner') {
+      if (activeView === 'cleaner') {
         setCleanerTab('ledger');
       } else {
         setHostTab('ledger');
       }
     } else if (launchAction === 'cleaners') {
-      if (initialPersona === 'cleaner') {
+      if (activeView === 'cleaner') {
         setCleanerTab('board');
       } else {
         setHostTab('cleaners');
@@ -578,11 +583,15 @@ export function WorkspaceShell({
     let active = true;
     if (uid && activeView === 'host') {
       ownerWorkflow().then(data => {
-        if (active) { setWorkflow(data); setWorkflowError(''); }
+        if (active) {
+          const draft = data.drafts && hostType in data.drafts ? data.drafts[hostType] : data.draft;
+          setWorkflow({...data, draft});
+          setWorkflowError('');
+        }
       }).catch(() => { if (active) setWorkflowError('Saved drafts and preferences are unavailable.'); });
     }
     return () => { active = false; };
-  }, [uid, activeView, workflowVersion]);
+  }, [uid, activeView, hostType, workflowVersion]);
 
   // The getting-started checklist shows as a card on the main screen; a user can hide it.
   const [checklistHidden, setChecklistHidden] = useState<boolean>(false);
@@ -680,9 +689,12 @@ export function WorkspaceShell({
 
   const openJobs = useMemo(() => {
     const today = todayIsoDate();
-    return fsOpenJobs.filter(job => job.scheduledDate >= today && (!job.invitedCleanerId || job.invitedCleanerId === uid));
+    return fsOpenJobs.filter(job => job.hostId !== uid && job.scheduledDate >= today && (!job.invitedCleanerId || job.invitedCleanerId === uid));
   }, [fsOpenJobs, uid]);
-  const hostJobs = useMemo(() => fsHostJobs, [fsHostJobs]);
+  const {jobs: hostJobs, properties, visibleDraft} = useMemo(
+    () => ownerScope(uid, hostType, fsProperties, fsHostJobs, workflow.draft),
+    [uid, hostType, fsProperties, fsHostJobs, workflow.draft]
+  );
   const assignedJobs = useMemo(() => fsAssignedJobs, [fsAssignedJobs]);
   const invitedJobs = useMemo(
     () =>
@@ -694,7 +706,7 @@ export function WorkspaceShell({
       ),
     [fsInvitedJobs, uid]
   );
-  const properties = useMemo(() => fsProperties, [fsProperties]);
+
 
   const loadStaticCollections = async () => {
     if (!uid) return;
@@ -865,10 +877,10 @@ export function WorkspaceShell({
   // React to live Firestore status changes (e.g. cleaner taps On My Way / Arrived in another session)
   useEffect(() => {
     if (!seededFsSmsRef.current) {
-      if (fsHostJobs.length > 0) {
+      if (hostJobs.length > 0) {
         seededFsSmsRef.current = true;
         setSmsHistory(
-          SMS_SIMULATION_ENABLED ? buildInitialSmsHistoryFromJobs(fsHostJobs, smsPrefs) : []
+          SMS_SIMULATION_ENABLED ? buildInitialSmsHistoryFromJobs(hostJobs, smsPrefs) : []
         );
       } else {
         setSmsHistory([]);
@@ -879,7 +891,7 @@ export function WorkspaceShell({
     const isInitialLoad = Object.keys(prev).length === 0;
     const nextMap: Record<string, Job['status']> = {};
 
-    for (const job of fsHostJobs) {
+    for (const job of hostJobs) {
       nextMap[job.id] = job.status;
       if (!isInitialLoad) {
         const oldStatus = prev[job.id];
@@ -894,7 +906,7 @@ export function WorkspaceShell({
     }
 
     prevHostStatusesRef.current = nextMap;
-  }, [fsHostJobs, smsPrefs, dispatchSimulatedSms]);
+  }, [hostJobs, smsPrefs, dispatchSimulatedSms]);
 
   const unreadSmsCount = useMemo(
     () => smsHistory.filter((item) => !item.read).length,
@@ -927,14 +939,6 @@ export function WorkspaceShell({
     },
     [activeView]
   );
-
-  const handleSelectPersona = (next: WorkspacePersona) => {
-    setSelectedJobId(null);
-    if (!isCleanerAccountRole(accountRole) && next !== 'cleaner') {
-      void setHostType(next);
-      setHostRadiusOriginTouched(false);
-    }
-  };
 
   const allCleaners = useMemo(() => {
     const map = new Map<string, CleanerProfile>();
@@ -1299,13 +1303,13 @@ export function WorkspaceShell({
 
   // Host KPI snapshot metrics
   const hostActiveCount = hostJobsForCurrentMode.filter(
-    (j) => !['paid', 'cancelled', 'expired'].includes(j.status)
+    (j) => matchesHostStatusFilter(j.status, 'active')
   ).length;
   const hostSameDayCount = hostJobsForCurrentMode.filter(
-    (j) => !['paid', 'cancelled', 'expired'].includes(j.status) && j.urgency === 'same_day'
+    (j) => matchesHostStatusFilter(j.status, 'active') && j.urgency === 'same_day'
   ).length;
   const hostReadyToPayCount = hostJobsForCurrentMode.filter(
-    (j) => j.status === 'completed'
+    needsPayment
   ).length;
   const hostSyncedIcalCount = properties.filter(
     (p) => p.propertyType === 'airbnb_str' && p.icalConnected
@@ -1637,6 +1641,7 @@ export function WorkspaceShell({
   );
 
   const openIcalSyncModal = (prop?: Property | null) => {
+    if (!isStrHost || (prop && prop.propertyType !== 'airbnb_str')) return;
     setIcalSyncPropId(prop?.id || null);
     setShowIcalSyncModal(true);
   };
@@ -1725,7 +1730,7 @@ export function WorkspaceShell({
 
   const runAutomaticGoogleCalendarSync = useCallback(
     async (options?: { force?: boolean }) => {
-      if (!calendarAccessToken || autoSyncRunningRef.current || activeView !== 'host') return;
+      if (!calendarAccessToken || autoSyncRunningRef.current || !isStrHost) return;
       const enabledRules = gcalSyncRules.filter((r) => {
         if (!r.autoSyncEnabled) return false;
         const prop = properties.find((p) => p.id === r.propertyId);
@@ -1872,7 +1877,7 @@ export function WorkspaceShell({
   );
 
   useEffect(() => {
-    if (!calendarAccessToken || activeView !== 'host' || loadingData) return;
+    if (!calendarAccessToken || !isStrHost || loadingData) return;
     if (properties.length === 0) return;
     if (
       !gcalSyncRules.some(
@@ -2032,9 +2037,7 @@ export function WorkspaceShell({
     [uid, activeView]
   );
 
-  const hasStrProperties =
-    properties.some((p) => p.propertyType === 'airbnb_str') || hostType === 'str_host';
-  const isStrHost = activeView === 'host' && hasStrProperties;
+
 
   const quickAskContext = useMemo<QuickAskContext>(() => {
     if (activeView === 'cleaner') {
@@ -2053,6 +2056,7 @@ export function WorkspaceShell({
     }
     return {
       role: 'host',
+      hostType,
       today: todayIsoDate(0),
       properties: properties.map((p) => ({ id: p.id, name: p.name, town: p.town })),
       cleaners: allCleaners
@@ -2070,25 +2074,19 @@ export function WorkspaceShell({
         })),
     };
     // showQuickAsk keeps "today" fresh each time the bar opens.
-  }, [activeView, myActiveCleanerJobs, properties, allCleaners, hostJobs, uid, showQuickAsk]);
-
-  const selectPersonaAndClose = (next: WorkspacePersona) => {
-    setHostDateFilter(null);
-    setCleanerWeekdayFilter(null);
-    handleSelectPersona(next);
-  };
+  }, [activeView, myActiveCleanerJobs, properties, allCleaners, hostJobs, uid, showQuickAsk, hostType]);
 
   const onboardingStep = useMemo(() => {
     if (!userAccount || loadingData || dataError) return null;
     return getOnboardingStep({
       role: isCleanerAccountRole(accountRole) ? 'cleaner' : 'customer',
-      propertyCount: properties.length,
+      propertyCount: fsProperties.length,
       jobCount: activeView === 'cleaner' ? assignedJobs.length : hostJobs.length,
       cleanerActive: Boolean(cleanerProfile?.marketplaceActive),
       cleanerHasRate: Boolean(cleanerProfile?.hourlyGuide && cleanerProfile.hourlyGuide > 0),
       cleanerHasServiceTowns: Boolean(cleanerProfile?.serviceTowns?.length),
     });
-  }, [userAccount, loadingData, dataError, accountRole, properties.length, activeView, assignedJobs.length, hostJobs.length, cleanerProfile]);
+  }, [userAccount, loadingData, dataError, accountRole, fsProperties.length, activeView, assignedJobs.length, hostJobs.length, cleanerProfile]);
 
   useEffect(() => {
     if (userAccount && !loadingData && onboardingStep !== 'cleaner_setup') rememberCleanerTown(null);
@@ -2136,6 +2134,7 @@ export function WorkspaceShell({
     }, 120);
   };
   const firstCleanAction = () => {
+    if (!properties.length) { setHostTab('properties'); return; }
     const prop = pickPropertyForFirstClean(properties);
     if (prop) {
       handleQuickBookProperty(prop);
@@ -2197,7 +2196,7 @@ export function WorkspaceShell({
           id: 'place',
           label: 'Place',
           done: properties.length > 0,
-          hint: 'Add your place once: address and size. Paste your Airbnb calendar link if you have one.',
+          hint: isStrHost ? 'Save your rental and optionally connect its calendar.' : 'Save the address and size of your home or office once.',
           actionLabel: 'Add place',
           action: () => setHostTab('properties'),
         },
@@ -2257,7 +2256,7 @@ export function WorkspaceShell({
     return (
       <HostSetupScreen
         initialHostType={hostType}
-        startWithSync={launchAction === 'ical_sync'}
+        startWithSync={isStrHost && initialPersona === hostType && launchAction === 'ical_sync'}
         hostId={user.uid}
         hostName={userAccount.displayName || user.displayName || 'Host'}
         setHostType={setHostType}
@@ -2269,7 +2268,7 @@ export function WorkspaceShell({
             setHostTab('jobs');
             setShowPostModal(false);
             setShowIcalSyncModal(false);
-            if (sync && props.length) openIcalSyncModal(props[0]);
+            if (sync && isStrHost) openIcalSyncModal(props.find(p => p.propertyType === 'airbnb_str'));
           }).catch(() => setDataError(true))
             .finally(() => setLoadingData(false));
         }}
@@ -2370,6 +2369,7 @@ export function WorkspaceShell({
         openMessagingDrawer(action.jobId ?? null);
         break;
       case 'calendar_sync':
+        if (!isStrHost) break;
         setHostTab('properties');
         openIcalSyncModal(null);
         break;
@@ -2473,6 +2473,20 @@ export function WorkspaceShell({
   items.splice(2, 0, {id:'messages', label:'Messages', compact:'Chat', icon:<MessageSquare />,
     badge:totalUnreadMessages, open:() => openMessagingDrawer(null)});
   const tools: Destination[] = [];
+  if (activeView === 'host') tools.push({
+    id: 'switch',
+    label: switching ? 'Switching…' : isStrHost ? 'Switch to homeowner' : 'Switch to rental host',
+    icon: <ArrowLeftRight />,
+    open: async () => {
+      if (switching) return;
+      setSwitching(true);
+      try {
+        await setHostType(isStrHost ? 'residential' : 'str_host');
+      } catch {
+        setSwitchError('Could not switch workspaces. Check your connection and try again.');
+      } finally { setSwitching(false); }
+    },
+  });
   if (isStrHost) tools.push({id:'sync', label:'Airbnb & iCal', icon:<CalendarSync />, open:() => openIcalSyncModal(null)});
   tools.push({id:'google', label:'Google Calendar', icon:<CalendarPlus />, open:() => openGoogleCalendarModal(null)});
   if (activeView === 'cleaner') tools.push({id:'screen', label:'Background check',icon:<ShieldCheck />, open:() => setShowBgCheckModal(true)});
@@ -2498,6 +2512,7 @@ export function WorkspaceShell({
           }}>Edit hours</button> : null}
         </>}>
         {linkError && <p role="alert" className="mb-4">{linkError} <button type="button" className="text-accent" onClick={()=>setLinkError('')}>Dismiss</button></p>}
+        {switchError && <p role="alert">{switchError}</p>}
         {reviewsError && <p role="status" className="mb-4 text-ink-muted">Reviews couldn’t load. Refresh to see recent ratings.</p>}
         {activeView === 'host' && (
           <section aria-label="Owner shortcuts" className="ws-shortcuts">
@@ -2521,14 +2536,14 @@ export function WorkspaceShell({
                   else {setPostPreset({scheduledDate:date});setShowPostModal(true);}
                 }} />}
             {workflowError && <p role="alert" className="text-xs text-danger">{workflowError} <button onClick={() => setWorkflowVersion(v=>v+1)}>Retry</button></p>}
-            {workflow.draft && <div className="flex items-center justify-between text-sm">
+            {visibleDraft && workflow.draft && <div className="flex items-center justify-between text-sm">
               <button className="font-semibold text-accent py-2" onClick={()=>{
                 try {setPostPreset({...JSON.parse(workflow.draft!), fromDraft:true}); setShowPostModal(true);}
                 catch {setWorkflowError('This draft cannot be opened.');}
               }}>Resume saved draft →</button>
               <button onClick={async ()=>{
                 if(!window.confirm('Discard your saved job draft?')) return;
-                try {await ownerWorkflow({action:'discard'}); setWorkflowVersion(v=>v+1);}
+                try {await ownerWorkflow({action:'discard', hostType}); setWorkflowVersion(v=>v+1);}
                 catch {setWorkflowError('Could not discard draft.');}
               }}>Discard</button>
             </div>}
@@ -2943,9 +2958,7 @@ export function WorkspaceShell({
           {/* CLEANER: MY HIRED & ACTIVE JOBS */}
           {activeView === 'cleaner' && cleanerTab === 'my_jobs' && (
             <div className="space-y-5">
-              <h1 className="font-display text-2xl sm:text-3xl leading-tight font-semibold text-ink">
-                My jobs
-              </h1>
+              <h1 className="sr-only">My jobs</h1>
               <JobSchedule jobs={myActiveCleanerJobs} chatJobs={authorizedMessageJobs} message={openMessagingDrawer} open={setSelectedJobId} />
 
               <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
@@ -3162,7 +3175,7 @@ export function WorkspaceShell({
 
               <div>
                 <HostCockpitBento
-                  hostType={hasStrProperties ? 'str_host' : 'residential'}
+                  hostType={hostType}
                   activeCount={hostActiveCount}
                   sameDayCount={hostSameDayCount}
                   readyToPayCount={hostReadyToPayCount}
@@ -3231,7 +3244,7 @@ export function WorkspaceShell({
               <div className="order-last md:order-none empty:hidden">
                 {/* Instant Cleaning Cost Estimator Widget */}
                 <InstantQuoteCalculatorWidget
-                  hostType={hasStrProperties ? 'str_host' : 'residential'}
+                  hostType={hostType}
                   properties={
                     propertiesForCurrentMode.length > 0 ? propertiesForCurrentMode : properties
                   }
@@ -3314,7 +3327,8 @@ export function WorkspaceShell({
                         {hostJobs.length ? 'No jobs match this view' : 'Your first job will appear here'}
                       </p>
                       {hostJobs.length ? <button type="button" className="ws-small" onClick={() => { openHostJobs(); setHostStatusFilter('all'); }}>Show all jobs</button> :
-                        <p className="text-sm text-ink-muted">Choose a date above to publish a cleaning job.</p>}
+                        properties.length ? <p className="text-sm text-ink-muted">Choose a date above to publish a cleaning job.</p> :
+                        <button type="button" className="ws-small" onClick={hostPage('properties')}>{isStrHost ? 'Add a rental' : 'Add a home or office'}</button>}
                     </div>
                   ) : (
                     <JobList jobs={filteredHostJobs} selectedId={selectedJobId} reviews={reviewByJobId} open={setSelectedJobId} />
@@ -3913,7 +3927,7 @@ export function WorkspaceShell({
             <Suspense fallback={<div role="status" className="p-6 text-sm text-ink-muted">Loading…</div>}>
               <LedgerView
                 activeView="host"
-                hostType={hasStrProperties ? 'str_host' : 'residential'}
+                hostType={hostType}
                 isSignedIn={true}
                 userAccount={userAccount}
                 jobs={hostJobsForCurrentMode}
@@ -3924,7 +3938,7 @@ export function WorkspaceShell({
       </WorkspaceFrame>
 
       {/* Post / Rebook Job Modal */}
-      {showPostModal && (
+      {activeView === 'host' && showPostModal && (
         <Suspense fallback={<div role="status" className="fixed inset-0 z-50 grid place-items-center bg-glass backdrop-blur-sm text-ink">Loading…</div>}>
           <PostJobModal
             hostId={uid}
@@ -3934,7 +3948,7 @@ export function WorkspaceShell({
             cleaners={allCleaners}
             existingJobs={Array.from(allKnownJobsMap.values())}
             cadences={workflow.cadences}
-            hasDraft={!!workflow.draft}
+            hasDraft={visibleDraft}
             onDraftSaved={() => {setShowPostModal(false); setPostPreset(undefined); setWorkflowVersion(v=>v+1);}}
             initialPreset={postPreset}
             onClose={() => {
@@ -4046,7 +4060,7 @@ export function WorkspaceShell({
           <GoogleCalendarModal
             uid={uid}
             activeView={activeView}
-            hostType={hasStrProperties ? 'str_host' : 'residential'}
+            hostType={hostType}
             calendarAccessToken={calendarAccessToken}
             connectingCalendar={connectingCalendar}
             calendarAuthError={calendarAuthError}
@@ -4081,7 +4095,7 @@ export function WorkspaceShell({
       )}
 
       {/* Dedicated Airbnb & iCal Turnover Sync Configuration Modal */}
-      {showIcalSyncModal && (
+      {isStrHost && showIcalSyncModal && (
         <Suspense fallback={<div role="status" className="fixed inset-0 z-50 grid place-items-center bg-glass backdrop-blur-sm text-ink">Loading…</div>}>
           <AirbnbIcalSyncModal
             isSignedIn={true}

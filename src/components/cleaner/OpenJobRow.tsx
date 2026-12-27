@@ -67,7 +67,7 @@ export function OpenJobRow({
         <small>{job.beds} bd · {job.baths} ba · {job.sqft.toLocaleString()} sq ft
           {!!job.photoCount && <> · <Camera className="inline size-3" aria-label="Photos" /> {job.photoCount}</>}
         </small>
-        {!hideNotes && job.notes && <small className="truncate">{job.notes}</small>}
+        {!hideNotes && job.notes && <small className="truncate lead-notes">{job.notes}</small>}
       </div>
       <div>
         <strong>${job.postedPrice}</strong>

@@ -1,3 +1,4 @@
+import { isSettled, needsPayment } from '../../lib/jobState';
 import { Camera, ChevronRight, CalendarSync } from 'lucide-react';
 import type { CleanerReview, Job } from '../../types/linx';
 import { CLEAN_TYPE_LABELS, JOB_STATUS_LABELS } from '../../types/linx';
@@ -22,8 +23,8 @@ export function JobList({jobs, selectedId, reviews, open, cleaner}: Props) {
         const review = reviews.get(job.id);
         const needsReview = Boolean(job.assignedCleanerId) && !review;
         const action = cleaner ? (job.status === 'pending_acceptance' ? 'Respond' : '')
-          : job.status === 'completed' ? needsReview ? 'Pay & review' : 'Pay'
-          : job.status === 'paid' ? needsReview ? 'Leave review' : 'Rebook'
+          : needsPayment(job) ? needsReview ? 'Pay & review' : 'Pay'
+          : isSettled(job) ? needsReview ? 'Leave review' : 'Rebook'
           : job.status === 'open' && job.applicantCount ? job.applicantCount + ' applied · Hire' : '';
         return (
           <div key={job.id} role="listitem">

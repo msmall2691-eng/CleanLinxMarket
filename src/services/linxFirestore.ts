@@ -118,7 +118,7 @@ export async function ensureUserAccount(
     const ref = doc(db, 'users', user.uid);
     const snap = await getDoc(ref);
     if (snap.exists()) {
-      return { account: snap.data() as UserAccount, isNewUser: false };
+      return { account: { ...snap.data(), uid: user.uid } as UserAccount, isNewUser: false };
     }
 
     const chosenRole: AccountRole =

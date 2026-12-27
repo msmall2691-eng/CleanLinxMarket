@@ -159,7 +159,7 @@ export function OperationsTable({
     </select>
   );
   return (
-    <section className="ops">
+    <section className="ops" data-queue={queue}>
       <div className="ws-row">
         <Heading className="font-semibold">
           {titles[queue]}{' '}
@@ -269,7 +269,7 @@ export function OperationsTable({
                 {queue !== 'active' && <th>Actions</th>}
               </tr>
             </thead>
-            <tbody>
+            <tbody key={JSON.stringify(filters)}>
               {visible.map((row) => {
                 const selectedRow = active.some((s) => s.id === row.id);
                 const target = { id: row.id, version: row.reminder?.version ?? null };
@@ -294,7 +294,7 @@ export function OperationsTable({
                     </td>
                     <td>
                       <strong>{row.name}</strong>
-                      <small>{row.description}</small>
+                      <small className="ops-description">{row.description}</small>
                     </td>
                     <td>
                       <span className="ops-pill" data-alert={row.priority}>

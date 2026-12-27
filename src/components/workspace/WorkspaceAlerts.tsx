@@ -4,6 +4,7 @@ import { Bell, Settings2, X } from 'lucide-react';
 import { db } from '../../lib/firebase';
 import { markNotificationRead } from '../../services/linxFirestore';
 import { JOB_STATUS_LABELS, type Job, type MarketplaceNotification } from '../../types/linx';
+import { needsPayment } from '../../lib/jobState';
 import { formatReadableDate } from '../../lib/ical';
 
 interface Props {
@@ -20,14 +21,14 @@ function nextAction(job: Job, cleaner: boolean) {
     if (job.status === 'hired') return 'View arrival details';
     if (job.status === 'arrived') return 'Open checklist';
   } else {
-    if (job.status === 'completed') return 'Check photos and pay';
+    if (needsPayment(job)) return 'Check photos and pay';
     if (job.status === 'open' && job.applicantCount) return 'Review applicants';
   }
   return 'View job';
 }
 
 export function WorkspaceAlerts({uid, jobs, cleaner, inspect, preferences}: Props) {
-  const [alerts, setAlerts] = useState<MarketplaceNotification[] | null>(null);
+  const [inboxItems, setAlerts] = useState<MarketplaceNotification[] | null>(null);
   const [error, setError] = useState('');
   const [attempt, retry] = useState(0);
   const dialog = useRef<HTMLDialogElement>(null);
@@ -39,6 +40,7 @@ export function WorkspaceAlerts({uid, jobs, cleaner, inspect, preferences}: Prop
       setAlerts(snap.docs.map(doc => ({...doc.data(), id:doc.id} as MarketplaceNotification)));
     }, () => setError('Notifications couldn’t load.'));
   }, [uid, attempt]);
+  const alerts = inboxItems?.filter(item => !item.jobId || jobs.has(item.jobId));
   const unread = alerts?.filter(alert => !alert.read).length ?? 0;
   function mark(alert: MarketplaceNotification) {
     if (alert.id && !alert.read) {

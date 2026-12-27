@@ -411,7 +411,7 @@ export function PropertiesCalendarView({
           {query ? (
             <button type="button" className="font-semibold text-accent-hover cursor-pointer" onClick={() => setSearch('')}>Clear search</button>
           ) : (
-            <p className="text-sm text-ink-secondary max-w-sm mx-auto">Add a home or rental to reuse the price, size and private instructions on every visit.</p>
+            <p className="text-sm text-ink-secondary max-w-sm mx-auto">Save your property to reuse its price, size and private instructions on every visit.</p>
           )}
         </div>
       ) : (

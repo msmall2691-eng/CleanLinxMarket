@@ -46,7 +46,7 @@ function Overview({
     [jobs, properties, today, reviewed],
   );
   const { action, suggestion, next, weekCount, sites, feeds, spent, paidCount } = data;
-  const storageKey = 'linx.owner.overview.v1.' + uid;
+  const storageKey = 'linx.owner.overview.v1.' + uid + (isRental ? '.rental' : '.home');
   const [order, setOrder] = useState(() => {
     try {
       return readTileOrder(localStorage.getItem(storageKey));

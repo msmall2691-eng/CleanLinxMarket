@@ -382,7 +382,7 @@ export function PostJobModal({
     if (photos.length && !window.confirm('Drafts save text and settings only. You will need to attach photos again. Continue?')) return;
     setSubmitting(true);
     try {
-      await ownerWorkflow({action:'draft', data:{
+      await ownerWorkflow({action:'draft', hostType, data:{
         propertyId:selectedPropertyId, propertyName, town, beds, baths, sqft, cleanType, scheduledDate,
         timeStart, timeEnd, urgency, postedPrice, allowBids, guestCheckoutNote, notes, recurrence,
         flexibility, preferInstantBook, direct:bookingPath==='direct_cleaner',
@@ -396,7 +396,7 @@ export function PostJobModal({
 
   const published = async (jobId:string) => {
     try {
-      await ownerWorkflow({action:'published',jobId,fromDraft:!!initialPreset?.fromDraft});
+      await ownerWorkflow({action:'published',hostType,jobId,fromDraft:!!initialPreset?.fromDraft});
     } catch {
       window.alert('Your job was created. Saved preferences or drafts could not be updated. Check My Jobs before posting again.');
     }
@@ -644,7 +644,7 @@ export function PostJobModal({
               <summary>
                 <CalendarDays className="size-4 shrink-0 text-ink-muted" aria-hidden="true" />
                 <span>{timeLabel} · {repeatLabel}
-                  <span className="block text-xs font-medium text-ink-secondary mt-0.5">{CLEAN_TYPE_LABELS[cleanType]} · {URGENCY_LABELS[urgency]} · {SCHEDULING_FLEXIBILITY_LABELS[flexibility]}</span>
+                  <span className="block text-xs font-medium text-ink-secondary mt-0.5">{CLEAN_TYPE_LABELS[cleanType]} · {!isStr && urgency === 'same_day' ? 'Same day' : URGENCY_LABELS[urgency]} · {SCHEDULING_FLEXIBILITY_LABELS[flexibility]}</span>
                 </span>
               </summary>
               <div className="grid grid-cols-2 gap-3 pt-3 pb-4">
@@ -656,7 +656,7 @@ export function PostJobModal({
                 </label>
                 <label className="owner-label">Service
                   <select value={cleanType} onChange={e => setCleanType(e.target.value as CleanType)}>
-                    {Object.entries(CLEAN_TYPE_LABELS).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+                    {Object.entries(CLEAN_TYPE_LABELS).filter(([key]) => isStr || key !== 'turnover').map(([key, label]) => <option key={key} value={key}>{label}</option>)}
                   </select>
                 </label>
                 <label className="owner-label">Repeat
@@ -666,7 +666,7 @@ export function PostJobModal({
                 </label>
                 <label className="owner-label">Timing
                   <select value={urgency} onChange={e => setUrgency(e.target.value as JobUrgency)}>
-                    {Object.entries(URGENCY_LABELS).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+                    {Object.entries(URGENCY_LABELS).map(([key, label]) => <option key={key} value={key}>{!isStr && key === 'same_day' ? 'Same day' : label}</option>)}
                   </select>
                 </label>
                 <label className="owner-label">Flexibility

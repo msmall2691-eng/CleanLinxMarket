@@ -1,4 +1,4 @@
-import { activeStatuses } from '../src/lib/adminFollowUps.ts';
+import { activeStatuses, isFinished, isActiveJob } from '../src/lib/jobState.ts';
 import { randomUUID } from 'node:crypto';
 import { FieldValue, type Firestore } from 'firebase-admin/firestore';
 import type {
@@ -24,27 +24,11 @@ import { getStorageReadiness } from './storageService.ts';
 
 const INITIAL_OWNER_ADMIN_EMAIL = 'msmall2691@gmail.com';
 
-export function getAllowedAdminEmails(): Set<string> {
-  const raw = (process.env.ADMIN_EMAILS || '').trim();
-  const list = raw
-    ? raw
-        .split(',')
-        .map((e) => e.trim().toLowerCase())
-        .filter(Boolean)
-    : [INITIAL_OWNER_ADMIN_EMAIL];
-  return new Set(list);
-}
-
-/**
- * Enforces verified platform admin access via either Firebase Auth custom claim (`admin: true`)
- * or verified allowlisted admin email.
- */
+// Privileged operations are reserved for the single verified platform owner.
+// Neither a marketplace role nor a legacy custom claim grants access.
 export function isAuthorizedAdmin(identity: VerifiedAuthIdentity): boolean {
-  if (!identity.emailVerified) return false;
-  if (identity.isAdmin === true) return true;
-  const email = (identity.email || '').trim().toLowerCase();
-  if (!email) return false;
-  return getAllowedAdminEmails().has(email);
+  return identity.emailVerified === true &&
+    identity.email?.trim().toLowerCase() === INITIAL_OWNER_ADMIN_EMAIL;
 }
 
 export function assertAuthorizedAdmin(identity: VerifiedAuthIdentity): void {
@@ -135,19 +119,19 @@ export async function getAdminJobCounts(db: Firestore) {
 export async function getAdminDashboardOverview(db: Firestore) {
   const [usersSnap, cleanersSnap, propertiesSnap, jobCounts, completedJobsSnap, disputedSnap, auditSnap] =
     await Promise.all([
-      db.collection('users').limit(300).get(),
-      db.collection('cleanerProfiles').limit(300).get(),
-      db.collection('properties').limit(300).get(),
+      db.collection('users').select('role','stripeConnectPayoutsEnabled','stripeConnectChargesEnabled','strSubscriptionStatus','accountSuspended').get(),
+      db.collection('cleanerProfiles').select('backgroundCheckStatus','insuranceStatus','idVerified').get(),
+      db.collection('properties').count().get(),
       getAdminJobCounts(db),
       db
         .collection('jobs')
         .where('status', 'in', ['completed', 'paid'])
-        .limit(300)
+        .select('agreedPrice','postedPrice')
         .get(),
       db
         .collection('jobs')
         .where('paymentStatus', 'in', ['disputed', 'failed'])
-        .limit(100)
+        .count()
         .get(),
       db.collection('adminAuditLogs').orderBy('createdAt', 'desc').limit(25).get(),
     ]);
@@ -218,12 +202,12 @@ export async function getAdminDashboardOverview(db: Firestore) {
       payoutReadyCleaners,
       activeSubscriptions,
       suspendedUsers,
-      totalProperties: propertiesSnap.size,
+      totalProperties: propertiesSnap.data().count,
       pendingVerifications,
       ...jobCounts,
       completedJobs: completedJobsSnap.size,
       grossVolumeCents,
-      disputedOrFailedPayments: disputedSnap.size,
+      disputedOrFailedPayments: disputedSnap.data().count,
     },
     readiness: {
       stripe: getStripeReadiness(),
@@ -532,10 +516,10 @@ export interface AdminUsersDirectoryResponse {
 
 export async function listAdminUsers(db: Firestore): Promise<AdminUsersDirectoryResponse> {
   const [usersSnap, cleanersSnap, propertiesSnap, jobsSnap] = await Promise.all([
-    db.collection('users').limit(300).get(),
-    db.collection('cleanerProfiles').limit(300).get(),
-    db.collection('properties').limit(500).get(),
-    db.collection('jobs').limit(500).get(),
+    db.collection('users').get(),
+    db.collection('cleanerProfiles').get(),
+    db.collection('properties').select('hostId','icalConnected','propertyType').get(),
+    db.collection('jobs').select('hostId','assignedCleanerId','status').get(),
   ]);
 
   const cleanerByUid = new Map<string, CleanerProfile>();
@@ -546,12 +530,12 @@ export async function listAdminUsers(db: Firestore): Promise<AdminUsersDirectory
 
   const propStatsByHost = new Map<string, { count: number; icalCount: number }>();
   for (const d of propertiesSnap.docs) {
-    const data = d.data() as { hostId?: string; icalUrl?: string };
+    const data = d.data() as { hostId?: string; icalConnected?: boolean; propertyType?: string };
     const hostId = String(data.hostId || '');
     if (!hostId) continue;
     const prev = propStatsByHost.get(hostId) || { count: 0, icalCount: 0 };
     prev.count += 1;
-    if (data.icalUrl && String(data.icalUrl).trim()) prev.icalCount += 1;
+    if (data.propertyType === 'airbnb_str' && data.icalConnected) prev.icalCount += 1;
     propStatsByHost.set(hostId, prev);
   }
 
@@ -565,8 +549,8 @@ export async function listAdminUsers(db: Firestore): Promise<AdminUsersDirectory
   };
   for (const d of jobsSnap.docs) {
     const j = fromAdminSnapshot<Job>(d);
-    if (!j || j.status === 'cancelled') continue;
-    const isCompleted = j.status === 'completed' || j.status === 'paid';
+    if (!j || (!isActiveJob(j.status) && !isFinished(j.status))) continue;
+    const isCompleted = isFinished(j.status);
     bumpJob(j.hostId, isCompleted);
     bumpJob(j.assignedCleanerId, isCompleted);
   }

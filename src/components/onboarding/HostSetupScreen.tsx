@@ -29,7 +29,7 @@ export function HostSetupScreen({
   setHostType,
   onSignOut,
 }: HostSetupScreenProps) {
-  const [preview] = useState(() => (startWithSync ? undefined : postPreview()));
+  const [preview] = useState(() => (startWithSync || postPreview()?.rental !== (initialHostType === 'str_host') ? undefined : postPreview()));
   const [zip, setZip] = useState(preview?.zip || '');
   const [useSync, setUseSync] = useState(!!startWithSync);
   const [propertyType, setPropertyType] = useState<PropertyType>(
@@ -75,7 +75,6 @@ export function HostSetupScreen({
     setError(null);
     try {
       const hostType = hostTypeForPropertyType(propertyType);
-      if (hostType !== initialHostType) await setHostType(hostType);
       await createProperty(hostId, {
         name: name.trim() || defaultName,
         town: formatTownValue(town),
@@ -89,7 +88,8 @@ export function HostSetupScreen({
         defaultPrice: guide.price,
       });
       if (sync) rememberPreview(null);
-      onDone(sync);
+      if (hostType !== initialHostType) await setHostType(hostType);
+      else onDone(sync);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not save property. Please try again.');
     } finally {

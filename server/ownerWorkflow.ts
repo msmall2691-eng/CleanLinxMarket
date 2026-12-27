@@ -6,17 +6,22 @@ export const profileRef = (db: Firestore, uid: string) => db.collection('ownerWo
 
 export async function updateWorkflow(db: Firestore, uid: string, body: Record<string, unknown>) {
   const ref = profileRef(db, uid);
+  // Existing clients keep the original draft field. A scoped null is a tombstone
+  // so a discarded or published draft never falls back to the older copy.
+  const mode = body.hostType;
+  const draftFields = (value: string | null) => mode === 'residential' || mode === 'str_host'
+    ? {drafts: {[mode]: value}} : {draft:value};
   const propertyId = body.propertyId;
   const savedAt = new Date().toISOString();
   if (body.action === 'draft') {
     // Opaque, private form state. Never queried as a marketplace listing.
     const data = JSON.stringify(body.data);
     if (!data || data.length > 24000 || !body.data || typeof body.data !== 'object') return false;
-    await ref.set({draft: data, state: 'Draft', savedAt}, {merge: true});
+    await ref.set({...draftFields(data), state: 'Draft', savedAt}, {merge: true});
     return true;
   }
   if (body.action === 'discard') {
-    await ref.set({draft: null, state: null, savedAt}, {merge: true});
+    await ref.set({...draftFields(null), state: null, savedAt}, {merge: true});
     return true;
   }
   if (body.action === 'published') {
@@ -24,7 +29,7 @@ export async function updateWorkflow(db: Firestore, uid: string, body: Record<st
     const job = (await db.collection('jobs').doc(body.jobId).get()).data();
     if (!job || job.hostId !== uid) return false;
     const patch: Record<string, unknown> = {savedAt};
-    if (body.fromDraft === true) Object.assign(patch, {draft:null, state:'Published', jobId:body.jobId});
+    if (body.fromDraft === true) Object.assign(patch, {...draftFields(null), state:'Published', jobId:body.jobId});
     if (job.propertyId) patch.cadences = {['p_'+job.propertyId]: job.recurrence || 'one_time'};
     await ref.set(patch, {merge:true});
     return true;

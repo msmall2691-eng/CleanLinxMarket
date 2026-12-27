@@ -14,7 +14,7 @@ import { LandingOverview } from './components/LandingOverview';
 import type { WorkspaceLaunchAction, WorkspacePersona } from './components/WorkspaceShell';
 import { AuthModal, type AuthModalMode } from './components/AuthModal';
 import { LegacyRoleMigrationModal } from './components/LegacyRoleMigrationModal';
-import { isCleanerAccountRole } from './types/linx';
+import { isCleanerAccountRole, isCustomerAccountRole } from './types/linx';
 import { trackFunnel, trackPageView } from './lib/analytics';
 import { isChunkLoadError, reloadOnceForNewVersion } from './lib/chunkReload';
 import { LinxMark } from './components/brand/LinxMark';
@@ -199,6 +199,7 @@ function LinxAppShell() {
   }, [authReady, location.pathname]);
 
   const adminRoute = parseAdminPath(location.pathname);
+  const [adminUid, setAdminUid] = useState<string>();
   const [adminStatus, setAdminStatus] = useState<'idle' | 'checking' | 'allowed' | 'denied'>('idle');
 
   useEffect(() => {
@@ -216,7 +217,10 @@ function LinxAppShell() {
     setAdminStatus('checking');
     fetchPlatformStatus()
       .then((res) => {
-        if (active) setAdminStatus(res.isAdmin ? 'allowed' : 'denied');
+        if (active) {
+          setAdminUid(res.isAdmin ? user.uid : undefined);
+          setAdminStatus(res.isAdmin ? 'allowed' : 'denied');
+        }
       })
       .catch(() => {
         if (active) setAdminStatus('denied');
@@ -364,6 +368,13 @@ function LinxAppShell() {
     );
   }
 
+  if (user && userAccount?.accountSuspended && !adminRoute) {
+    return <main className="min-h-screen grid place-content-center gap-4">
+      <h1 className="font-semibold">This account is suspended.</h1>
+      <button type="button" onClick={() => void logout()}>Sign out</button>
+    </main>;
+  }
+
   if (needsRoleMigration && userAccount && user) {
     return (
       <div className="min-h-screen bg-canvas">
@@ -390,7 +401,7 @@ function LinxAppShell() {
       {adminRoute ? (
         adminStatus === 'checking' || (adminStatus === 'idle' && Boolean(user)) ? (
           <WorkspaceSkeleton />
-        ) : adminStatus === 'allowed' && user ? (
+        ) : adminStatus === 'allowed' && user && user.uid === adminUid ? (
           <Suspense fallback={<WorkspaceSkeleton />}>
             <AdminDashboardPage
               key={user.uid}
@@ -444,10 +455,10 @@ function LinxAppShell() {
             </div>
           </div>
         )
-      ) : inWorkspace && user && userAccount ? (
+      ) : inWorkspace && user && userAccount && userAccount.uid === user.uid && (isCustomerAccountRole(userAccount.role) || isCleanerAccountRole(userAccount.role)) ? (
         <Suspense fallback={<WorkspaceSkeleton />}>
           <WorkspaceShell
-            key={user.uid}
+            key={[user.uid,userAccount.role,userAccount.hostType].join(':')}
             initialPersona={selectedPersona}
             launchAction={launchIntent.action}
             launchNonce={launchIntent.nonce}

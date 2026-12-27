@@ -12,7 +12,6 @@ set -euo pipefail
 #
 # Optional overrides (export before running):
 #   APP_URL=https://your-domain.com      # public site URL; defaults to the Cloud Run URL
-#   ADMIN_EMAILS=you@example.com         # comma-separated admin emails
 #   VITE_GOOGLE_MAPS_API_KEY=...         # browser Maps key (restrict it by HTTP referrer)
 # ==============================================================================
 
@@ -22,7 +21,6 @@ SERVICE_NAME="linx-api"
 FIRESTORE_DB="${FIRESTORE_DATABASE_ID:-(default)}"
 SA_NAME="linx-backend"
 SERVICE_ACCOUNT="${SA_NAME}@${PROJECT_ID}.iam.gserviceaccount.com"
-ADMIN_EMAILS="${ADMIN_EMAILS:-msmall2691@gmail.com}"
 
 # Secret Manager secret name -> env var the server reads.
 # Create each secret once (see docs/LAUNCH-CHECKLIST.md). Missing ones are skipped,
@@ -82,7 +80,7 @@ DEPLOY_ARGS=(
   --allow-unauthenticated
   --min-instances=0 --max-instances=10
   --memory=512Mi --cpu=1
-  --update-env-vars="NODE_ENV=production,FIREBASE_PROJECT_ID=${PROJECT_ID},FIRESTORE_DATABASE_ID=${FIRESTORE_DB},ADMIN_EMAILS=${ADMIN_EMAILS},SCHEDULER_SERVICE_ACCOUNT_EMAIL=${SERVICE_ACCOUNT}"
+  --update-env-vars="NODE_ENV=production,FIREBASE_PROJECT_ID=${PROJECT_ID},FIRESTORE_DATABASE_ID=${FIRESTORE_DB},SCHEDULER_SERVICE_ACCOUNT_EMAIL=${SERVICE_ACCOUNT}"
 )
 if [[ -n "${VITE_GOOGLE_MAPS_API_KEY:-}" ]]; then
   DEPLOY_ARGS+=(--set-build-env-vars="VITE_GOOGLE_MAPS_API_KEY=${VITE_GOOGLE_MAPS_API_KEY}")

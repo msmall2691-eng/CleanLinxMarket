@@ -1427,6 +1427,9 @@ async function authenticateCaller(
     );
   }
   const account = await adapter.getUserAccount(identity.uid);
+  if (account?.accountSuspended) {
+    throw new InstantBookingError(403, 'ACCOUNT_SUSPENDED', 'Account access is suspended.');
+  }
   if (options.requireRole === 'customer' && (!account || !isCustomerAccountRole(account.role))) {
     throw new InstantBookingError(
       403,
@@ -3145,7 +3148,7 @@ export async function releaseJobPaymentOnBackend(
   // Server-authoritative platform fee — never accepts feePct from client
   const platformFeeCents = Math.round(grossCents * (FIELD_LIMITS.flatCleanerFeePct / 100));
   const cleanerNetCents = grossCents - platformFeeCents;
-  const hostType: HostType = account?.hostType === 'residential' ? 'residential' : 'str_host';
+  const hostType = await jobOwnerType(adapter, job, account?.hostType);
   const hostBookingFeeCents =
     hostType === 'residential' ? FIELD_LIMITS.residentialPerJobFee * 100 : 0;
   const recordedDate = now.toISOString().slice(0, 10);
@@ -3224,7 +3227,7 @@ export async function submitCleanerReviewOnBackend(
     cleanerName: clampString(job.assignedCleanerName || 'Solo Cleaner', FIELD_LIMITS.displayName),
     hostId: identity.uid,
     hostName: clampString(account?.displayName || identity.displayName || 'Customer', FIELD_LIMITS.displayName),
-    hostType: account?.hostType === 'residential' ? 'residential' : 'str_host',
+    hostType: await jobOwnerType(adapter, job, account?.hostType),
     town: job.town,
     cleanType: job.cleanType,
     completedDate: job.scheduledDate,
@@ -3368,4 +3371,14 @@ export async function matchOpenJob(
     });
   });
   return { acceptanceExpiresAt };
+}
+
+// Switching dashboards must not change the classification of an existing job.
+async function jobOwnerType(adapter: MarketplaceAdapter, job: Job, fallback?: HostType): Promise<HostType> {
+  const property = job.propertyId ? await adapter.getProperty(job.propertyId) : null;
+  if (property && property.hostId === job.hostId) {
+    return property.propertyType === 'airbnb_str' ? 'str_host' : 'residential';
+  }
+  if (job.source === 'airbnb_ical' || job.cleanType === 'turnover') return 'str_host';
+  return fallback || 'residential';
 }

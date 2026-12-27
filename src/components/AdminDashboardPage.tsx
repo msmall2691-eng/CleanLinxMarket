@@ -1,3 +1,4 @@
+import { watchJobEvents } from './admin/watchJobEvents';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Activity,
@@ -234,11 +235,41 @@ export function AdminDashboardPage({
       }
     }
     if (expanded) void refreshCounts();
-    const timer = window.setInterval(refreshCounts, 60000);
+    let stream: AbortController | undefined;
+    let pending: number | undefined;
+    // Coalesce bursts and retain one trailing refresh if a request is in flight.
+    function invalidate() {
+      if (!active || document.hidden || pending !== undefined) return;
+      pending = window.setTimeout(() => {
+        pending = undefined;
+        if (running) return invalidate();
+        last = 0;
+        void refreshCounts();
+      }, Math.max(250, 2500 - (Date.now() - last)));
+    }
+    function connect() {
+      if (document.hidden) {
+        stream?.abort();
+        stream = undefined;
+        return;
+      }
+      if (stream || !active) return;
+      const controller = new AbortController();
+      stream = controller;
+      void watchJobEvents(controller.signal, invalidate)
+        .catch(() => { /* Poll below when streaming is unavailable. */ })
+        .finally(() => { if (stream === controller) stream = undefined; });
+    }
+    connect();
+    const timer = window.setInterval(() => { connect(); void refreshCounts(); }, 60000);
+    document.addEventListener('visibilitychange', connect);
     document.addEventListener('visibilitychange', refreshCounts);
     window.addEventListener('focus', refreshCounts);
     return () => {
       active = false;
+      stream?.abort();
+      window.clearTimeout(pending);
+      document.removeEventListener('visibilitychange', connect);
       clearInterval(timer);
       document.removeEventListener('visibilitychange', refreshCounts);
       window.removeEventListener('focus', refreshCounts);
@@ -1120,7 +1151,7 @@ export function AdminDashboardPage({
                   <div className="glass-panel rounded-2xl p-5 space-y-3">
                     <h2 className="text-sm font-semibold text-ink">Sign-up Funnel by Role</h2>
                     <div className="overflow-x-auto">
-                      <table className="w-full text-xs text-left">
+                      <table className="signup-funnel w-full text-xs text-left">
                         <thead>
                           <tr className="border-b border-line text-ink-muted">
                             <th className="py-2 pr-3 font-medium">Path</th>

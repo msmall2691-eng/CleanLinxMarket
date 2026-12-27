@@ -1644,6 +1644,35 @@ export function createLinxApp(options: CreateLinxAppOptions = {}) {
     }
   });
 
+  // Invalidation only. Job details still require a fresh, authorized overview request.
+  app.get('/api/admin/job-events', async (req: Request, res: Response) => {
+    if (!enforceRateLimit(validateIpLimiter, `ip:${getClientIp(req)}`, res, 'ip')) return;
+    try {
+      const identity = await getBookingAdapter().verifyIdToken(extractBearerToken(req));
+      assertAuthorizedAdmin(identity);
+      if (res.destroyed) return;
+      const unsubscribe = getAdminFirestore().collection('jobs').orderBy('updatedAt', 'desc').limit(1)
+        .onSnapshot(() => {
+          if (!res.destroyed && !res.writableEnded) res.write('data: refresh\n\n');
+        }, () => res.end());
+      const heartbeat = setInterval(() => res.write(': ping\n\n'), 20000);
+      const expiry = setTimeout(() => res.end(), 240000);
+      res.once('close', () => {
+        clearInterval(heartbeat);
+        clearTimeout(expiry);
+        unsubscribe();
+      });
+      res.set({
+        'Content-Type': 'text/event-stream',
+        'Cache-Control': 'no-store, no-transform',
+        'X-Accel-Buffering': 'no',
+      });
+      res.flushHeaders();
+    } catch (err: unknown) {
+      handleBookingError(err, res, 'Unable to follow job updates.');
+    }
+  });
+
   app.get('/api/admin/overview', async (req: Request, res: Response) => {
     if (!enforceRateLimit(validateIpLimiter, `ip:${getClientIp(req)}`, res, 'ip')) return;
     try {

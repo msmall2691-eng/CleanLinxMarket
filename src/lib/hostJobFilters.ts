@@ -1,3 +1,4 @@
+import { isActiveJob, isFinished } from './jobState.ts';
 import type { JobStatus } from '../types/linx';
 
 export type HostStatusFilter = 'active' | 'done' | 'all';
@@ -14,11 +15,8 @@ export const HOST_STATUS_FILTER_TABS: { key: HostStatusFilter; label: string }[]
   { key: 'all', label: 'All' },
 ];
 
-const CLOSED_STATUSES: JobStatus[] = ['paid', 'cancelled', 'expired'];
-const DONE_STATUSES: JobStatus[] = ['completed', 'paid'];
-
 export function matchesHostStatusFilter(status: JobStatus, filter: string): boolean {
-  if (filter === 'active') return !CLOSED_STATUSES.includes(status);
-  if (filter === 'done') return DONE_STATUSES.includes(status);
+  if (filter === 'active') return isActiveJob(status) || status === 'completed';
+  if (filter === 'done') return isFinished(status);
   return true;
 }

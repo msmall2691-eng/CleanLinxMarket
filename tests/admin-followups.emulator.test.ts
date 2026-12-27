@@ -16,7 +16,7 @@ test('staff changes are gated, atomic, audited and independent from the job cale
   const admin = {
     uid: 'admin',
     displayName: 'Staff',
-    email: 'staff@example.test',
+    email: 'msmall2691@gmail.com',
     emailVerified: true,
     isAdmin: true,
   };
@@ -77,7 +77,7 @@ test('active schedule contains safe fields only and only accepts reminders on ac
   const admin = {
     uid: 'admin',
     displayName: 'Staff',
-    email: 'staff@example.test',
+    email: 'msmall2691@gmail.com',
     emailVerified: true,
     isAdmin: true,
   };

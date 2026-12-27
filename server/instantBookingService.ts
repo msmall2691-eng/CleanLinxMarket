@@ -317,6 +317,9 @@ async function authenticateCustomerCaller(
     );
   }
   const account = await adapter.getUserAccount(identity.uid, idToken);
+  if (account?.accountSuspended) {
+    throw new InstantBookingError(403, 'ACCOUNT_SUSPENDED', 'Account access is suspended.');
+  }
   if (!account || !isCustomerAccountRole(account.role)) {
     throw new InstantBookingError(
       403,

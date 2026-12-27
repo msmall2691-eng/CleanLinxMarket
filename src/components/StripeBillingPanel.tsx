@@ -359,8 +359,7 @@ export function StripeBillingPanel({
         </div>
 
         <div className="flex flex-wrap items-center gap-2 shrink-0">
-          {!hasActiveSub && (
-            <>
+          {!hasActiveSub && (hostType === 'str_host' ?
               <button
                 type="button"
                 disabled={busyAction !== null}
@@ -371,7 +370,7 @@ export function StripeBillingPanel({
                   ? 'Creating Checkout...'
                   : `Subscribe STR Pro ($${FIELD_LIMITS.strMonthlyFeePerProperty}/prop/mo)`}
               </button>
-              <button
+              : <button
                 type="button"
                 disabled={busyAction !== null}
                 onClick={() => void handleStartSubscription('home_pass')}
@@ -381,7 +380,6 @@ export function StripeBillingPanel({
                   ? 'Creating Checkout...'
                   : `Home Pass ($${FIELD_LIMITS.residentialHomePassMonthly}/mo)`}
               </button>
-            </>
           )}
 
           {(hasActiveSub || Boolean(userAccount?.stripeCustomerId)) && (

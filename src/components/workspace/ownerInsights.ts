@@ -1,7 +1,8 @@
+import { isActiveJob, isFinished, isSettled, needsPayment } from '../../lib/jobState';
 import { computeJobFinancials } from '../../lib/earnings';
 import { computeNextOccurrenceDate, parseTimeWindowStrict } from '../../lib/slotReservation';
 import { isValidCalendarIsoDate } from '../../lib/timezone';
-import { getEffectiveJobPaymentStatus, JOB_STATUS_LABELS, type Job, type Property } from '../../types/linx';
+import { JOB_STATUS_LABELS, type Job, type Property } from '../../types/linx';
 
 export type Reviewed = Pick<ReadonlyMap<string, unknown>, 'has'>;
 export type TileId = 'focus' | 'schedule' | 'expenses';
@@ -48,7 +49,7 @@ function weeklySuggestion(history: Job[], properties: Property[], today: string,
       job.externalBookingUid ||
       job.recurringSeriesId ||
       (job.recurrence && job.recurrence !== 'one_time') ||
-      !['paid', 'completed'].includes(job.status) ||
+      !isFinished(job.status) ||
       !isValidCalendarIsoDate(job.scheduledDate)
     )
       continue;
@@ -77,21 +78,17 @@ export function ownerInsights(jobs: Job[], properties: Property[], today: string
   const active = jobs.filter((j) => j.status !== 'cancelled' && j.status !== 'expired');
   const history = [...active].sort((a, b) => b.scheduledDate.localeCompare(a.scheduledDate));
   const upcoming = active
-    .filter((j) => j.scheduledDate >= today && j.status !== 'paid' && j.status !== 'completed')
+    .filter((j) => j.scheduledDate >= today && isActiveJob(j.status))
     .sort((a, b) => a.scheduledDate.localeCompare(b.scheduledDate) || start(a) - start(b));
   const end = computeNextOccurrenceDate(today, 'weekly');
   const week = upcoming.filter((j) => j.scheduledDate < end);
   const live = upcoming.find((j) => j.status === 'arrived' || j.status === 'on_the_way');
   const applicants = upcoming.find((j) => j.status === 'open' && (j.applicantCount || 0) > 0);
-  const completed = history.find(
-    (j) =>
-      j.status === 'completed' &&
-      ['unpaid', 'authorized', 'failed'].includes(getEffectiveJobPaymentStatus(j)),
-  );
+  const completed = history.find(needsPayment);
   const review =
     reviewed &&
     history.find(
-      (j) => (j.status === 'completed' || j.status === 'paid') && j.assignedCleanerId && !reviewed.has(j.id),
+      (j) => isFinished(j.status) && j.assignedCleanerId && !reviewed.has(j.id),
     );
   const action = live
     ? { job: live, label: live.status === 'arrived' ? 'Cleaning now' : 'On the way' }
@@ -107,9 +104,7 @@ export function ownerInsights(jobs: Job[], properties: Property[], today: string
 
   // Gross cost and tips match the owner's ledger. Never count a quote,
   // authorization, refund or disputed amount as settled spending.
-  const paid = active.filter((j) =>
-    ['captured', 'recorded_manual'].includes(getEffectiveJobPaymentStatus(j)),
-  );
+  const paid = active.filter(isSettled);
   const cents = paid.reduce((sum, j) => sum + Math.round(computeJobFinancials(j).hostTotal * 100), 0);
   return {
     next: upcoming[0],
