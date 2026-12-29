@@ -1,6 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link, useLocation } from 'react-router-dom';
-import { BriefcaseBusiness, House, KeyRound } from 'lucide-react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
+import {
+  BriefcaseBusiness,
+  CalendarSync,
+  CreditCard,
+  House,
+  KeyRound,
+  Search,
+  ShieldCheck,
+  Sparkles,
+} from 'lucide-react';
 import {
   isCleanerAccountRole,
   type HostType,
@@ -9,17 +18,18 @@ import {
 } from '../types/linx';
 import { rememberCleanerTown } from '../lib/cleanerPreview';
 import { postPreview, rememberPreview } from '../lib/postPreview';
+import { getTodayIsoDateInTimezone } from '../lib/timezone';
 import type { WorkspaceLaunchAction, WorkspacePersona } from './WorkspaceShell';
 import type { AuthModalMode } from './AuthModal';
 import type { AuthErrorFeedback } from '../lib/authErrors';
 import { LinxMark } from './brand/LinxMark';
 import { LegalDocumentsModal } from './LegalDocumentsModal';
-import { PostGateway } from './landing/PostGateway';
 import { estimateForAuth, pageFromLocation } from './landing/publicRoutes';
-import { AudiencePage, Pricing } from './landing/AudiencePage';
+import { Pricing } from './landing/AudiencePage';
 import { FaqSection } from './landing/FaqSection';
 import { LiveNumbersRow } from './landing/LiveNumbersRow';
-import { NearbyLook } from './landing/NearbyLook';
+import { CleanLinxPublicDirectory } from './landing/CleanLinxPublicDirectory';
+import { MarketplaceHero } from './marketplace/MarketplaceHero';
 import './landing/landing-glass.css';
 
 interface LandingOverviewProps {
@@ -37,29 +47,26 @@ interface LandingOverviewProps {
 
 const PAGES = {
   home: [
-    'Cleaning, connected',
-    'Find a local cleaner for your home or short-term rental, or pick up nearby cleaning jobs.',
+    'Find local cleaners',
+    'Book ID-verified independent cleaners directly or post a job to compare bids across New England.',
   ],
   residential: [
     'Home cleaning',
-    'Estimate a home cleaning, compare offers from local cleaners and book on your schedule.',
+    'Book a local cleaner for your home or post a job to compare bids across New England.',
   ],
   str_host: [
     'Rental turnovers',
     'Plan one turnover or sync your Airbnb or Vrbo calendar to post jobs at checkout.',
   ],
   cleaner: [
-    'Cleaning jobs',
-    'Browse open cleaning jobs near you. See take-home pay, set your own rates and get paid through Stripe.',
+    'Find cleaning jobs',
+    'Browse open cleaning jobs near you. Set your own rates and get paid directly through Stripe.',
   ],
-  pricing: ['Pricing', 'Compare booking fees, optional monthly plans and cleaner take-home pay.'],
+  pricing: [
+    'Pricing',
+    'Compare booking fees, optional monthly plans and cleaner take-home pay.',
+  ],
 };
-
-const paths = [
-  ['residential', '/hosts', 'Homeowners', 'Homes', House],
-  ['str_host', '/hosts#rental', 'Rental hosts', 'Rentals', KeyRound],
-  ['cleaner', '/cleaners', 'Cleaners', 'Cleaners', BriefcaseBusiness],
-] as const;
 
 export function LandingOverview({
   isSignedIn,
@@ -74,9 +81,11 @@ export function LandingOverview({
   onOpenAuthModal,
 }: LandingOverviewProps) {
   const location = useLocation();
+  const navigate = useNavigate();
   const page = pageFromLocation(location);
+
   const [legal, setLegal] = useState<LegalDocumentKey | null>(null);
-  const [draft, setDraft] = useState(() => {
+  const [draft] = useState(() => {
     const prior = isSignedIn ? undefined : postPreview();
     return {
       zip: prior?.zip ?? '',
@@ -85,19 +94,30 @@ export function LandingOverview({
       date: prior?.date ?? '',
     };
   });
-  const [town, setTown] = useState('');
-  const account = isSignedIn
+
+  const [town, setTown] = useState('Portland, ME');
+  const [service, setService] = useState(page === 'str_host' ? 'turnover' : 'all');
+  const [date, setDate] = useState('');
+
+  const account: WorkspacePersona | null = isSignedIn
     ? isCleanerAccountRole(userRole)
       ? 'cleaner'
       : userHostType || 'residential'
     : null;
+
   const path = page === 'home' || page === 'pricing' ? null : page;
-  const preferred = account || path || 'residential';
+  const preferred: WorkspacePersona = account || path || 'residential';
   const pricing = page === 'pricing';
+  const browseMode: 'cleaners' | 'jobs' = page === 'cleaner' ? 'jobs' : 'cleaners';
   const firstRender = useRef(true);
 
   useEffect(() => {
-    document.title = 'LINX · ' + PAGES[page][0];
+    if (page === 'str_host') setService('turnover');
+    else if (page === 'home' || page === 'residential') setService('all');
+  }, [page]);
+
+  useEffect(() => {
+    document.title = 'CleanLinx · ' + PAGES[page][0];
     document.querySelector('meta[name="description"]')?.setAttribute('content', PAGES[page][1]);
     if (location.hash === '#faq' || location.hash === '#near' || location.hash === '#how') {
       document.getElementById(location.hash.slice(1))?.scrollIntoView();
@@ -130,131 +150,318 @@ export function LandingOverview({
     authenticate('signin', preferred);
   }
 
-  const switcher = !account && path;
+  const initials = (userDisplayName || 'C')
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase() || '')
+    .join('');
+
   return (
-    <div className="linx-site bg-canvas text-ink">
+    <div className="cl-page">
       <a href="#main" className="skip-link">
         Skip to main content
       </a>
-      <main id="main" tabIndex={-1}>
-        <section className="linx-stage" data-page={pricing ? 'pricing' : account || page}>
-          <header className="linx-public-nav" data-switcher={!!switcher}>
-            <Link to="/" className="linx-public-logo" aria-label="LINX home">
-              <LinxMark />
-              LINX
+
+      <header className="cl-header">
+        <div className="cl-shell cl-bar">
+          <div className="cl-bar-left">
+            <Link to="/" className="cl-brand" aria-label="CleanLinx home">
+              <LinxMark className="w-8 h-8" />
+              <span>
+                Clean<span className="cl-brand-accent">Linx</span>
+              </span>
             </Link>
-            {switcher && (
-              <nav aria-label="Choose your experience" className="linx-audiences">
-                {paths.map(([role, href, label, short, Icon]) => (
-                  <Link to={href} key={role} aria-current={role === page ? 'page' : undefined}>
-                    <Icon aria-hidden size={16} />
-                    <span className="hidden sm:inline">{label}</span>
-                    <span className="sm:hidden">{short}</span>
-                  </Link>
-                ))}
-              </nav>
-            )}
-            <nav aria-label="Account and pricing" className="linx-account">
-              {pricing ? <Link to="/">Home</Link> : <Link to="/pricing">Pricing</Link>}
-              {account ? (
-                <button className="linx-primary" onClick={() => open()}>
-                  Open app
+          </div>
+
+          <nav className="cl-nav" aria-label="Primary navigation">
+            <Link
+              to="/"
+              className="cl-nav-item"
+              aria-current={page === 'home' || page === 'residential' ? 'page' : undefined}
+            >
+              Find cleaners
+            </Link>
+            <Link
+              to="/cleaners"
+              className="cl-nav-item"
+              aria-current={page === 'cleaner' ? 'page' : undefined}
+            >
+              Find jobs
+            </Link>
+            <Link
+              to="/hosts#rental"
+              className="cl-nav-item"
+              aria-current={page === 'str_host' ? 'page' : undefined}
+            >
+              Rental hosts
+            </Link>
+            <Link
+              to="/pricing"
+              className="cl-nav-item"
+              aria-current={pricing ? 'page' : undefined}
+            >
+              Pricing
+            </Link>
+          </nav>
+
+          <div className="cl-bar-right">
+            <div className="cl-switch cl-switch-desktop" role="group" aria-label="Browse as">
+              <button
+                type="button"
+                aria-pressed={browseMode === 'cleaners'}
+                onClick={() => navigate('/')}
+              >
+                <House className="w-4 h-4" aria-hidden="true" />
+                <span>Customer</span>
+              </button>
+              <button
+                type="button"
+                aria-pressed={browseMode === 'jobs'}
+                onClick={() => navigate('/cleaners')}
+              >
+                <Sparkles className="w-4 h-4" aria-hidden="true" />
+                <span>Cleaner</span>
+              </button>
+            </div>
+
+            {account ? (
+              <button
+                type="button"
+                className="cl-btn cl-btn-primary"
+                onClick={() => open()}
+              >
+                <span className="hidden sm:inline">Open workspace</span>
+                <span className="sm:hidden">{initials || 'App'}</span>
+              </button>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  className="cl-btn cl-btn-outline"
+                  onClick={signIn}
+                  disabled={signingIn}
+                >
+                  Sign in
                 </button>
-              ) : (
-                <>
-                  <button onClick={signIn} disabled={signingIn}>
-                    Sign in
-                  </button>
-                  <button
-                    className="linx-primary"
-                    onClick={() => start(preferred)}
-                    disabled={signingIn}
-                  >
-                    Sign up
-                  </button>
-                </>
-              )}
-            </nav>
-          </header>
+                <button
+                  type="button"
+                  className="cl-btn cl-btn-primary"
+                  onClick={() => start(preferred)}
+                  disabled={signingIn}
+                >
+                  Sign up
+                </button>
+              </>
+            )}
+          </div>
+        </div>
+      </header>
+
+      <main id="main" tabIndex={-1} className="flex-1 pb-12">
+        <div className="cl-shell">
           {(authErrorDetails || authError) && (
-            <div role="alert" className="linx-public-alert">
+            <div
+              role="alert"
+              className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-danger-line bg-danger-soft px-4 py-3 text-sm text-danger"
+            >
               <div>
-                <strong>{authErrorDetails?.title || 'Sign-in issue'}</strong>
-                <p>{authErrorDetails?.message || authError}</p>
+                <strong className="font-bold">
+                  {authErrorDetails?.title || 'Sign-in issue'}
+                </strong>
+                <p className="mt-0.5">{authErrorDetails?.message || authError}</p>
               </div>
-              <button onClick={signIn}>View details</button>
-              {onClearAuthError && authErrorDetails?.category !== 'rate_limit' && (
-                <button onClick={onClearAuthError}>Dismiss</button>
-              )}
+              <div className="flex items-center gap-2">
+                <button type="button" className="cl-btn cl-btn-outline" onClick={signIn}>
+                  View details
+                </button>
+                {onClearAuthError && authErrorDetails?.category !== 'rate_limit' && (
+                  <button
+                    type="button"
+                    className="cl-btn cl-btn-danger"
+                    onClick={onClearAuthError}
+                  >
+                    Dismiss
+                  </button>
+                )}
+              </div>
             </div>
           )}
+
           {pricing ? (
-            <Pricing account={account} start={start} />
+            <div className="pt-8 space-y-10 max-w-3xl mx-auto">
+              <Pricing account={account} start={start} />
+              <FaqSection />
+            </div>
           ) : (
-            <PostGateway
-              path={path}
-              account={account}
-              name={userDisplayName}
-              start={start}
-              open={open}
-              draft={draft}
-              onDraft={setDraft}
-              town={town}
-              onTown={setTown}
-              busy={signingIn}
-            />
-          )}
-        </section>
-        {pricing ? (
-          <FaqSection />
-        ) : (
-          <>
-            <AudiencePage path={account || path} start={start} />
-            <LiveNumbersRow />
-            {(account || path) !== 'cleaner' && (
-              <NearbyLook
+            <>
+              <MarketplaceHero
+                title={
+                  browseMode === 'jobs'
+                    ? 'Find a job'
+                    : page === 'str_host'
+                      ? 'Rental turnovers'
+                      : 'Find a cleaner'
+                }
+                subtitlePrefix={
+                  browseMode === 'jobs'
+                    ? 'Browse local jobs across New England and place your bids.'
+                    : page === 'str_host'
+                      ? 'Book turnovers directly, sync your Airbnb/Vrbo calendar, or'
+                      : 'Book directly or'
+                }
+                inlineActionLabel={
+                  browseMode === 'jobs'
+                    ? undefined
+                    : page === 'str_host'
+                      ? 'sync Airbnb iCal'
+                      : 'post a job'
+                }
+                subtitleSuffix={
+                  browseMode === 'jobs'
+                    ? ''
+                    : page === 'str_host'
+                      ? 'for automatic checkout scheduling.'
+                      : 'to compare bids.'
+                }
+                onInlineAction={
+                  browseMode === 'jobs'
+                    ? undefined
+                    : () => start(page === 'str_host' ? 'str_host' : 'residential', page === 'str_host')
+                }
+                location={town}
+                onLocationChange={setTown}
+                service={service}
+                onServiceChange={setService}
+                date={date}
+                onDateChange={setDate}
+                minDate={getTodayIsoDateInTimezone()}
+                onSearch={() => {
+                  document.getElementById('near')?.scrollIntoView({ behavior: 'smooth' });
+                }}
+              />
+
+              <CleanLinxPublicDirectory
+                mode={browseMode}
                 town={town}
-                onTown={setTown}
+                service={service}
+                date={date}
                 account={account}
                 path={path}
-                start={start}
+                onTownChange={setTown}
+                onClearFilters={() => {
+                  setService('all');
+                  setDate('');
+                }}
+                onStart={start}
+                onOpenWorkspace={open}
               />
-            )}
-          </>
-        )}
+
+              <section
+                id="how"
+                className="mt-12 grid grid-cols-1 md:grid-cols-3 gap-5"
+                aria-label="How CleanLinx works"
+              >
+                <article className="cl-card p-6 space-y-2.5">
+                  <div className="w-10 h-10 rounded-xl bg-accent-soft text-accent grid place-items-center">
+                    <ShieldCheck className="w-5 h-5" aria-hidden="true" />
+                  </div>
+                  <h3 className="text-base font-bold text-ink">ID-verified independent pros</h3>
+                  <p className="text-sm text-ink-muted leading-relaxed">
+                    Every bookable cleaner verifies their government ID and Stripe payout account before accepting work.
+                  </p>
+                </article>
+                <article className="cl-card p-6 space-y-2.5">
+                  <div className="w-10 h-10 rounded-xl bg-accent-soft text-accent grid place-items-center">
+                    <CreditCard className="w-5 h-5" aria-hidden="true" />
+                  </div>
+                  <h3 className="text-base font-bold text-ink">Protected Stripe checkout</h3>
+                  <p className="text-sm text-ink-muted leading-relaxed">
+                    Pay securely by card with transparent fees, completion photos, and automatic payouts to your cleaner.
+                  </p>
+                </article>
+                <article className="cl-card p-6 space-y-2.5">
+                  <div className="w-10 h-10 rounded-xl bg-accent-soft text-accent grid place-items-center">
+                    <CalendarSync className="w-5 h-5" aria-hidden="true" />
+                  </div>
+                  <h3 className="text-base font-bold text-ink">Built for homes &amp; turnovers</h3>
+                  <p className="text-sm text-ink-muted leading-relaxed">
+                    Book one-time or recurring home cleans, or connect Airbnb &amp; Vrbo iCal feeds for same-day turnovers.
+                  </p>
+                </article>
+              </section>
+
+              <div className="mt-10">
+                <LiveNumbersRow />
+              </div>
+            </>
+          )}
+        </div>
       </main>
-      <footer className="linx-public-footer">
-        <Link to="/" className="linx-public-logo" aria-label="LINX home">
-          <LinxMark /> LINX
-        </Link>
-        <nav aria-label="Explore LINX">
-          {!account &&
-            paths.map(([role, url, label]) => (
-              <Link key={role} to={url}>
+
+      <footer className="cl-footer">
+        <div className="cl-shell cl-footer-inner">
+          <div className="flex items-center gap-2.5">
+            <LinxMark className="w-6 h-6" />
+            <span className="font-bold text-ink">CleanLinx</span>
+            <span aria-hidden="true">·</span>
+            <span>New England cleaning marketplace</span>
+          </div>
+
+          <nav className="cl-footer-links" aria-label="Explore CleanLinx">
+            <Link to="/">Find cleaners</Link>
+            <Link to="/cleaners">Find jobs</Link>
+            <Link to="/hosts#rental">Rental hosts</Link>
+            <Link to="/pricing">Pricing</Link>
+            <Link to="/pricing#faq">FAQ</Link>
+            <a href="mailto:linx@mlinx.studio">Contact</a>
+          </nav>
+
+          <nav className="cl-footer-links" aria-label="Policies">
+            {(
+              [
+                ['terms', 'Terms'],
+                ['privacy', 'Privacy'],
+                ['contractor', 'Contractor policy'],
+                ['cancellation', 'Cancellations'],
+              ] as const
+            ).map(([tab, label]) => (
+              <button key={tab} type="button" onClick={() => setLegal(tab)}>
                 {label}
-              </Link>
+              </button>
             ))}
-          <Link to="/pricing">Pricing</Link>
-          <Link to="/pricing#faq">FAQ</Link>
-          <a href="mailto:linx@mlinx.studio">Email us</a>
-        </nav>
-        <nav aria-label="Policies">
-          {(
-            [
-              ['terms', 'Terms'],
-              ['privacy', 'Privacy'],
-              ['contractor', 'Contractor policy'],
-              ['cancellation', 'Cancellations'],
-            ] as const
-          ).map(([tab, label]) => (
-            <button key={tab} onClick={() => setLegal(tab)}>
-              {label}
-            </button>
-          ))}
-        </nav>
-        <small>© {new Date().getFullYear()} LINX. Made in Maine.</small>
+          </nav>
+        </div>
       </footer>
-      {legal && <LegalDocumentsModal initialTab={legal} onClose={() => setLegal(null)} />}
+
+      <nav className="cl-mobile-dock" aria-label="Mobile navigation">
+        <Link
+          to="/"
+          aria-current={page === 'home' || page === 'residential' ? 'page' : undefined}
+        >
+          <Search className="w-5 h-5" aria-hidden="true" />
+          <span>Cleaners</span>
+        </Link>
+        <Link to="/cleaners" aria-current={page === 'cleaner' ? 'page' : undefined}>
+          <BriefcaseBusiness className="w-5 h-5" aria-hidden="true" />
+          <span>Jobs</span>
+        </Link>
+        <Link to="/hosts#rental" aria-current={page === 'str_host' ? 'page' : undefined}>
+          <KeyRound className="w-5 h-5" aria-hidden="true" />
+          <span>Rentals</span>
+        </Link>
+        <Link to="/pricing" aria-current={pricing ? 'page' : undefined}>
+          <CreditCard className="w-5 h-5" aria-hidden="true" />
+          <span>Pricing</span>
+        </Link>
+      </nav>
+
+      {legal && (
+        <LegalDocumentsModal
+          initialTab={legal}
+          onClose={() => setLegal(null)}
+        />
+      )}
     </div>
   );
 }

@@ -167,7 +167,7 @@ export function AuthModal({
       ref={dialogRef}
       role="dialog"
       aria-modal="true"
-      aria-label={signup ? 'Create your LINX account' : 'Sign in to LINX'}
+      aria-label={signup ? 'Create your CleanLinx account' : 'Sign in to CleanLinx'}
       className="identity-overlay fixed inset-0 z-50 linx-scrim flex items-center justify-center p-3 sm:p-4"
       onClick={(e) => {
         if (e.target === e.currentTarget && !signingIn) onClose();
@@ -176,7 +176,7 @@ export function AuthModal({
       <div className="identity-panel">
         <div className="flex items-center justify-between gap-4 mb-5">
           <span className="inline-flex items-center gap-2 linx-wordmark text-xl font-bold">
-            <LinxMark className="size-8" /> LINX
+            <LinxMark className="size-8" /> CleanLinx
           </span>
           <button
             type="button"
@@ -192,9 +192,9 @@ export function AuthModal({
         <p className="mt-2 mb-5 text-sm text-ink-secondary" aria-live="polite">
           {signup
             ? newToLinx
-              ? 'That Google account is new to LINX. Confirm your account type to get started.'
+              ? 'That Google account is new to CleanLinx. Confirm your account type to get started.'
               : 'We’ll use the name and email from your Google account.'
-            : 'Use the Google account you joined LINX with.'}
+            : 'Use the Google account you joined CleanLinx with.'}
         </p>
 
         {effectiveError && (
@@ -260,7 +260,7 @@ export function AuthModal({
                     }}
                   />
                   <span>
-                    I agree to the LINX{' '}
+                    I agree to the CleanLinx{' '}
                     <button
                       type="button"
                       onClick={() => setLegalModalTab('terms')}
@@ -301,7 +301,7 @@ export function AuthModal({
           <GoogleSignInButton type="submit" disabled={signingIn || isRateLimited} label={label} />
         </form>
         <p className="mt-5 border-t border-line pt-3 text-center text-sm text-ink-secondary">
-          {signup ? 'Already have an account? ' : 'New to LINX? '}
+          {signup ? 'Already have an account? ' : 'New to CleanLinx? '}
           <button
             type="button"
             disabled={signingIn}

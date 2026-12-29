@@ -220,7 +220,7 @@ export function Pricing({ account, start }: { account: WorkspacePersona | null; 
   return (
     <div className="linx-prices">
       <h1 tabIndex={-1}>Pricing</h1>
-      <p>Owners and cleaners agree on a job price. These are the LINX fees.</p>
+      <p>Owners and cleaners agree on a job price. These are the CleanLinx fees.</p>
       <div className="linx-plans">
         {(
           [
