@@ -39,8 +39,8 @@ function Chip({ tone, children }: { tone: Tone; children: ReactNode }) {
 function Bar({ title, tag = 'Sample' }: { title: string; tag?: string }) {
   return (
     <div className="flex items-center justify-between gap-2 pb-1">
-      <span className="font-display text-base font-extrabold tracking-tight text-ink">{title}</span>
-      <span className="rounded-full border border-line bg-surface-solid px-2 py-0.5 text-micro text-ink-muted">
+      <span className="font-display text-[15px] font-extrabold tracking-tight text-ink">{title}</span>
+      <span className="rounded-full border border-line bg-surface-solid px-2 py-0.5 text-[10px] text-ink-muted">
         {tag}
       </span>
     </div>
@@ -108,7 +108,7 @@ function FindScreen() {
   return (
     <>
       <Bar title="Cleaners near you" />
-      <div className="flex gap-1.5 text-micro font-semibold">
+      <div className="flex gap-1.5 text-[10px] font-semibold">
         <span className="rounded-full bg-accent px-2.5 py-1 text-white">All</span>
         <span className="rounded-full border border-line bg-surface-solid px-2.5 py-1 text-ink-muted">Top rated</span>
         <span className="rounded-full border border-line bg-surface-solid px-2.5 py-1 text-ink-muted">Available today</span>
@@ -117,17 +117,17 @@ function FindScreen() {
         <Row key={who}>
           <Initials text={who.replace(/\./g, '')} verified />
           <div className="min-w-0 flex-1">
-            <b className="block text-sm text-ink">Cleaner {who}</b>
-            <small className="text-caption text-ink-muted">
+            <b className="block text-[13px] text-ink">Cleaner {who}</b>
+            <small className="text-[11px] text-ink-muted">
               ★ {rating} · {town} · {exp}
             </small>
           </div>
           <div className="flex flex-col items-end gap-0.5 text-right">
             <b className="text-[13.5px] text-ink">${price}</b>
             {i === 0 ? (
-              <span className="rounded-full bg-accent px-2.5 py-0.5 text-caption font-bold text-white">View</span>
+              <span className="rounded-full bg-accent px-2.5 py-0.5 text-[11px] font-bold text-white">View</span>
             ) : (
-              <small className="text-caption text-ink-muted">per clean</small>
+              <small className="text-[11px] text-ink-muted">per clean</small>
             )}
           </div>
         </Row>
@@ -162,7 +162,7 @@ function ReadyScreen() {
         <Row key={name} slim>
           <div className="min-w-0 flex-1">
             <b className="block truncate text-ink">{name}</b>
-            <small className="text-micro text-ink-muted">{time}</small>
+            <small className="text-[10px] text-ink-muted">{time}</small>
           </div>
           <Chip tone={tone}>{status}</Chip>
         </Row>
@@ -207,8 +207,8 @@ function BackupScreen() {
         <Row key={init}>
           <Initials text={init} />
           <div className="min-w-0 flex-1">
-            <b className={`block text-sm text-ink ${i === 0 ? 'line-through opacity-60' : ''}`}>{name}</b>
-            <small className="text-caption text-ink-muted">{note}</small>
+            <b className={`block text-[13px] text-ink ${i === 0 ? 'line-through opacity-60' : ''}`}>{name}</b>
+            <small className="text-[11px] text-ink-muted">{note}</small>
           </div>
           <Chip tone={tone}>{i === 0 ? 'Passed' : i === 1 ? 'Waiting' : 'Queued'}</Chip>
         </Row>
@@ -225,7 +225,7 @@ function SyncScreen() {
         ['Guest out 10', 'Clean 10:30 to 1:30', 'Next in 4'],
         ['Guest out 11', 'Clean 11:30 to 2', 'Next in 3'],
       ].map(([out, clean, next]) => (
-        <div key={out} className="flex gap-1 text-center text-micro font-semibold">
+        <div key={out} className="flex gap-1 text-center text-[10px] font-semibold">
           <span className="flex-1 rounded-lg bg-surface-muted px-1 py-2.5 text-ink-secondary">{out}</span>
           <span className="flex-[1.4] rounded-lg bg-accent px-1 py-2.5 text-white">{clean}</span>
           <span className="flex-1 rounded-lg bg-success-soft px-1 py-2.5 text-success">{next}</span>
@@ -270,7 +270,7 @@ function JobsScreen() {
   return (
     <>
       <Bar title="Job board" />
-      <div className="flex items-center gap-2 text-micro font-semibold">
+      <div className="flex items-center gap-2 text-[10px] font-semibold">
         <span className="rounded-full bg-accent px-2.5 py-1 text-white">Near me</span>
         <span className="rounded-full border border-line bg-surface-solid px-2.5 py-1 text-ink-muted">This week</span>
         <span className="ml-auto text-ink-muted">4 open</span>
@@ -279,16 +279,16 @@ function JobsScreen() {
         <Row key={name}>
           <HouseTile variant={i} className="h-11 w-14 shrink-0" />
           <div className="min-w-0 flex-1">
-            <b className="block truncate text-sm text-ink">{name}</b>
-            <small className="text-caption text-ink-muted">{when}</small>
-            <small className="block text-micro text-ink-muted">{detail}</small>
+            <b className="block truncate text-[13px] text-ink">{name}</b>
+            <small className="text-[11px] text-ink-muted">{when}</small>
+            <small className="block text-[10px] text-ink-muted">{detail}</small>
           </div>
           <div className="flex flex-col items-end gap-0.5 text-right">
             <b className="text-[13.5px] text-ink">${pay}</b>
             {i === 0 ? (
-              <span className="rounded-full bg-accent px-2.5 py-0.5 text-caption font-bold text-white">Claim</span>
+              <span className="rounded-full bg-accent px-2.5 py-0.5 text-[11px] font-bold text-white">Claim</span>
             ) : (
-              <small className="text-caption text-ink-muted">take-home</small>
+              <small className="text-[11px] text-ink-muted">take-home</small>
             )}
           </div>
         </Row>
@@ -308,12 +308,12 @@ function SchedScreen() {
       <Bar title="My schedule" />
       {rows.map(([day, name, when, status, tone]) => (
         <Row key={name}>
-          <span className="grid h-6 min-w-[30px] place-items-center rounded-lg bg-accent px-1.5 text-caption font-bold text-white">
+          <span className="grid h-6 min-w-[30px] place-items-center rounded-lg bg-accent px-1.5 text-[11px] font-bold text-white">
             {day}
           </span>
           <div className="min-w-0 flex-1">
-            <b className="block truncate text-sm text-ink">{name}</b>
-            <small className="text-caption text-ink-muted">{when}</small>
+            <b className="block truncate text-[13px] text-ink">{name}</b>
+            <small className="text-[11px] text-ink-muted">{when}</small>
           </div>
           <Chip tone={tone}>{status}</Chip>
         </Row>
@@ -331,17 +331,17 @@ function PayScreen() {
     <>
       <Bar title="Payouts" tag="Stripe" />
       <div className="rounded-2xl border border-line bg-surface-solid p-3 text-center">
-        <small className="text-caption text-ink-muted">Paid this week</small>
+        <small className="text-[11px] text-ink-muted">Paid this week</small>
         <b className="block font-display text-3xl tracking-tight text-ink">$454</b>
-        <small className="text-micro text-success">+12% vs last week</small>
+        <small className="text-[10px] text-success">+12% vs last week</small>
       </div>
       <div className="grid grid-cols-2 gap-1.5">
         <div className="rounded-xl border border-line bg-surface-solid p-2 text-center">
-          <small className="text-micro text-ink-muted">This month</small>
+          <small className="text-[10px] text-ink-muted">This month</small>
           <b className="block text-sm text-ink">$1,820</b>
         </div>
         <div className="rounded-xl border border-line bg-surface-solid p-2 text-center">
-          <small className="text-micro text-ink-muted">Jobs done</small>
+          <small className="text-[10px] text-ink-muted">Jobs done</small>
           <b className="block text-sm text-ink">12</b>
         </div>
       </div>
@@ -352,7 +352,7 @@ function PayScreen() {
       ].map(([name, pay, status]) => (
         <Row key={name} slim>
           <span className="flex-1 text-ink">{name}</span>
-          <small className={`text-micro mr-1 ${status === 'Paid' ? 'text-success' : 'text-ink-muted'}`}>{status}</small>
+          <small className={`text-[10px] mr-1 ${status === 'Paid' ? 'text-success' : 'text-ink-muted'}`}>{status}</small>
           <b className="text-ink">${pay}</b>
         </Row>
       ))}
@@ -369,7 +369,7 @@ function VerifyScreen() {
           <ShieldCheck className="h-5 w-5" aria-hidden="true" />
         </span>
         <b className="block text-sm text-ink">Identity verified</b>
-        <small className="text-caption text-ink-muted">Government ID confirmed Dec 15</small>
+        <small className="text-[11px] text-ink-muted">Government ID confirmed Dec 15</small>
       </div>
       {([
         ['Photo ID', 'Approved', 'ok'],

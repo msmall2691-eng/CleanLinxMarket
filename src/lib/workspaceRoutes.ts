@@ -36,33 +36,8 @@ export interface WorkspaceRoute {
   cleanerTab: CleanerTab;
 }
 
-export type AdminTab = 'overview' | 'traffic' | 'users' | 'verifications' | 'disputes';
-
-const ADMIN_TAB_SEGMENTS: Record<AdminTab, string> = {
-  overview: '',
-  traffic: 'traffic',
-  users: 'users',
-  verifications: 'verifications',
-  disputes: 'disputes',
-};
-
-export function adminTabPath(tab: AdminTab): string {
-  const segment = ADMIN_TAB_SEGMENTS[tab];
-  return segment ? `/admin/${segment}` : '/admin';
-}
-
-export function parseAdminPath(pathname: string): { tab: AdminTab } | null {
-  const parts = pathname.toLowerCase().split('/').filter(Boolean);
-  const [root, segment = ''] = parts;
-  if (root !== 'admin') return null;
-  const tab = (Object.keys(ADMIN_TAB_SEGMENTS) as AdminTab[]).find(
-    (t) => ADMIN_TAB_SEGMENTS[t] === segment
-  );
-  return { tab: tab ?? 'overview' };
-}
-
 // `/host`, `/host/ledger`, `/cleaner/profile`… → which workspace and tab. Anything
-// else (the landing pages at `/`, `/hosts`, `/cleaners`, `/pricing`, `/admin`) returns null.
+// else (the landing pages at `/`, `/hosts`, `/cleaners`, `/pricing`) returns null.
 export function parseWorkspacePath(pathname: string): WorkspaceRoute | null {
   const parts = pathname.toLowerCase().split('/').filter(Boolean);
   const [root, segment = ''] = parts;

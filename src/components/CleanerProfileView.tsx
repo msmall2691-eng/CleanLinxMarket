@@ -17,6 +17,7 @@ import {
   type DayKey,
   type WeeklyAvailability,
 } from '../types/linx';
+import { ASSETS } from '../data/assets';
 import { DEFAULT_WEEKLY_AVAILABILITY } from '../data/availability';
 import { todayIsoDate } from '../lib/ical';
 import { computeCleanerRatingSummary } from '../lib/reviews';
@@ -47,6 +48,12 @@ interface CleanerProfileViewProps {
   /** Called after the cleaner uploads an ID photo. */
   onIdSubmitted?: () => void;
 }
+
+const PHOTO_PRESETS = [
+  { label: 'Portrait A', url: ASSETS.marenPortrait },
+  { label: 'Portrait B', url: ASSETS.devonPortrait },
+  { label: 'Portrait C', url: ASSETS.sofiaPortrait },
+];
 
 const HOUR_PRESETS = ['08:00 – 16:00', '09:00 – 15:00', '10:00 – 16:30', 'Off'];
 
@@ -79,28 +86,35 @@ export function CleanerProfileView({
   const [businessName, setBusinessName] = useState(profile?.businessName || '');
   const displayName = `${firstName} ${lastName}`.trim() || defaultName;
   const [openSections, setOpenSections] = useState<Record<string, boolean>>({
-    personal: false,
+    personal: true,
     services: true,
-    booking: false,
+    booking: true,
     verification: true,
     availability: true,
   });
   const toggleSection = (key: string) =>
     setOpenSections((prev) => ({ ...prev, [key]: !prev[key] }));
-  const [photoUrl, setPhotoUrl] = useState(profile?.photoUrl || '');
-  const [homeTown, setHomeTown] = useState(profile?.homeTown || '');
+  const [photoUrl, setPhotoUrl] = useState(profile?.photoUrl || ASSETS.marenPortrait);
+  const [homeTown, setHomeTown] = useState(profile?.homeTown || 'Portland, ME');
   const [serviceTowns, setServiceTowns] = useState<string[]>(
-    profile?.serviceTowns || []
+    profile?.serviceTowns || ['Portland, ME', 'South Portland, ME', 'Kennebunkport, ME', 'Portsmouth, NH']
   );
   const [serviceTownDraft, setServiceTownDraft] = useState('');
-  const [yearsExperience, setYearsExperience] = useState(String(profile?.yearsExperience ?? 0));
+  const [yearsExperience, setYearsExperience] = useState(String(profile?.yearsExperience ?? 4));
   const [languagesText, setLanguagesText] = useState(
     (profile?.languages || ['English']).join(', ')
   );
   const [bringsSupplies, setBringsSupplies] = useState(profile?.bringsSupplies ?? true);
-  const [supplyNotes, setSupplyNotes] = useState(profile?.supplyNotes || '');
-  const [bio, setBio] = useState(profile?.bio || '');
-  const [referencesText, setReferencesText] = useState((profile?.references || []).join('\n'));
+  const [supplyNotes, setSupplyNotes] = useState(
+    profile?.supplyNotes || 'HEPA vacuum, unscented sprays, microfiber cloths.'
+  );
+  const [bio, setBio] = useState(
+    profile?.bio ||
+      'Independent solo cleaner serving New England homeowners and vacation rentals.'
+  );
+  const [referencesText, setReferencesText] = useState(
+    (profile?.references || ['Portland, ME homeowner — "Consistent and thorough every visit."']).join('\n')
+  );
   const idVerified = Boolean(profile?.idVerified);
   const backgroundCheckStatus: CleanerBackgroundCheckStatus =
     profile?.backgroundCheckStatus || 'none';
@@ -140,22 +154,22 @@ export function CleanerProfileView({
 
   useEffect(() => {
     if (!profile) return;
-    const parts = (profile.displayName || defaultName).split(' ');
+    const parts = profile.displayName.split(' ');
     setFirstName(parts[0] || '');
     setLastName(parts.slice(1).join(' ') || '');
     setBusinessName(profile.businessName || '');
-    setPhotoUrl(profile.photoUrl || '');
-    setHomeTown(profile.homeTown || '');
-    setServiceTowns(profile.serviceTowns || []);
-    setYearsExperience(String(profile.yearsExperience ?? 0));
-    setLanguagesText((profile.languages || []).join(', '));
-    setBringsSupplies(Boolean(profile.bringsSupplies));
-    setSupplyNotes(profile.supplyNotes || '');
-    setBio(profile.bio || '');
-    setReferencesText((profile.references || []).join('\n'));
-    setAvailability(profile.availability || DEFAULT_WEEKLY_AVAILABILITY);
-    setAvailabilityUpdatedAt(profile.availabilityUpdatedAt || '');
-    setHourlyGuide(String(profile.hourlyGuide ?? 0));
+    setPhotoUrl(profile.photoUrl);
+    setHomeTown(profile.homeTown);
+    setServiceTowns(profile.serviceTowns);
+    setYearsExperience(String(profile.yearsExperience));
+    setLanguagesText(profile.languages.join(', '));
+    setBringsSupplies(profile.bringsSupplies);
+    setSupplyNotes(profile.supplyNotes);
+    setBio(profile.bio);
+    setReferencesText(profile.references.join('\n'));
+    setAvailability(profile.availability);
+    setAvailabilityUpdatedAt(profile.availabilityUpdatedAt);
+    setHourlyGuide(String(profile.hourlyGuide));
     setServiceRadiusMiles(String(profile.serviceRadiusMiles ?? 25));
     setMinBookingHours(String(profile.minBookingHours ?? 2));
     setServicesOffered(
@@ -328,7 +342,7 @@ export function CleanerProfileView({
       <form onSubmit={handleSubmit} className="space-y-6">
         {/* Identity & Solo Track Record */}
         <section className="glass-panel rounded-3xl p-6 space-y-5">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-line-soft cursor-pointer" aria-expanded={openSections.personal} onClick={() => toggleSection('personal')} role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggleSection('personal'); } }}>
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-line-soft cursor-pointer" onClick={() => toggleSection('personal')} role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggleSection('personal'); } }}>
             <div className="flex items-center gap-4">
               <SafeImage
                 src={photoUrl}
@@ -343,7 +357,7 @@ export function CleanerProfileView({
                   {displayName || 'Your Solo Profile'}
                 </h2>
                 <p className="text-xs text-ink-muted mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1">
-                  <span>Cleaner profile</span>
+                  <span>One person, one calendar, one payout</span>
                   <span aria-hidden="true">·</span>
                   <span className="font-mono tabular-nums font-medium text-ink">
                     {completedJobsCount} completed jobs on LINX
@@ -363,6 +377,20 @@ export function CleanerProfileView({
             </div>
 
             <div className="flex items-center gap-1.5">
+              {PHOTO_PRESETS.map((preset) => (
+                <button
+                  key={preset.label}
+                  type="button"
+                  onClick={(e) => { e.stopPropagation(); setPhotoUrl(preset.url); }}
+                  className={`px-3 py-1.5 text-xs font-semibold rounded-xl border transition-colors cursor-pointer whitespace-nowrap ${
+                    photoUrl === preset.url
+                      ? 'border-accent bg-accent-soft text-accent-hover'
+                      : 'border-line text-ink-secondary hover:text-ink'
+                  }`}
+                >
+                  {preset.label}
+                </button>
+              ))}
               {openSections.personal ? <ChevronUp className="w-5 h-5 text-ink-muted ml-2 shrink-0" /> : <ChevronDown className="w-5 h-5 text-ink-muted ml-2 shrink-0" />}
             </div>
           </div>
@@ -621,7 +649,7 @@ export function CleanerProfileView({
 
         {/* Booking Mode & Directory Visibility Preferences */}
         <section className="glass-panel rounded-3xl p-6 space-y-4">
-          <button type="button" className="w-full flex items-center justify-between gap-3 cursor-pointer" aria-expanded={openSections.booking} onClick={() => toggleSection('booking')}>
+          <button type="button" className="w-full flex items-center justify-between gap-3 cursor-pointer" onClick={() => toggleSection('booking')}>
             <div className="text-left">
               <h3 className="font-display text-lg font-bold text-ink">
                 Booking Preferences &amp; Directory Visibility
@@ -706,7 +734,7 @@ export function CleanerProfileView({
         <section className="glass-panel rounded-3xl p-6 space-y-4">
           <button
             type="button"
-            aria-expanded={openSections.verification} onClick={() => toggleSection('verification')}
+            onClick={() => toggleSection('verification')}
             className="w-full flex items-center justify-between gap-3 text-left"
           >
             <div>
@@ -913,10 +941,10 @@ export function CleanerProfileView({
         )}
 
         {/* Weekly Availability Schedule */}
-        <section id="linx-hours" className="glass-panel rounded-3xl p-6 space-y-4 scroll-mt-20">
+        <section className="glass-panel rounded-3xl p-6 space-y-4">
           <button
             type="button"
-            aria-expanded={openSections.availability} onClick={() => toggleSection('availability')}
+            onClick={() => toggleSection('availability')}
             className="w-full flex items-center justify-between gap-3 text-left"
           >
             <div>
@@ -924,7 +952,7 @@ export function CleanerProfileView({
                 Days &amp; Hours You Work
               </h3>
               <p className="text-xs text-ink-muted mt-0.5">
-                Use My hours in Find jobs to show only times you work.
+                Days marked Off are hidden automatically from your open job board.
               </p>
             </div>
             {openSections.availability ? <ChevronUp className="w-5 h-5 text-ink-muted shrink-0" /> : <ChevronDown className="w-5 h-5 text-ink-muted shrink-0" />}

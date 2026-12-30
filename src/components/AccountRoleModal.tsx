@@ -9,7 +9,6 @@ import {
   type WeeklyReminderDay,
 } from '../types/linx';
 import type { AccountSettingsPatch } from '../context/AuthContext';
-import './onboarding/setup.css';
 
 interface AccountRoleModalProps {
   account: UserAccount;
@@ -26,141 +25,164 @@ export function AccountRoleModal({
   onSignOut,
   onClose,
 }: AccountRoleModalProps) {
+  const dialogRef = useDialogA11y<HTMLDivElement>(onClose);
   const isCleaner = isCleanerAccountRole(account.role);
   const [displayName, setDisplayName] = useState(account.displayName);
   const [hostType, setHostType] = useState<HostType>(account.hostType);
   const [weeklyReminderDay, setWeeklyReminderDay] = useState<WeeklyReminderDay>(
-    account.weeklyReminderDay || 'Sunday',
+    account.weeklyReminderDay || 'Sunday'
   );
-  const [pending, setPending] = useState<'save' | 'logout' | null>(null);
-  const [error, setError] = useState('');
-  const dialogRef = useDialogA11y<HTMLDivElement>(pending ? undefined : onClose);
+  const [saving, setSaving] = useState(false);
+  const [savedNotice, setSavedNotice] = useState(false);
 
-  const handleAction = async (action: 'save' | 'logout') => {
-    if (pending) return;
-    setPending(action);
-    setError('');
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSaving(true);
     try {
-      if (action === 'logout') {
-        await onSignOut();
-      } else {
-        if (!displayName.trim()) {
-          setError('Enter your display name.');
-          return;
-        }
-        await onSave({
-          displayName: displayName.trim(),
-          ...(isCleaner ? { weeklyReminderDay } : { hostType }),
-        });
-      }
-      onClose();
-    } catch {
-      setError(action === 'logout'
-        ? 'Could not sign out. Check your connection and try again.'
-        : 'Changes could not be saved. Check your connection and try again.');
+      await onSave({
+        displayName: displayName.trim() || account.displayName,
+        ...(isCleaner ? { weeklyReminderDay } : { hostType }),
+      });
+      setSavedNotice(true);
+      window.setTimeout(() => {
+        setSavedNotice(false);
+        onClose();
+      }, 600);
     } finally {
-      setPending(null);
+      setSaving(false);
     }
   };
 
-  const RoleIcon = isCleaner ? Briefcase : Home;
   return (
     <div
       ref={dialogRef}
       role="dialog"
       aria-modal="true"
       aria-label="Account settings"
-      className="fixed inset-0 z-50 linx-scrim identity-overlay flex items-center justify-center p-4"
+      className="fixed inset-0 z-50 linx-scrim flex items-center justify-center p-4"
       onClick={(e) => {
-        if (e.target === e.currentTarget && !pending) onClose();
+        if (e.target === e.currentTarget && !saving) onClose();
       }}
     >
-      <div className="identity-panel">
-        <div className="flex items-center justify-between gap-3">
-          <h2>Account settings</h2>
+      <div className="glass-modal rounded-3xl w-full max-w-md overflow-hidden">
+        <div className="px-6 py-5 border-b border-line-soft flex items-center justify-between gap-4">
+          <div>
+            <h2 className="font-display text-lg font-bold text-ink">
+              Account Settings
+            </h2>
+            <p className="text-xs text-ink-muted truncate">{email}</p>
+          </div>
           <button
             type="button"
-            disabled={!!pending}
             onClick={onClose}
             aria-label="Close account settings"
-            className="identity-close"
+            className="p-2 text-ink-muted hover:text-ink rounded-xl hover:bg-surface-muted transition-colors cursor-pointer"
           >
-            <X className="size-5" />
+            <X className="w-4 h-4" />
           </button>
         </div>
-        <div className="flex items-center gap-3 py-4 border-b border-line">
-          <RoleIcon className="size-5 text-accent shrink-0" aria-hidden="true" />
-          <div className="min-w-0">
-            <div className="flex items-center gap-2 text-sm font-semibold">
-              {isCleaner ? 'Cleaner' : 'Property owner'} account
-              <Lock className="size-3 text-ink-secondary" aria-label="Account type is locked" />
-            </div>
-            <p className="text-sm text-ink-secondary mt-1">{email}</p>
-          </div>
-        </div>
-        <form className="pt-5 space-y-4" onSubmit={(e) => {
-          e.preventDefault();
-          void handleAction('save');
-        }}>
+
+        <form onSubmit={handleSubmit} className="p-6 space-y-5">
           <div>
-            <label htmlFor="account-name">Display name</label>
+            <label className="block text-xs font-semibold text-ink-secondary mb-1.5">
+              Display name
+            </label>
             <input
               type="text"
-              id="account-name"
               required
-              autoComplete="name"
-              disabled={!!pending}
               maxLength={FIELD_LIMITS.displayName}
               value={displayName}
               onChange={(e) => setDisplayName(e.target.value)}
+              className="w-full px-3.5 py-2.5 text-sm bg-surface-subtle border border-line-strong rounded-xl text-ink"
             />
           </div>
-          {isCleaner ? (
+
+          {/* Read-only locked Account Type */}
+          <div className="space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <label className="block text-xs font-semibold text-ink-secondary">
+                Account type
+              </label>
+              <span className="inline-flex items-center gap-1 text-xs font-mono text-ink-muted">
+                <Lock className="w-3 h-3" aria-hidden="true" />
+                <span>Locked</span>
+              </span>
+            </div>
+            <div className="px-3.5 py-3 rounded-xl border border-line bg-surface-subtle/80 flex items-start gap-3">
+              <div className="w-8 h-8 rounded-xl bg-accent-soft text-accent flex items-center justify-center shrink-0 mt-0.5">
+                {isCleaner ? (
+                  <Briefcase className="w-4 h-4" aria-hidden="true" />
+                ) : (
+                  <Home className="w-4 h-4" aria-hidden="true" />
+                )}
+              </div>
+              <div className="min-w-0">
+                <p className="text-sm font-semibold text-ink">
+                  {isCleaner ? 'Cleaner Account' : 'Customer Account'}
+                </p>
+                <p className="text-xs text-ink-muted mt-0.5 leading-snug">
+                  {isCleaner
+                    ? 'For independent cleaners.'
+                    : 'For homeowners, rental hosts and property managers.'}
+                </p>
+              </div>
+            </div>
+            <p className="text-xs text-ink-muted leading-snug">
+              Account types can't be switched in settings.
+            </p>
+          </div>
+
+          {!isCleaner && (
             <div>
-              <label htmlFor="account-reminder">Weekly availability reminder</label>
+              <label className="block text-xs font-semibold text-ink-secondary mb-1.5">
+                Primary booking focus
+              </label>
               <select
-                id="account-reminder"
+                value={hostType}
+                onChange={(e) => setHostType(e.target.value as HostType)}
+                className="w-full px-3.5 py-2.5 text-sm bg-surface-subtle border border-line-strong rounded-xl text-ink"
+              >
+                <option value="residential">Homeowner / Residential &amp; Commercial</option>
+                <option value="str_host">Short-Term Rental / Airbnb Host</option>
+              </select>
+            </div>
+          )}
+
+          {isCleaner && (
+            <div>
+              <label className="block text-xs font-semibold text-ink-secondary mb-1.5">
+                Weekly availability check-in day
+              </label>
+              <select
                 value={weeklyReminderDay}
-                disabled={!!pending}
                 onChange={(e) => setWeeklyReminderDay(e.target.value as WeeklyReminderDay)}
+                className="w-full px-3.5 py-2.5 text-sm bg-surface-subtle border border-line-strong rounded-xl text-ink"
               >
                 <option value="Sunday">Sunday evening</option>
                 <option value="Monday">Monday morning</option>
                 <option value="Saturday">Saturday evening</option>
               </select>
             </div>
-          ) : (
-            <div>
-              <label htmlFor="account-focus">Active workspace</label>
-              <select
-                id="account-focus"
-                value={hostType}
-                disabled={!!pending}
-                onChange={(e) => setHostType(e.target.value as HostType)}
-              >
-                <option value="residential">Homeowner · Home or office</option>
-                <option value="str_host">Rental host · Vacation rentals</option>
-              </select>
-              <p className="mt-2 text-sm text-ink-muted">Switching changes which properties, jobs and payments you see. Your saved records stay in place.</p>
-            </div>
           )}
-          {error && <p role="alert" className="text-sm text-danger">{error}</p>}
-          <div className="pt-4 flex flex-wrap items-center justify-between gap-2 border-t border-line">
+
+          <div className="pt-2 flex items-center justify-between gap-3 border-t border-line-soft">
             <button
               type="button"
-              disabled={!!pending}
-              onClick={() => void handleAction('logout')}
-              className="inline-flex items-center gap-2 min-h-11 px-2 text-sm font-semibold text-danger hover:bg-danger-soft rounded-xl"
+              onClick={() => {
+                void onSignOut().then(() => onClose());
+              }}
+              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-danger hover:bg-danger-soft rounded-xl transition-colors cursor-pointer"
             >
-              <LogOut className="size-4" aria-hidden="true" />
-              {pending === 'logout' ? 'Signing out…' : 'Sign out'}
+              <LogOut className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>Sign Out</span>
             </button>
+
             <button
               type="submit"
-              disabled={!!pending}
-              className="px-4 min-h-11 text-sm font-semibold text-cta-ink bg-cta rounded-xl hover:bg-cta-hover"
+              disabled={saving}
+              className="px-5 py-2.5 text-xs font-semibold text-cta-ink bg-cta rounded-xl hover:bg-cta-hover active:scale-[0.98] disabled:opacity-60 transition-all cursor-pointer"
             >
-              {pending === 'save' ? 'Saving…' : 'Save changes'}
+              {savedNotice ? 'Saved!' : saving ? 'Saving...' : 'Save Changes'}
             </button>
           </div>
         </form>

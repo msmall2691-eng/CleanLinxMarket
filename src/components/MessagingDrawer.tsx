@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   collection,
-  limitToLast,
+  limit,
   onSnapshot,
   orderBy,
   query,
@@ -86,13 +86,7 @@ export function MessagingDrawer({
   const [mobileShowThreadList, setMobileShowThreadList] = useState<boolean>(!initialJobId);
 
   const [onDemandMessages, setOnDemandMessages] = useState<Record<string, JobMessage[]>>({});
-  // A schedule prepared in one conversation must never carry into another.
-  const [drafts, setDrafts] = useState<Record<string, string>>({});
-  const threadKey = uid + ':' + selectedJobId;
-  const chatText = drafts[threadKey] || '';
-  const setChatText = (value: string) => {
-    setDrafts(current => ({...current, [threadKey]:value}));
-  };
+  const [chatText, setChatText] = useState('');
   const [sending, setSending] = useState(false);
   const [advancingStatus, setAdvancingStatus] = useState(false);
   const [sendError, setSendError] = useState<string | null>(null);
@@ -212,7 +206,7 @@ export function MessagingDrawer({
     const q = query(
       collection(db, 'jobs', selectedJob.id, 'messages'),
       orderBy('createdAt', 'asc'),
-      limitToLast(80)
+      limit(80)
     );
     const unsub = onSnapshot(
       q,
@@ -827,27 +821,9 @@ export function MessagingDrawer({
                     </p>
                   )}
 
-                  {roleInThread === 'host' && selectedJob.assignedCleanerId && (
-                    <div className="flex flex-wrap gap-3 text-xs font-semibold text-accent">
-                      <button type="button" disabled={!!chatText.trim()} className="py-2 disabled:opacity-50" onClick={()=>{
-                        const schedule = jobs.filter(j => j.hostId === uid && j.assignedCleanerId === selectedJob.assignedCleanerId &&
-                          (selectedJob.propertyId ? j.propertyId === selectedJob.propertyId : j.id === selectedJob.id) &&
-                          ['hired','on_the_way','arrived'].includes(j.status))
-                          .sort((a,b)=>a.scheduledDate.localeCompare(b.scheduledDate));
-                        const lines = (schedule.length ? schedule : [selectedJob]).slice(0,8).map(j => j.scheduledDate+' · '+j.timeWindow);
-                        setChatText(('Cleaning schedule for '+selectedJob.propertyName+'\n'+lines.join('\n')).slice(0,FIELD_LIMITS.chatText));
-                        inputRef.current?.focus();
-                      }}>Insert schedule</button>
-                      <button type="button" disabled={!!chatText.trim()} className="py-2 disabled:opacity-50" onClick={()=>{
-                        setChatText([selectedJob.propertyName, CLEAN_TYPE_LABELS[selectedJob.cleanType], selectedJob.notes].filter(Boolean).join(' · ').slice(0,FIELD_LIMITS.chatText));
-                        inputRef.current?.focus();
-                      }}>Insert requirements</button>
-                    </div>
-                  )}
                   <form onSubmit={handleFormSubmit} className="flex items-end gap-2.5">
                     <textarea
                       ref={inputRef}
-                      aria-label="Message for this cleaning"
                       rows={2}
                       maxLength={FIELD_LIMITS.chatText}
                       value={chatText}

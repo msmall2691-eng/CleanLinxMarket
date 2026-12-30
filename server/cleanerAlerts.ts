@@ -1,12 +1,12 @@
-import { jobLink } from './jobLinks.ts';
 import type { Firestore } from 'firebase-admin/firestore';
 
 /**
- * Email alerts for work offered to a specific cleaner.
+ * Text and email alerts that tell a cleaner new work is waiting for them.
  *
  * In-app notifications already exist for these moments, but a cleaner who is
  * not looking at LINX would miss a request that expires in a few hours. These
- * alerts use only the email channel and respect the cleaner’s preferences.
+ * alerts go out through the same Twilio/Resend dispatcher as the host's
+ * on-the-way/arrived/completed texts, respecting the cleaner's opt-in.
  *
  * Every call is fire-and-forget: an alert failure must never fail a booking.
  */
@@ -17,7 +17,6 @@ export type CleanerAlertKind =
   | 'backup_request';
 
 interface JobForAlert {
-  beds?:number; baths?:number; sqft?:number; cleanType?:string;
   propertyName?: string;
   town?: string;
   scheduledDate?: string;
@@ -118,7 +117,7 @@ export function buildCleanerAlertMessage(
     case 'direct_request':
       return {
         subject: `New cleaning request: ${job.propertyName || 'cleaning'}`,
-        body: `LINX: ${host} asked you to clean ${place}${detailText}.${replyBy}\n${[job.cleanType,job.beds!=null && job.beds+' beds',job.baths!=null && job.baths+' baths',job.sqft && job.sqft+' sq ft'].filter(Boolean).join(' · ')}\nOpen LINX to respond.`,
+        body: `LINX: ${host} asked you to clean ${place}${detailText}.${replyBy} Open LINX to respond.`,
         smsBody,
       };
     case 'offer':
@@ -170,10 +169,9 @@ export async function sendCleanerWorkAlert(params: {
       db: params.db,
       recipientUid: cleanerId,
       event: 'new_work',
-      channels: 'email',
       subject,
       smsBody,
-      emailBody: body + '\n\nView your cleaning job: ' + jobLink('cleaner', params.jobId),
+      emailBody: body,
     });
   } catch {
     // Alerts are best effort; the in-app notification is still there.

@@ -36,8 +36,8 @@ export const TYPOGRAPHY_PRESETS: TypographyPreset[] = [
   {
     id: 'clean-spatial',
     name: 'Spatial Clean',
-    pairing: 'Inter',
-    sampleFontFamily: '"Inter", ui-sans-serif, system-ui, sans-serif',
+    pairing: 'Urbanist · Jakarta',
+    sampleFontFamily: '"Urbanist", ui-sans-serif, system-ui, sans-serif',
   },
 ];
 
@@ -60,18 +60,18 @@ export interface ThemePreset {
 export const THEME_PRESETS: ThemePreset[] = [
   {
     id: 'coastal-snow',
-    name: 'Sky Glass',
-    vibe: 'Cool white · Sky blue',
+    name: 'Coastal Cobalt',
+    vibe: 'Crisp white · Cobalt blue',
     mode: 'light',
-    swatches: ['#F1F6FA', '#0F1720', '#0A74D6'],
-    defaultAccentHex: '#0A74D6',
-    chartPalette: ['#0F1720', '#0A74D6', '#14B8A6', '#38BDF8', '#94A3B8'],
-    chartPaid: '#0F1720',
-    chartPending: '#0A74D6',
-    chartGrid: '#E3ECF3',
-    chartAxis: '#D2DEE8',
-    chartTick: '#5E6B7A',
-    chartCursor: '#F4F8FB',
+    swatches: ['#F9FBFE', '#101F3A', '#235BF0'],
+    defaultAccentHex: '#235BF0',
+    chartPalette: ['#101F3A', '#235BF0', '#087A61', '#38BDF8', '#94A3B8'],
+    chartPaid: '#101F3A',
+    chartPending: '#235BF0',
+    chartGrid: '#E6ECF3',
+    chartAxis: '#D2DCE8',
+    chartTick: '#596980',
+    chartCursor: '#F2F6FC',
   },
   {
     id: 'kennebunk-harbor',

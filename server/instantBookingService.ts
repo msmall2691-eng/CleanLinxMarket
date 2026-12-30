@@ -103,7 +103,6 @@ export interface RescheduleConfirmedResult {
 }
 
 export interface ScheduleRecurringOccurrenceRequestPayload {
-  expectedDate?: string;
   planId: string;
   streetAddress?: string;
   gateCode?: string;
@@ -317,9 +316,6 @@ async function authenticateCustomerCaller(
     );
   }
   const account = await adapter.getUserAccount(identity.uid, idToken);
-  if (account?.accountSuspended) {
-    throw new InstantBookingError(403, 'ACCOUNT_SUSPENDED', 'Account access is suspended.');
-  }
   if (!account || !isCustomerAccountRole(account.role)) {
     throw new InstantBookingError(
       403,
@@ -1004,9 +1000,6 @@ export async function scheduleRecurringOccurrence(
     }
 
     const scheduledDate = plan.nextOccurrenceDate;
-    if (raw.expectedDate && raw.expectedDate !== scheduledDate) {
-      throw new InstantBookingError(409, 'PLAN_CHANGED', 'The plan changed. Refresh your schedule before posting again.');
-    }
     if (!isValidCalendarIsoDate(scheduledDate)) {
       throw new InstantBookingError(400, 'INVALID_DATE', 'Recurring plan nextOccurrenceDate is invalid.');
     }

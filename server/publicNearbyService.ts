@@ -1,4 +1,3 @@
-import {getTodayIsoDateInTimezone} from '../src/lib/timezone.ts';
 import type { Firestore } from 'firebase-admin/firestore';
 import { getTownCoords } from '../src/lib/bookingEligibility.ts';
 
@@ -46,8 +45,6 @@ export interface NearbyResult {
 }
 
 interface RawJob {
-  createdMs?: number;
-  reserved?: boolean;
   town: string;
   scheduledDate: string;
   timeWindow: string;
@@ -97,7 +94,7 @@ export function nearbyJobsFrom(town: string, jobs: RawJob[], today: string): Nea
   if (!center) return [];
   const out: NearbyJob[] = [];
   for (const j of jobs) {
-    if (j.reserved || !j.town || !j.scheduledDate || j.scheduledDate < today) continue;
+    if (!j.town || !j.scheduledDate || j.scheduledDate < today) continue;
     const at = getTownCoords(j.town);
     if (!at) continue;
     const off = offsetBetween(center, at);
@@ -140,8 +137,6 @@ async function openJobs(db: Firestore, now: number): Promise<RawJob[]> {
   const rows = snap.docs.map((d) => {
     const x = d.data();
     return {
-      createdMs: x.createdAt?.toMillis?.() || 0,
-      reserved: Boolean(x.invitedCleanerId || x.selectedBidId),
       town: String(x.town || ''),
       scheduledDate: String(x.scheduledDate || ''),
       timeWindow: String(x.timeWindow || ''),
@@ -193,19 +188,4 @@ export async function getPublicNearby(
   if (!known) return { ...base, items: [] };
   if (kind === 'jobs') return { ...base, items: nearbyJobsFrom(town, await openJobs(db, now), today) };
   return { ...base, items: nearbyCleanersFrom(town, await liveCleaners(db, now)) };
-}
-
-
-// Never return raw job fields or unrecognized free-form locations to the ticker.
-export function activityFrom(rows:RawJob[],today:string,now:number,town?:string){
-  const active=rows.filter(j=>!j.reserved && j.scheduledDate>=today && j.postedPrice>0);
-  const recent=active.filter(j=>j.createdMs && j.createdMs<=now && now-j.createdMs<86400000 && getTownCoords(j.town))
-    .sort((a,b)=>b.createdMs!-a.createdMs!).slice(0,8)
-    .map(j=>({town:j.town,minutes:Math.floor((now-j.createdMs!)/60000)}));
-  const count=town ? active.filter(j=>sameTown(j.town,town)).length : null;
-  return {recent,count,capped:rows.length>=MAX_DOCS};
-}
-export async function publicActivity(db:Firestore,town?:string){
- const now=Date.now();
- return activityFrom(await openJobs(db,now),getTodayIsoDateInTimezone(new Date(now),'America/New_York'),now,town);
 }

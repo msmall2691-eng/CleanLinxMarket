@@ -1,4 +1,3 @@
-import { isSettled, needsPayment } from './jobState.ts';
 import type { Job } from '../types/linx';
 
 export type EarningsMetric = 'net' | 'gross';
@@ -128,8 +127,8 @@ export function computeJobFinancials(job: Job): JobFinancials {
     tip,
     net,
     hostTotal,
-    isPaid: isSettled(job),
-    isPending: needsPayment(job),
+    isPaid: job.status === 'paid',
+    isPending: job.status === 'completed',
     monthKey: getMonthKeyFromIso(job.scheduledDate),
   };
 }
@@ -144,7 +143,9 @@ export function filterSettledCleanerJobs(
 ): Job[] {
   const includePending = options?.includePending ?? true;
   return jobs.filter((job) => {
-    const eligibleStatus = isSettled(job) || (includePending && needsPayment(job));
+    const eligibleStatus = includePending
+      ? job.status === 'paid' || job.status === 'completed'
+      : job.status === 'paid';
     if (!eligibleStatus) return false;
     if (options?.town && job.town !== options.town) return false;
     if (options?.monthKey && getMonthKeyFromIso(job.scheduledDate) !== options.monthKey) {

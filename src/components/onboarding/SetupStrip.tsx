@@ -1,11 +1,15 @@
-import { ArrowRight, X } from 'lucide-react';
+import { Check, ChevronRight, X } from 'lucide-react';
 
 export interface SetupStripStep {
   id: string;
+  /** One or two words, shown in the strip. */
   label: string;
   done: boolean;
+  /** Shown instead of "done" while something is waiting on LINX (an ID in review). */
   waiting?: boolean;
+  /** One short line for the current step. */
   hint: string;
+  /** Button text for the current step. */
   actionLabel: string;
   action: () => void;
 }
@@ -15,46 +19,66 @@ interface SetupStripProps {
   onDismiss?: () => void;
 }
 
+/**
+ * A thin row of setup steps that sits at the top of the workspace until every step
+ * is done. Only the current step gets a hint and a button, so it never takes over.
+ */
 export function SetupStrip({ steps, onDismiss }: SetupStripProps) {
   const current = steps.find((s) => !s.done && !s.waiting) ?? steps.find((s) => !s.done);
   if (!current) return null;
   const doneCount = steps.filter((s) => s.done).length;
+
   return (
     <section
       aria-label={`Setup, ${doneCount} of ${steps.length} done`}
-      className="relative grid gap-2 sm:gap-4 sm:grid-cols-[1fr_auto] items-center rounded-xl border border-line bg-surface px-4 py-3"
+      className="glass-panel rounded-2xl px-4 py-3 flex flex-col md:flex-row md:items-center gap-3"
     >
-      <div className="min-w-0 pr-7 sm:pr-0">
-        <div className="flex flex-wrap items-center gap-2 text-xs font-semibold">
-          <span className="text-ink-secondary tabular-nums">Setup · {doneCount}/{steps.length}</span>
-          <span className="inline-flex gap-1" aria-hidden="true">
-            {steps.map((s) => (
-              <span key={s.id} className={`h-1 w-4 rounded-full ${s.done ? 'bg-accent' : s.waiting ? 'bg-warning' : 'bg-line-strong'}`} />
-            ))}
-          </span>
-          {steps.filter((s) => s.waiting && !s.done).map((s) => (
-            <span key={s.id} className="text-warning">{s.label} in review</span>
-          ))}
-        </div>
-        <p className="text-sm mt-1 text-ink">{current.hint}</p>
-      </div>
-      <div className="flex items-center gap-2">
+      <ol className="flex items-center gap-1 overflow-x-auto shrink-0" role="list">
+        {steps.map((step, i) => {
+          const isCurrent = step.id === current.id;
+          return (
+            <li key={step.id} className="flex items-center gap-1 shrink-0">
+              {i > 0 && <span aria-hidden="true" className="w-3 h-px bg-line-strong" />}
+              <span
+                aria-current={isCurrent ? 'step' : undefined}
+                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold whitespace-nowrap ${
+                  step.done
+                    ? 'text-success bg-success-soft'
+                    : isCurrent
+                      ? 'text-cta-ink bg-cta'
+                      : step.waiting
+                        ? 'text-warning bg-warning-soft'
+                        : 'text-ink-muted bg-surface-muted'
+                }`}
+              >
+                {step.done && <Check className="w-3 h-3" aria-hidden="true" />}
+                {step.label}
+                {step.waiting && !step.done && <span className="font-normal">· in review</span>}
+                <span className="sr-only">{step.done ? ', done' : isCurrent ? ', next' : ''}</span>
+              </span>
+            </li>
+          );
+        })}
+      </ol>
+
+      <div className="flex items-center gap-3 min-w-0 flex-1">
+        <p className="text-sm text-ink-secondary min-w-0 flex-1">{current.hint}</p>
         <button
           type="button"
           onClick={current.action}
-          className="inline-flex items-center gap-2 min-h-10 px-3 rounded-lg bg-surface-solid border border-line text-ink text-sm font-semibold hover:bg-accent-soft cursor-pointer"
+          className="shrink-0 inline-flex items-center gap-1 px-3.5 py-1.5 rounded-full bg-surface-solid border border-accent-line text-accent text-xs font-semibold hover:bg-accent-soft transition-colors cursor-pointer"
         >
           {current.actionLabel}
-          <ArrowRight className="size-4" aria-hidden="true" />
+          <ChevronRight className="w-3.5 h-3.5" aria-hidden="true" />
         </button>
         {onDismiss && (
           <button
             type="button"
             onClick={onDismiss}
             aria-label="Hide setup steps"
-            className="absolute top-1 right-1 sm:static inline-flex items-center justify-center size-10 rounded-lg text-ink-muted hover:text-ink hover:bg-surface-muted cursor-pointer"
+            className="shrink-0 p-1.5 rounded-full text-ink-muted hover:text-ink hover:bg-surface-muted transition-colors cursor-pointer"
           >
-            <X className="size-4" aria-hidden="true" />
+            <X className="w-4 h-4" aria-hidden="true" />
           </button>
         )}
       </div>

@@ -1,4 +1,3 @@
-import { isFinished, isSettled, needsPayment } from '../lib/jobState';
 import { useEffect, useMemo, useState } from 'react';
 import { Download } from 'lucide-react';
 import {
@@ -16,7 +15,6 @@ import {
   formatMonthKeyFull,
   getMonthKeyFromIso,
 } from '../lib/earnings';
-import { getEffectiveJobPaymentStatus, JOB_PAYMENT_STATUS_LABELS } from '../types/linx';
 import { CleanerEarningsCharts } from './CleanerEarningsCharts';
 import { StripeBillingPanel } from './StripeBillingPanel';
 
@@ -66,8 +64,7 @@ export function LedgerView({
 }: LedgerViewProps) {
   const isResidentialHost = activeView === 'host' && hostType === 'residential';
   const isStrHost = activeView === 'host' && hostType === 'str_host';
-  const residentialPlan = userAccount?.strSubscriptionPlan === 'home_pass' &&
-    ['active', 'trialing'].includes(userAccount.strSubscriptionStatus || '') ? 'home_pass' : 'per_clean';
+  const [residentialPlan, setResidentialPlan] = useState<'per_clean' | 'home_pass'>('per_clean');
   const [selectedTown, setSelectedTown] = useState<string | null>(null);
   const [selectedMonthKey, setSelectedMonthKey] = useState<string | null>(initialMonthKey);
 
@@ -80,7 +77,7 @@ export function LedgerView({
   const settledJobs = useMemo(
     () =>
       jobs
-        .filter((j) => isFinished(j.status))
+        .filter((j) => j.status === 'paid' || j.status === 'completed')
         .sort((a, b) => b.scheduledDate.localeCompare(a.scheduledDate)),
     [jobs]
   );
@@ -96,7 +93,7 @@ export function LedgerView({
     });
   }, [activeView, settledJobs, selectedTown, selectedMonthKey]);
 
-  const paidJobs = useMemo(() => jobs.filter(isSettled), [jobs]);
+  const paidJobs = useMemo(() => jobs.filter((j) => j.status === 'paid'), [jobs]);
 
   const paidFinancials = useMemo(
     () => paidJobs.map((j) => computeJobFinancials(j)),
@@ -113,11 +110,11 @@ export function LedgerView({
 
   const strPropertiesAll = properties.filter((p) => p.propertyType === 'airbnb_str');
   const strPropertiesCount = strPropertiesAll.filter((p) => p.icalConnected).length;
-  const completedJobs = useMemo(() => jobs.filter(needsPayment), [jobs]);
+  const completedJobs = useMemo(() => jobs.filter((j) => j.status === 'completed'), [jobs]);
   const pendingPayout =
     Math.round(
       jobs
-        .filter(needsPayment)
+        .filter((j) => j.status === 'completed')
         .reduce((sum, j) => {
           const fin = computeJobFinancials(j);
           return sum + (activeView === 'cleaner' ? fin.net : fin.hostTotal);
@@ -147,7 +144,7 @@ export function LedgerView({
             j.town,
             j.propertyName,
             CLEAN_TYPE_LABELS[j.cleanType],
-            JOB_PAYMENT_STATUS_LABELS[getEffectiveJobPaymentStatus(j)],
+            j.status === 'paid' ? 'Paid' : 'Awaiting release',
             fin.gross.toFixed(2),
             fin.fee.toFixed(2),
             fin.tip.toFixed(2),
@@ -179,7 +176,7 @@ export function LedgerView({
             j.assignedCleanerName || 'Unassigned',
             CLEAN_TYPE_LABELS[j.cleanType],
             j.source === 'airbnb_ical' ? 'Airbnb Calendar' : 'Manual',
-            JOB_PAYMENT_STATUS_LABELS[getEffectiveJobPaymentStatus(j)],
+            j.status === 'paid' ? 'Paid' : 'Awaiting release',
             fin.gross.toFixed(2),
             fin.tip.toFixed(2),
             fin.hostTotal.toFixed(2),
@@ -208,7 +205,7 @@ export function LedgerView({
             j.propertyName,
             j.assignedCleanerName || 'Unassigned',
             CLEAN_TYPE_LABELS[j.cleanType],
-            JOB_PAYMENT_STATUS_LABELS[getEffectiveJobPaymentStatus(j)],
+            j.status === 'paid' ? 'Paid' : 'Awaiting release',
             fin.gross.toFixed(2),
             fin.tip.toFixed(2),
             fin.hostTotal.toFixed(2),
@@ -323,11 +320,26 @@ export function LedgerView({
               </p>
             </div>
             <div className="glass-panel-glow rounded-2xl p-5">
-              <p className="text-xs font-medium text-ink-muted">Connected calendars</p>
-              <p className="tabular-nums text-2xl font-bold text-accent mt-1">
-                {strPropertiesCount} of {strPropertiesAll.length}
-              </p>
-              <p className="text-xs text-ink-muted mt-0.5">Rentals with iCal sync</p>
+              <p className="text-xs font-medium text-ink-muted">Calendar sync plan</p>
+              {strPropertiesCount > 0 ? (
+                <>
+                  <p className="font-mono tabular-nums text-2xl font-bold text-accent mt-1">
+                    ${strPropertiesCount * FIELD_LIMITS.strMonthlyFeePerProperty}/mo
+                  </p>
+                  <p className="text-xs text-ink-muted mt-0.5">
+                    {strPropertiesCount} synced {strPropertiesCount === 1 ? 'rental' : 'rentals'} × $
+                    {FIELD_LIMITS.strMonthlyFeePerProperty} (residential excluded)
+                  </p>
+                </>
+              ) : (
+                <>
+                  <p className="font-mono tabular-nums text-2xl font-bold text-ink-muted mt-1">$0/mo</p>
+                  <p className="text-xs text-ink-muted mt-0.5">
+                    No calendars synced yet — connect iCal on a rental to start ($
+                    {FIELD_LIMITS.strMonthlyFeePerProperty}/property/mo)
+                  </p>
+                </>
+              )}
             </div>
           </>
         ) : (
@@ -393,6 +405,50 @@ export function LedgerView({
         />
       )}
 
+      {/* Residential Plan Selector */}
+      {isResidentialHost && (
+        <div className="glass-panel rounded-3xl p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div className="space-y-1">
+            <p className="text-sm font-bold text-ink">
+              Residential pricing — works even when you bring your own cleaner
+            </p>
+            <p className="text-xs text-ink-secondary leading-relaxed max-w-2xl">
+              Pay ${FIELD_LIMITS.residentialPerJobFee} per completed clean ($0/mo) or switch to the $
+              {FIELD_LIMITS.residentialHomePassMonthly}/mo Home Pass for unlimited $0-fee bookings.
+            </p>
+          </div>
+
+          <div
+            role="group"
+            aria-label="Residential billing plan"
+            className="inline-flex items-center gap-1 p-1 bg-surface-muted/80 backdrop-blur-md border border-line-soft rounded-full shrink-0 self-start md:self-auto"
+          >
+            <button
+              type="button"
+              onClick={() => setResidentialPlan('per_clean')}
+              className={`px-3 py-2 min-h-10 text-xs font-semibold rounded-full transition-all whitespace-nowrap cursor-pointer ${
+                residentialPlan === 'per_clean'
+                  ? 'bg-surface-solid text-ink shadow-xs'
+                  : 'text-ink-secondary hover:text-ink'
+              }`}
+            >
+              Pay per clean ($6)
+            </button>
+            <button
+              type="button"
+              onClick={() => setResidentialPlan('home_pass')}
+              className={`px-3 py-2 min-h-10 text-xs font-semibold rounded-full transition-all whitespace-nowrap cursor-pointer ${
+                residentialPlan === 'home_pass'
+                  ? 'bg-surface-solid text-ink shadow-xs'
+                  : 'text-ink-secondary hover:text-ink'
+              }`}
+            >
+              Home Pass ($9/mo)
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Ledger Table */}
       <div className="glass-panel rounded-3xl overflow-hidden">
         <div className="px-6 py-4 border-b border-line-soft flex flex-wrap items-center justify-between gap-2">
@@ -441,7 +497,7 @@ export function LedgerView({
             <p className="text-xs text-ink-muted">
               {settledJobs.length > 0
                 ? 'Clear the city or month selection above to view your full payment history.'
-                : 'Finished jobs appear here with their payment status.'}
+                : 'Once a clean is checked out as Finished and paid, it appears here automatically.'}
             </p>
             {settledJobs.length > 0 && (
               <div className="pt-1">
@@ -460,7 +516,7 @@ export function LedgerView({
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="payment-table w-full text-left border-collapse">
+            <table className="w-full text-left border-collapse">
               <thead>
                 <tr className="border-b border-line bg-surface-subtle text-xs font-semibold text-ink-muted">
                   <th className="py-3 px-6">Date</th>
@@ -470,7 +526,7 @@ export function LedgerView({
                   <th className="py-3 px-4">
                     {activeView === 'cleaner' ? 'Scope' : 'Solo cleaner'}
                   </th>
-                  <th className="py-3 px-4">Payment</th>
+                  <th className="py-3 px-4">Status</th>
                   <th className="py-3 px-4 text-right">Base clean</th>
                   {activeView === 'cleaner' && (
                     <th className="py-3 px-4 text-right">Fee ({FIELD_LIMITS.flatCleanerFeePct}%)</th>
@@ -493,7 +549,12 @@ export function LedgerView({
                         <p className="font-semibold text-ink">{j.propertyName}</p>
                         <p className="text-xs text-ink-muted">
                           {j.town}
-                          <span className="ledger-source"> · {j.source === 'airbnb_ical' ? 'Airbnb sync' : 'Manual'}</span>
+                          {!isResidentialHost && (
+                            <>
+                              {' · '}
+                              {j.source === 'airbnb_ical' ? 'Airbnb sync' : 'Manual'}
+                            </>
+                          )}
                         </p>
                       </td>
                       <td className="py-3.5 px-4 text-xs text-ink-secondary whitespace-nowrap">
@@ -504,12 +565,12 @@ export function LedgerView({
                       <td className="py-3.5 px-4 text-xs whitespace-nowrap">
                         <span
                           className={
-                            isSettled(j)
+                            j.status === 'paid'
                               ? 'text-success font-semibold'
                               : 'text-warning font-semibold'
                           }
                         >
-                          {JOB_PAYMENT_STATUS_LABELS[getEffectiveJobPaymentStatus(j)]}
+                          {j.status === 'paid' ? 'Paid' : 'Awaiting release'}
                         </span>
                       </td>
                       <td className="py-3.5 px-4 text-right font-mono tabular-nums text-ink">

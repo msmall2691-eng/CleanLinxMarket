@@ -14,6 +14,14 @@ import marenPortrait from '../assets/images/cleaner_maren_portrait_1796825715236
 import devonPortrait from '../assets/images/cleaner_devon_portrait_1796825715229.jpg';
 import sofiaPortrait from '../assets/images/cleaner_sofia_portrait_1796825715311.jpg';
 import turnoverBedroom from '../assets/images/turnover_coastal_bedroom_1796825715997.jpg';
+import heroCoastalLuxury from '../assets/images/hero_cleanlinx_coastal_1797897970433.jpg';
+import macroMarbleDetail from '../assets/images/macro_sanitized_marble_1797897970573.jpg';
+import editorialBedroom from '../assets/images/editorial_turnover_bedroom_1797897970335.jpg';
+import editorialBath from '../assets/images/editorial_architectural_bath_1797897970286.jpg';
+import heroCoastalBanner from '../assets/images/hero_coastal_maine_banner_1798650907302.jpg';
+import clairePortrait from '../assets/images/cleaner_claire_portrait_1798650908557.jpg';
+import marcusPortrait from '../assets/images/cleaner_marcus_portrait_1798650908620.jpg';
+import hannahPortrait from '../assets/images/cleaner_hannah_portrait_1798650910357.jpg';
 
 /** A photo with a small and a large WebP version, so phones download the small one. */
 export interface ResponsivePhoto {
@@ -37,6 +45,14 @@ export const PHOTOS = {
   roomMudroom: photo(mudroom800, mudroom1200),
 } as const;
 
+export const EDITORIAL_MEDIA = {
+  heroCoastalLuxury,
+  heroCoastalBanner,
+  macroMarbleDetail,
+  editorialBedroom,
+  editorialBath,
+} as const;
+
 export const ASSETS = {
   heroCottage: heroCottage1200,
   coastalLighthouse: lighthouse1200,
@@ -44,6 +60,9 @@ export const ASSETS = {
   marenPortrait,
   devonPortrait,
   sofiaPortrait,
+  clairePortrait,
+  marcusPortrait,
+  hannahPortrait,
   turnoverBedroom,
   roomKitchen: kitchen1200,
   roomBathroom: bathroom1200,

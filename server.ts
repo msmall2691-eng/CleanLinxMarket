@@ -1,5 +1,3 @@
-import { jobLink } from './server/jobLinks.ts';
-import {zipMarket} from './server/zipMarket.ts';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -32,9 +30,7 @@ import {
   verifySchedulerOidcToken,
   type VerifiedOidcCaller,
 } from './server/firebaseAdmin.ts';
-import { listActiveSchedule, listAdminFollowUps, updateAdminFollowUps } from './server/adminFollowUps.ts';
 import { AdminBookingAdapter, AdminExpirationAdapter } from './server/adminAdapters.ts';
-import { profileRef, updateWorkflow } from './server/ownerWorkflow.ts';
 import type { Firestore } from 'firebase-admin/firestore';
 import {
   addJobPhotosOnBackend,
@@ -52,7 +48,6 @@ import {
   migrateUserAccountRole,
   releaseJobPaymentOnBackend,
   savePropertyBackupCleanersOnBackend,
-  matchOpenJob,
   sendCustomerOfferOnBackend,
   submitCleanerReviewOnBackend,
   submitJobBidOnBackend,
@@ -99,7 +94,7 @@ import {
 } from './server/icalSyncService.ts';
 import { startBackgroundSweeps } from './server/backgroundSweeps.ts';
 import { getPublicStats } from './server/publicStatsService.ts';
-import { publicActivity, getPublicNearby, NEARBY_RADIUS_MILES, type NearbyKind } from './server/publicNearbyService.ts';
+import { getPublicNearby, NEARBY_RADIUS_MILES, type NearbyKind } from './server/publicNearbyService.ts';
 import {
   lookup as lookupTownCoords,
   search as searchTowns,
@@ -107,6 +102,10 @@ import {
   TOWN_QUERY_MIN_LENGTH,
   TOWN_SEARCH_MAX_RESULTS,
 } from './server/townDirectory.ts';
+import {
+  answerServiceQuestion,
+  ServiceAssistantError,
+} from './server/serviceAssistant.ts';
 import { setTownCoordsResolver } from './src/lib/bookingEligibility.ts';
 import {
   assertCleanerPayoutReady,
@@ -115,11 +114,9 @@ import {
 import {
   assertAuthorizedAdmin,
   getAdminDashboardOverview,
-  getAdminJobCounts,
   getPlatformReadinessStatus,
   isAuthorizedAdmin,
   listAdminPaymentDisputes,
-  listAdminUsers,
   listAdminVerificationQueue,
   setAdminUserSuspension,
   submitAdminVerificationDecision,
@@ -361,6 +358,10 @@ export function createLinxApp(options: CreateLinxAppOptions = {}) {
     maxRequests: 30,
     windowMs,
   });
+  const assistantIpLimiter = new SlidingWindowRateLimiter({
+    maxRequests: 15,
+    windowMs,
+  });
 
   function enforceRateLimit(
     limiter: SlidingWindowRateLimiter,
@@ -457,27 +458,6 @@ export function createLinxApp(options: CreateLinxAppOptions = {}) {
   });
 
   // Public home page numbers: real counts only, each hidden until it is big enough.
-  app.get('/api/public/activity', async (req,res)=>{
-    if (!enforceRateLimit(validateIpLimiter, `ip:${getClientIp(req)}`,res,'ip')) return;
-    try {
-      res.set('Cache-Control','public, max-age=30');
-      res.json(await publicActivity(getAdminFirestore()));
-    } catch {res.status(503).json({error:'Activity unavailable'});}
-  });
-
-  app.get('/api/public/market/:zip', async (req,res)=>{
-    if (!enforceRateLimit(validateIpLimiter, `ip:${getClientIp(req)}`,res,'ip')) return;
-    const zip=paramValue(req,'zip');
-    if(!/^\d{5}$/.test(zip)){res.sendStatus(400);return;}
-    try {
-      const db=getAdminFirestore();
-      const area=await zipMarket(db,zip);
-      const activity=await publicActivity(db,area.town).catch(()=>null);
-      res.set('Cache-Control','public, max-age=120');
-      res.json({...area,count:area.hourly ? area.count : 0,open:activity?.count??null,capped:activity?.capped});
-    } catch {res.status(503).json({error:'Local data unavailable'});}
-  });
-
   app.get('/api/public/stats', async (req: Request, res: Response) => {
     if (!enforceRateLimit(validateIpLimiter, `ip:${getClientIp(req)}`, res, 'ip')) return;
     res.set('Cache-Control', 'public, max-age=300');
@@ -517,6 +497,30 @@ export function createLinxApp(options: CreateLinxAppOptions = {}) {
       res.status(200).json(await getPublicNearby(getAdminFirestore(), town, kind, today));
     } catch {
       res.status(200).json({ town, known: false, radiusMiles: NEARBY_RADIUS_MILES, kind, items: [], unavailable: true });
+    }
+  });
+
+  // Public Gemini-powered concierge: answers service coverage and cleaning scope questions.
+  app.post('/api/public/assistant', async (req: Request, res: Response) => {
+    if (!enforceRateLimit(assistantIpLimiter, `ip:${getClientIp(req)}`, res, 'ip')) return;
+    const rawQuestion =
+      typeof (req.body as { question?: unknown })?.question === 'string'
+        ? (req.body as { question: string }).question
+        : '';
+    try {
+      const result = await answerServiceQuestion(rawQuestion);
+      res.setHeader('Cache-Control', 'no-store');
+      res.status(200).json(result);
+    } catch (err: unknown) {
+      if (err instanceof ServiceAssistantError) {
+        res.status(err.statusCode).json({ code: err.code, error: err.message });
+        return;
+      }
+      console.error('[LINX Assistant] Unexpected error:', err);
+      res.status(500).json({
+        code: 'ASSISTANT_ERROR',
+        error: 'Unable to answer that question right now. Please try again shortly.',
+      });
     }
   });
 
@@ -757,14 +761,6 @@ export function createLinxApp(options: CreateLinxAppOptions = {}) {
       }
       const payload = req.body as ScheduleRecurringOccurrenceRequestPayload;
       const result = await scheduleRecurringOccurrence(payload, idToken, getBookingAdapter());
-      if (result.status === 'open') {
-        queueNearbyCleanerAlerts(getAdminFirestore, result.jobId, new Date().toISOString().slice(0, 10));
-      } else {
-        queueCleanerWorkAlert(getAdminFirestore, {
-          jobId: result.jobId,
-          kind: result.status === 'hired' ? 'instant_booking' : 'direct_request',
-        });
-      }
       res.status(201).json(result);
     } catch (err: unknown) {
       handleBookingError(err, res, 'Unable to schedule next recurring occurrence right now.');
@@ -790,27 +786,6 @@ export function createLinxApp(options: CreateLinxAppOptions = {}) {
   // -------------------------------------------------------------------------
   // Marketplace Jobs, Bids, Offers, Execution, Photos, Payment & Reviews
   // -------------------------------------------------------------------------
-  app.all('/api/owner-workflow', async (req, res) => {
-    res.set('Cache-Control', 'private, no-store');
-    if (!enforceRateLimit(mutateIpLimiter, 'workflow:'+getClientIp(req), res, 'ip')) return;
-    try {
-      const adapter = getMarketplaceAdapter();
-      const {uid} = await adapter.verifyIdToken(extractBearerToken(req));
-      const account = await adapter.getUserAccount(uid);
-      if (!account || account.accountSuspended || !['customer','host'].includes(account.role)) {
-        res.sendStatus(403); return;
-      }
-      const db = getAdminFirestore();
-      if (req.method === 'GET') {
-        res.json((await profileRef(db, uid).get()).data() || {});
-      } else if (req.method === 'POST' && await updateWorkflow(db, uid, req.body || {})) {
-        res.json({ok:true});
-      } else res.sendStatus(400);
-    } catch (err) {
-      handleBookingError(err, res, 'Unable to access saved settings.');
-    }
-  });
-
   app.post('/api/jobs', async (req: Request, res: Response) => {
     if (!enforceRateLimit(mutateIpLimiter, `ip:${getClientIp(req)}`, res, 'ip')) return;
     try {
@@ -824,7 +799,7 @@ export function createLinxApp(options: CreateLinxAppOptions = {}) {
         getMarketplaceAdapter()
       );
       if (result.bookingType === 'direct_request') {
-        // Direct assignments use email alongside the in-app request.
+        // The job's invited cleaner gets a text/email, not just an in-app note.
         queueCleanerWorkAlert(getAdminFirestore, {
           jobId: result.jobId,
           kind: 'direct_request',
@@ -907,40 +882,6 @@ export function createLinxApp(options: CreateLinxAppOptions = {}) {
       res.status(200).json({ ok: true, status: 'withdrawn' });
     } catch (err: unknown) {
       handleBookingError(err, res, 'Unable to withdraw application.');
-    }
-  });
-
-  app.get('/api/market/:zip', async (req, res) => {
-    if (!enforceRateLimit(mutateIpLimiter, `market:${getClientIp(req)}`, res, 'ip')) return;
-    try {
-      await getBookingAdapter().verifyIdToken(extractBearerToken(req));
-      res.json(await zipMarket(getAdminFirestore(), paramValue(req, 'zip')));
-    } catch (err) {
-      handleBookingError(err, res, 'Market data unavailable.');
-    }
-  });
-
-  app.post('/api/jobs/:jobId/match', async (req, res) => {
-    if (!enforceRateLimit(mutateIpLimiter, `ip:${getClientIp(req)}`, res, 'ip')) return;
-    try {
-      const jobId = paramValue(req, 'jobId'),
-        cleanerId = String(req.body?.cleanerId || '');
-      const result = await matchOpenJob(
-        getAdminFirestore(),
-        getMarketplaceAdapter(),
-        extractBearerToken(req),
-        jobId,
-        cleanerId,
-      );
-      queueCleanerWorkAlert(getAdminFirestore, {
-        jobId,
-        cleanerId,
-        kind: 'direct_request',
-        ...result,
-      });
-      res.json(result);
-    } catch (err) {
-      handleBookingError(err, res, 'Could not send the request.');
     }
   });
 
@@ -1096,7 +1037,7 @@ export function createLinxApp(options: CreateLinxAppOptions = {}) {
             event: nextStatus,
             subject: labels[nextStatus].subject,
             smsBody: labels[nextStatus].body,
-            emailBody: labels[nextStatus].body + '\n\nView your cleaning job: ' + jobLink('host', jobId),
+            emailBody: labels[nextStatus].body,
           });
         } catch {
           // Never fail status transitions on notification provider error
@@ -1644,92 +1585,16 @@ export function createLinxApp(options: CreateLinxAppOptions = {}) {
     }
   });
 
-  // Invalidation only. Job details still require a fresh, authorized overview request.
-  app.get('/api/admin/job-events', async (req: Request, res: Response) => {
-    if (!enforceRateLimit(validateIpLimiter, `ip:${getClientIp(req)}`, res, 'ip')) return;
-    try {
-      const identity = await getBookingAdapter().verifyIdToken(extractBearerToken(req));
-      assertAuthorizedAdmin(identity);
-      if (res.destroyed) return;
-      const unsubscribe = getAdminFirestore().collection('jobs').orderBy('updatedAt', 'desc').limit(1)
-        .onSnapshot(() => {
-          if (!res.destroyed && !res.writableEnded) res.write('data: refresh\n\n');
-        }, () => res.end());
-      const heartbeat = setInterval(() => res.write(': ping\n\n'), 20000);
-      const expiry = setTimeout(() => res.end(), 240000);
-      res.once('close', () => {
-        clearInterval(heartbeat);
-        clearTimeout(expiry);
-        unsubscribe();
-      });
-      res.set({
-        'Content-Type': 'text/event-stream',
-        'Cache-Control': 'no-store, no-transform',
-        'X-Accel-Buffering': 'no',
-      });
-      res.flushHeaders();
-    } catch (err: unknown) {
-      handleBookingError(err, res, 'Unable to follow job updates.');
-    }
-  });
-
   app.get('/api/admin/overview', async (req: Request, res: Response) => {
     if (!enforceRateLimit(validateIpLimiter, `ip:${getClientIp(req)}`, res, 'ip')) return;
     try {
       const idToken = extractBearerToken(req);
       const identity = await getBookingAdapter().verifyIdToken(idToken);
       assertAuthorizedAdmin(identity);
-      if (req.query.counts === 'jobs') {
-        const db = getAdminFirestore();
-        const [counts, schedule] = await Promise.all([
-          getAdminJobCounts(db),
-          req.query.schedule === '1' ? listActiveSchedule(db, identity) : undefined,
-        ]);
-        res.set('Cache-Control', 'no-store').json({ ...counts, schedule });
-        return;
-      }
       const overview = await getAdminDashboardOverview(getAdminFirestore());
       res.status(200).json(overview);
     } catch (err: unknown) {
       handleBookingError(err, res, 'Unable to load admin overview.');
-    }
-  });
-
-  app.get('/api/admin/follow-ups', async (req: Request, res: Response) => {
-    if (!enforceRateLimit(validateIpLimiter, `ip:${getClientIp(req)}`, res, 'ip')) return;
-    try {
-      const identity = await getBookingAdapter().verifyIdToken(extractBearerToken(req));
-      assertAuthorizedAdmin(identity);
-      res.set('Cache-Control', 'no-store').json(await listAdminFollowUps(getAdminFirestore(), identity));
-    } catch (err: unknown) {
-      handleBookingError(err, res, 'Unable to load staff reminders.');
-    }
-  });
-
-  app.post('/api/admin/follow-ups', async (req: Request, res: Response) => {
-    if (!enforceRateLimit(mutateIpLimiter, `ip:${getClientIp(req)}`, res, 'ip')) return;
-    try {
-      const token = extractBearerToken(req);
-      if (!enforceRateLimit(mutateUserLimiter, `tok:${hashTokenKey(token)}`, res, 'user')) return;
-      const identity = await getBookingAdapter().verifyIdToken(token);
-      assertAuthorizedAdmin(identity);
-      const changed = await updateAdminFollowUps(getAdminFirestore(), identity, req.body);
-      res.set('Cache-Control', 'no-store').json({ changed });
-    } catch (err: unknown) {
-      handleBookingError(err, res, 'Unable to save staff reminders.');
-    }
-  });
-
-  app.get('/api/admin/users', async (req: Request, res: Response) => {
-    if (!enforceRateLimit(validateIpLimiter, `ip:${getClientIp(req)}`, res, 'ip')) return;
-    try {
-      const idToken = extractBearerToken(req);
-      const identity = await getBookingAdapter().verifyIdToken(idToken);
-      assertAuthorizedAdmin(identity);
-      const directory = await listAdminUsers(getAdminFirestore());
-      res.status(200).json(directory);
-    } catch (err: unknown) {
-      handleBookingError(err, res, 'Unable to load user directory.');
     }
   });
 

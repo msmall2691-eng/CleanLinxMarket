@@ -69,7 +69,7 @@ export function StreetViewPreview({ address }: { address: string }) {
         onError={() => setFailed(true)}
         className="w-full aspect-[2/1] object-cover rounded-2xl border border-line-soft bg-surface-muted"
       />
-      <figcaption className="text-caption text-ink-muted">Street View from Google. It may not be current.</figcaption>
+      <figcaption className="text-[11px] text-ink-muted">Street View from Google. It may not be current.</figcaption>
     </figure>
   );
 }

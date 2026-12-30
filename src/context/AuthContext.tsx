@@ -168,14 +168,47 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         account.activeView = migrated.activeView;
       }
 
-      // A sign-in hint must never overwrite a returning owner's saved workspace.
+      // Never overwrite an existing user's role or activeView from frontend options.
+      // Only non-role preferences (displayName / hostType for customers) may be updated.
+      const patch: AccountSettingsPatch = {};
+      if (options?.signup && !isNewUser) {
+        if (
+          options.signup.displayName &&
+          options.signup.displayName.trim() &&
+          options.signup.displayName.trim() !== account.displayName
+        ) {
+          patch.displayName = options.signup.displayName.trim();
+          account.displayName = options.signup.displayName.trim();
+        }
+        if (
+          isCustomerAccountRole(account.role) &&
+          options.signup.hostType !== account.hostType
+        ) {
+          patch.hostType = options.signup.hostType;
+          account.hostType = options.signup.hostType;
+        }
+      } else if (
+        options?.preferredHostType &&
+        isCustomerAccountRole(account.role) &&
+        options.preferredHostType !== account.hostType
+      ) {
+        patch.hostType = options.preferredHostType;
+        account.hostType = options.preferredHostType;
+      }
+
       setUserAccount({ ...account });
 
       // Only cleaner-type accounts have a cleaner profile; skip the two reads for hosts.
       // A brand-new cleaner has none yet, so skip the lookup there too and create it below.
       const mayHaveProfile =
         !isCustomerAccountRole(account.role) && !(isNewUser && account.role === 'cleaner');
-      let profile = mayHaveProfile ? await getOwnCleanerProfile(firebaseUser.uid) : null;
+      const [, loadedProfile] = await Promise.all([
+        Object.keys(patch).length > 0
+          ? updateUserPreferences(firebaseUser.uid, patch)
+          : Promise.resolve(),
+        mayHaveProfile ? getOwnCleanerProfile(firebaseUser.uid) : Promise.resolve(null),
+      ]);
+      let profile = loadedProfile;
 
       // Automatically initialize a starter cleaner profile ONLY for new Cleaner accounts
       if (!profile && isNewUser && account.role === 'cleaner') {
@@ -370,6 +403,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       // Fallback to redirect for browsers that block popups or third-party cookies
       if (
         code === 'auth/popup-blocked' ||
+        code === 'auth/popup-closed-by-user' ||
         code === 'auth/unauthorized-domain' ||
         code === 'auth/internal-error'
       ) {
@@ -428,6 +462,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         : '';
       if (
         code === 'auth/popup-blocked' ||
+        code === 'auth/popup-closed-by-user' ||
         code === 'auth/unauthorized-domain' ||
         code === 'auth/internal-error'
       ) {
@@ -568,8 +603,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const setHostType = async (hostType: HostType) => {
     if (!user || !isCustomerAccountRole(userAccount?.role)) return;
+    setUserAccount((prev) => (prev ? { ...prev, hostType } : prev));
     await updateUserPreferences(user.uid, { hostType });
-    setUserAccount(prev => prev?.uid === user.uid ? { ...prev, hostType } : prev);
   };
 
   const updateAccountSettings = async (patch: AccountSettingsPatch) => {
@@ -583,8 +618,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       safePatch.weeklyReminderDay = patch.weeklyReminderDay;
     }
     if (Object.keys(safePatch).length === 0) return;
+    setUserAccount((prev) => (prev ? { ...prev, ...safePatch } : prev));
     await updateUserPreferences(user.uid, safePatch);
-    setUserAccount(prev => prev?.uid === user.uid ? { ...prev, ...safePatch } : prev);
   };
 
   const refreshCleanerProfile = async () => {

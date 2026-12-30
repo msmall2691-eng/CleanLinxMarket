@@ -23,50 +23,6 @@ function trackingDeclined(): boolean {
   );
 }
 
-export type FunnelRoute =
-  | 'home'
-  | 'hosts'
-  | 'cleaners'
-  | 'pricing'
-  | 'host_workspace'
-  | 'cleaner_workspace';
-
-let lastTrackedRoute: string | null = null;
-
-function mapPathnameToRoute(pathname: string): FunnelRoute | null {
-  const clean = pathname.toLowerCase().replace(/\/+$/, '') || '/';
-  if (clean === '/') return 'home';
-  if (clean === '/hosts') return 'hosts';
-  if (clean === '/cleaners') return 'cleaners';
-  if (clean === '/pricing') return 'pricing';
-  if (clean === '/host' || clean.startsWith('/host/')) return 'host_workspace';
-  if (clean === '/cleaner' || clean.startsWith('/cleaner/')) return 'cleaner_workspace';
-  return null;
-}
-
-export function trackPageView(pathname: string): void {
-  try {
-    if (typeof window === 'undefined' || trackingDeclined()) return;
-    const route = mapPathnameToRoute(pathname);
-    if (!route || route === lastTrackedRoute) return;
-    lastTrackedRoute = route;
-    const body = JSON.stringify({ event: 'page_view', route });
-    if (typeof navigator.sendBeacon === 'function') {
-      const sent = navigator.sendBeacon(ENDPOINT, new Blob([body], { type: 'application/json' }));
-      if (sent) return;
-    }
-    void fetch(ENDPOINT, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body,
-      keepalive: true,
-      credentials: 'same-origin',
-    }).catch(() => undefined);
-  } catch {
-    // Counting must never get in the way of the page
-  }
-}
-
 export function trackFunnel(event: FunnelEventName, path?: FunnelPath | null): void {
   try {
     if (typeof window === 'undefined' || trackingDeclined()) return;

@@ -65,7 +65,6 @@ export interface QuickAskJob {
 }
 
 export interface QuickAskContext {
-  hostType?: 'str_host' | 'residential';
   role: QuickAskRole;
   /** Today's date as YYYY-MM-DD in the person's own time zone. */
   today: string;
@@ -472,8 +471,8 @@ export function quickAskStarters(ctx: QuickAskContext): QuickAskSuggestion[] {
     return [
       {
         id: 'starter:post',
-        title: firstProp ? `Post a ${ctx.hostType === 'residential' ? 'clean' : 'turnover'} at ${firstProp.name}` : 'Post a clean',
-        detail: firstProp && ctx.hostType !== 'residential' ? 'Try “turnover at ' + firstProp.name + ' saturday”' : 'Try “deep clean tomorrow”',
+        title: firstProp ? `Post a turnover at ${firstProp.name}` : 'Post a clean',
+        detail: firstProp ? 'Try “turnover at ' + firstProp.name + ' saturday”' : 'Try “deep clean tomorrow”',
         action: { type: 'post_job', propertyId: firstProp?.id },
         score: 0,
       },
@@ -627,7 +626,7 @@ function matchHost(
     ? 'deep'
     : hasAny(tokens, K.moveOut) || hasPhrase(normalized, ['move out'])
       ? 'move_out'
-      : ctx.hostType !== 'residential' && hasAny(tokens, K.turnover)
+      : hasAny(tokens, K.turnover)
         ? 'turnover'
         : undefined;
   const wantsMessage = hasAny(tokens, K.message);
@@ -780,13 +779,13 @@ function matchHost(
     add({
       id: 'tab:properties',
       title: 'Properties and calendar',
-      detail: ctx.hostType === 'residential' ? 'Saved addresses and upcoming cleanings' : 'Turnovers, auto-schedule and calendar sync',
+      detail: 'Turnovers, auto-schedule and calendar sync',
       action: { type: 'host_tab', tab: 'properties' },
       score: day ? 80 : 90,
     });
   }
 
-  if (ctx.hostType !== 'residential' && (wantsSync || wantsCalendar)) {
+  if (wantsSync || wantsCalendar) {
     add({
       id: 'sync',
       title: 'Sync Airbnb / VRBO calendar',

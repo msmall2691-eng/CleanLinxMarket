@@ -1,15 +1,11 @@
 import { useState } from 'react';
-import { ArrowRight, ChevronDown, X } from 'lucide-react';
-import { cleanerFeedback } from '../../lib/setupFeedback';
-import { cleanerPreviewTown, rememberCleanerTown } from '../../lib/cleanerPreview';
 import { OnboardingProgress } from './OnboardingProgress';
 import { SetupHeader } from './SetupHeader';
 import { saveCleanerSetup } from '../../services/linxFirestore';
-import { TownInput, isValidTownValue, formatTownValue } from '../TownInput';
+import { TownInput, isValidTownValue } from '../TownInput';
 
 interface CleanerSetupScreenProps {
   uid?: string;
-  initialProfile?: { homeTown: string; serviceTowns: string[]; hourlyGuide: number } | null;
   displayName: string;
   photoUrl: string;
   existsAlready: boolean;
@@ -18,52 +14,45 @@ interface CleanerSetupScreenProps {
 }
 
 export function CleanerSetupScreen({
-  initialProfile,
   displayName,
   photoUrl,
   existsAlready,
   onDone,
   onSignOut,
 }: CleanerSetupScreenProps) {
-  const [suggestion] = useState(() => initialProfile?.homeTown ? '' : cleanerPreviewTown());
-  const [homeTown, setHomeTown] = useState(initialProfile?.homeTown || suggestion);
-  const [serviceTowns, setServiceTowns] = useState<string[]>(
-    () => initialProfile?.serviceTowns?.filter((t) => t !== initialProfile.homeTown) || [],
-  );
+  const [showWelcome, setShowWelcome] = useState(true);
+  const [homeTown, setHomeTown] = useState('');
+  const [serviceTowns, setServiceTowns] = useState<string[]>([]);
   const [serviceTownDraft, setServiceTownDraft] = useState('');
-  const [hourlyRate, setHourlyRate] = useState<number>(initialProfile?.hourlyGuide || 0);
+  const [hourlyRate, setHourlyRate] = useState<number>(35);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const draft = serviceTownDraft.trim();
-  const towns = [...new Set(
-    [homeTown, ...serviceTowns, draft].filter((t) => t.trim()).map(formatTownValue),
-  )];
-  const hint = cleanerFeedback(
-    isValidTownValue(homeTown),
-    !draft || isValidTownValue(draft),
-    towns.length,
-    hourlyRate,
-  );
-  const progress = hint ? (isValidTownValue(homeTown) || hourlyRate >= 15 ? 0.5 : 0) : 1;
+  const toggleServiceTown = (town: string) => {
+    setServiceTowns((prev) =>
+      prev.includes(town) ? prev.filter((t) => t !== town) : [...prev, town]
+    );
+  };
+
+  const canSubmit = isValidTownValue(homeTown) && serviceTowns.length >= 1 && hourlyRate > 0;
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (hint || saving) return;
+    if (!canSubmit) return;
     setSaving(true);
     setError(null);
     try {
-      // A setup edit must leave any saved bio, hours and booking mode intact.
+      // Only the fields on this screen are saved, so an existing profile keeps its
+      // bio, references, hours, experience, certifications and booking mode.
       await saveCleanerSetup({
         existsAlready,
         displayName,
         photoUrl,
-        homeTown: formatTownValue(homeTown),
-        serviceTowns: towns,
+        homeTown: homeTown.trim(),
+        serviceTowns,
         hourlyGuide: hourlyRate,
         marketplaceActive: true,
       });
-      rememberCleanerTown(null);
       onDone();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not save profile. Please try again.');
@@ -72,95 +61,148 @@ export function CleanerSetupScreen({
     }
   };
 
-  return (
-    <div className="join-page" data-path="cleaner">
-      <SetupHeader onSignOut={onSignOut} />
-      <main className="join-area">
-        <div className="join-sheet">
-          <OnboardingProgress persona="cleaner" current={2} stepProgress={progress} />
-          <h1>Where do you clean?</h1>
-          <p className="text-sm text-ink-secondary mt-2">
-            Set your area and rate to browse jobs. Next: ID check and payouts, then you can claim jobs.
+  if (showWelcome) {
+    return (
+      <div className="min-h-screen bg-canvas text-ink">
+        <SetupHeader onSignOut={onSignOut} />
+        <div className="max-w-lg mx-auto px-4 py-8 sm:py-12 text-center">
+          <div className="mb-6">
+            <OnboardingProgress persona="cleaner" current={1} />
+          </div>
+          <h1 className="font-display text-3xl sm:text-4xl font-bold tracking-tight text-ink mb-3">
+            Welcome, {displayName.split(' ')[0]}!
+          </h1>
+          <p className="text-base text-ink-secondary mb-8 max-w-sm mx-auto">
+            Let's set up your profile so hosts can find you. Takes about 2 minutes.
           </p>
-          <form onSubmit={handleSave}>
-            <div>
-              <label htmlFor="cleaner-setup-home-town">Home town and state</label>
-              <TownInput
-                id="cleaner-setup-home-town"
-                required
-                value={homeTown}
-                onChange={setHomeTown}
-                placeholder="Portland, ME"
-              />
-              {suggestion && homeTown === suggestion && (
-                <p className="text-xs text-ink-secondary mt-1.5">From your search. You can change it here.</p>
-              )}
-            </div>
-            <div>
-              <label htmlFor="setup-hourly-rate">Hourly rate ($)</label>
-              <input
-                id="setup-hourly-rate"
-                type="number"
-                inputMode="numeric"
-                required
-                min={15}
-                max={300}
-                value={hourlyRate || ''}
-                onChange={(e) => setHourlyRate(Number(e.target.value))}
-                placeholder="Enter your rate"
-              />
-            </div>
-            <details className="join-more">
-              <summary className="flex justify-between items-center gap-2 text-sm font-semibold">
-                <span>Other towns you serve {towns.length > 1 ? '(' + (towns.length - 1) + ')' : '(optional)'}</span>
-                <ChevronDown className="size-4 text-ink-secondary" aria-hidden="true" />
-              </summary>
-              <p className="text-sm text-ink-secondary mt-2 mb-2.5">
-                Your home town is included. Select another town or type it and press Enter.
-              </p>
+          <div className="soft-card rounded-3xl p-6 text-left space-y-4 mb-8">
+            <h3 className="text-sm font-semibold text-ink-secondary uppercase tracking-wider">What's next</h3>
+            <ol className="space-y-3 text-sm text-ink">
+              <li className="flex items-start gap-3">
+                <span className="shrink-0 w-6 h-6 rounded-full bg-cta/10 text-cta text-xs font-bold flex items-center justify-center">1</span>
+                <span>Add your home town, service area, and rate</span>
+              </li>
+              <li className="flex items-start gap-3">
+                <span className="shrink-0 w-6 h-6 rounded-full bg-surface-muted text-ink-muted text-xs font-bold flex items-center justify-center">2</span>
+                <span>Verify your ID (keeps everyone safe)</span>
+              </li>
+              <li className="flex items-start gap-3">
+                <span className="shrink-0 w-6 h-6 rounded-full bg-surface-muted text-ink-muted text-xs font-bold flex items-center justify-center">3</span>
+                <span>Set up payouts and start claiming jobs</span>
+              </li>
+            </ol>
+          </div>
+          <button
+            type="button"
+            onClick={() => setShowWelcome(false)}
+            className="w-full max-w-xs py-3 rounded-full bg-cta hover:bg-cta-hover text-cta-ink font-semibold text-sm shadow-sm active:scale-[0.98] transition-all cursor-pointer"
+          >
+            Let's go
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-screen bg-canvas text-ink">
+      <SetupHeader onSignOut={onSignOut} />
+      <div className="max-w-lg mx-auto px-4 py-8 sm:py-12">
+        <div className="mb-8">
+          <OnboardingProgress persona="cleaner" current={2} />
+        </div>
+        <h2 className="font-display text-2xl font-bold tracking-tight text-ink mb-2">Set up your cleaner profile</h2>
+        <p className="text-sm text-ink-secondary mb-6">
+          Add where you work and your rate. Next: ID check and payouts, then you can claim jobs.
+        </p>
+
+        <form onSubmit={handleSave} className="soft-card rounded-3xl p-6 space-y-5">
+          <div>
+            <label htmlFor="cleaner-setup-home-town" className="block text-xs font-semibold text-ink-secondary mb-1">Home town *</label>
+            <TownInput
+              id="cleaner-setup-home-town"
+              required
+              value={homeTown}
+              onChange={setHomeTown}
+            />
+          </div>
+
+          <div>
+            <label htmlFor="cleaner-setup-service-town" className="block text-xs font-semibold text-ink-secondary mb-1">
+              Service towns * (add at least 1)
+            </label>
+            <div className="border border-line-strong rounded-xl p-3 bg-surface-solid/90 space-y-1">
               <TownInput
                 id="cleaner-setup-service-town"
-                aria-label="Add a service town"
                 value={serviceTownDraft}
                 onChange={setServiceTownDraft}
                 onPick={(town) => {
-                  if (town === formatTownValue(homeTown)) return;
                   setServiceTowns((prev) => (prev.includes(town) ? prev : [...prev, town]));
                 }}
-                placeholder="Biddeford, ME"
+                placeholder="Add a town, like Biddeford, ME"
+                inputClassName="w-full px-2 py-1.5 text-base sm:text-sm bg-transparent border-none text-ink placeholder:text-ink-muted"
               />
               {serviceTowns.length > 0 && (
                 <div className="flex flex-wrap gap-1.5 mt-2">
                   {serviceTowns.map((t) => (
-                    <button
-                      type="button"
+                    <span
                       key={t}
-                      onClick={() => setServiceTowns((prev) => prev.filter((item) => item !== t))}
-                      aria-label={`Remove ${t}`}
-                      className="inline-flex items-center gap-1.5 min-h-9 px-2.5 rounded-lg bg-accent-soft text-ink text-xs font-medium hover:bg-danger-soft"
+                      className="inline-flex items-center gap-0.5 pl-3 pr-0.5 py-0.5 rounded-full bg-cta/10 text-cta text-xs font-medium"
                     >
-                      {t} <X className="size-3.5 shrink-0" aria-hidden="true" />
-                    </button>
+                      {t}
+                      <button
+                        type="button"
+                        onClick={() => toggleServiceTown(t)}
+                        aria-label={`Remove ${t}`}
+                        className="inline-flex items-center justify-center w-8 h-8 rounded-full text-base leading-none hover:text-danger hover:bg-danger-soft transition-colors cursor-pointer"
+                      >
+                        <span aria-hidden="true">&times;</span>
+                      </button>
+                    </span>
                   ))}
                 </div>
               )}
-            </details>
-            {error && <p role="alert" className="text-sm text-danger">{error}</p>}
-            <p id="setup-hint" role="status" className="text-sm text-ink-secondary">
-              {saving ? 'Saving…' : hint}
-            </p>
-            <button
-              aria-describedby="setup-hint"
-              type="submit"
-              disabled={saving || !!hint}
-              className="join-next"
-            >
-              {saving ? 'Saving…' : 'Save & browse jobs'}
-              {!saving && <ArrowRight className="size-4" aria-hidden="true" />}
-            </button>
-          </form>
-        </div>
-      </main>
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold text-ink-secondary mb-1">
+              Hourly rate * ($/hr)
+            </label>
+            <input
+              type="number"
+              required
+              min={15}
+              max={300}
+              value={hourlyRate || ''}
+              onChange={(e) => {
+                const v = Number(e.target.value);
+                setHourlyRate(v);
+              }}
+              placeholder="35"
+              className={`w-full px-3.5 py-2.5 text-base sm:text-sm bg-surface-solid/90 border rounded-xl text-ink ${
+                hourlyRate > 0 && hourlyRate < 15 ? 'border-danger' : 'border-line-strong'
+              }`}
+            />
+            {hourlyRate > 0 && hourlyRate < 15 && (
+              <p className="text-xs text-danger mt-1">Minimum rate is $15/hr.</p>
+            )}
+            <p className="text-xs text-ink-muted mt-1">Most New England cleaners charge $30–$50/hr. You can change this anytime.</p>
+          </div>
+
+          {error && (
+            <p role="alert" className="text-sm text-danger bg-danger-soft border border-danger-line rounded-xl px-4 py-2">{error}</p>
+          )}
+
+          <button
+            type="submit"
+            disabled={saving || !canSubmit}
+            className="w-full py-3 rounded-full bg-cta hover:bg-cta-hover text-cta-ink font-semibold text-sm shadow-sm active:scale-[0.98] transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed disabled:active:scale-100"
+          >
+            {saving ? 'Saving...' : 'Save & continue'}
+          </button>
+        </form>
+      </div>
     </div>
   );
 }

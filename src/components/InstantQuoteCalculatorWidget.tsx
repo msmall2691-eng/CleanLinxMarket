@@ -76,7 +76,7 @@ export function InstantQuoteCalculatorWidget({
   expanded,
   onToggleExpanded,
   title = 'Instant Cleaning Cost Estimator',
-  subtitle = 'Instant market rate, cost benchmarks, and cleaning duration for hosts based on property square footage and bed/bath counts.',
+  subtitle = 'Instant market rate, cost benchmarks, and solo turnover duration for hosts based on property square footage and bed/bath counts.',
 }: InstantQuoteWidgetProps) {
   const isStr = hostType === 'str_host';
 
@@ -461,7 +461,7 @@ export function InstantQuoteCalculatorWidget({
                   { key: 'deep' as const, label: 'Deep Clean', hint: 'Baseboards & Grout' },
                   { key: 'move_out' as const, label: 'Move-Out', hint: 'Empty Home Reset' },
                   { key: 'commercial' as const, label: 'Commercial', hint: 'Office / Studio' },
-                ].filter(type => isStr || type.key !== 'turnover').map((type) => {
+                ].map((type) => {
                   const active = cleanType === type.key;
                   return (
                     <button
@@ -486,11 +486,11 @@ export function InstantQuoteCalculatorWidget({
             <div className="pt-2 border-t border-line space-y-2">
               <span className="inline-flex items-center gap-1.5 font-display text-xs font-bold text-ink">
                 <span className="font-mono text-xs font-medium text-accent">05</span>
-                Cleaning add-ons
+                Turnaround &amp; linens add-ons
               </span>
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                {isStr && cleanType === 'turnover' && <label className="flex items-center gap-2 px-3 py-2 text-xs font-medium text-ink bg-surface-solid border border-line rounded-xl cursor-pointer hover:border-line-strong transition-colors">
+                <label className="flex items-center gap-2 px-3 py-2 text-xs font-medium text-ink bg-surface-solid border border-line rounded-xl cursor-pointer hover:border-line-strong transition-colors">
                   <input
                     type="checkbox"
                     checked={sameDayFlip}
@@ -501,7 +501,7 @@ export function InstantQuoteCalculatorWidget({
                     <p className="font-semibold text-xs leading-none">Same-Day Flip</p>
                     <p className="text-xs text-ink-muted mt-0.5">+$25 rush bonus</p>
                   </div>
-                </label>}
+                </label>
 
                 <label className="flex items-center gap-2 px-3 py-2 text-xs font-medium text-ink bg-surface-solid border border-line rounded-xl cursor-pointer hover:border-line-strong transition-colors">
                   <input
@@ -678,7 +678,7 @@ export function InstantQuoteCalculatorWidget({
                 )}
               </div>
 
-              <p className="text-caption text-ink-muted/70 leading-snug">
+              <p className="text-[11px] text-ink-muted/70 leading-snug">
                 Estimates are based on regional averages and may not reflect your final price. Actual cost depends on property condition, cleaner availability, and service details.
               </p>
             </div>

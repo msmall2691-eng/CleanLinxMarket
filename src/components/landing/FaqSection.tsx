@@ -21,20 +21,20 @@ export const FAQ_GROUPS: FaqGroup[] = [
     title: 'Fees',
     items: [
       {
-        q: 'What does CleanLinx cost if I need a cleaner?',
-        a: `A subscription is optional. Each booking has a flat $${FIELD_LIMITS.residentialPerJobFee} CleanLinx fee, whatever the size of the clean. If you book often, the $${FIELD_LIMITS.residentialHomePassMonthly}/month Home Pass brings that fee to $0.`,
+        q: 'What does LINX cost if I need a cleaner?',
+        a: `There's no subscription. Each booking has a flat $${FIELD_LIMITS.residentialPerJobFee} LINX fee, whatever the size of the clean. If you book often, the $${FIELD_LIMITS.residentialHomePassMonthly}/month Home Pass brings that fee to $0.`,
       },
       {
         q: 'What do short-term rental hosts pay?',
-        a: `For manual bookings, pay $${FIELD_LIMITS.residentialPerJobFee} per job. Automatic calendar sync costs $${FIELD_LIMITS.strMonthlyFeePerProperty} a month per rental property and waives the booking fee. You still pay your cleaner for each turnover.`,
+        a: `$${FIELD_LIMITS.strMonthlyFeePerProperty} a month for each rental property, with no LINX booking fee on top. You pay your cleaner's price for each turnover.`,
       },
       {
         q: 'What do cleaners pay?',
-        a: `Nothing to join, and no subscription or lead fees. CleanLinx keeps ${FIELD_LIMITS.flatCleanerFeePct}% of each paid job, so you keep ${cleanerKeepPct}%.`,
+        a: `Nothing to join, and no subscription or lead fees. LINX keeps ${FIELD_LIMITS.flatCleanerFeePct}% of each paid job, so you keep ${cleanerKeepPct}%.`,
       },
       {
         q: 'Do tips have a fee?',
-        a: 'No. Tips go through Stripe to your cleaner with a $0 CleanLinx fee, so the cleaner gets all of it.',
+        a: 'No. Tips go through Stripe to your cleaner with a $0 LINX fee, so the cleaner gets all of it.',
       },
     ],
   },
@@ -47,11 +47,11 @@ export const FAQ_GROUPS: FaqGroup[] = [
       },
       {
         q: 'How do cleaners get paid?',
-        a: `Connect a Stripe account from your CleanLinx profile. When a customer pays, your share (the job price minus the ${FIELD_LIMITS.flatCleanerFeePct}% fee) goes straight to your Stripe account, and Stripe sends it to your bank on your account's payout schedule.`,
+        a: `Connect a Stripe account from your LINX profile. When a customer pays, your share (the job price minus the ${FIELD_LIMITS.flatCleanerFeePct}% fee) goes straight to your Stripe account, and Stripe sends it to your bank on your account's payout schedule.`,
       },
       {
         q: "What if a cleaner hasn't set up payouts yet?",
-        a: "The customer can't pay for that job until the cleaner finishes Stripe payout setup, so a cleaner's pay never gets stuck on CleanLinx.",
+        a: "The customer can't pay for that job until the cleaner finishes Stripe payout setup, so a cleaner's pay never gets stuck on LINX.",
       },
     ],
   },
@@ -60,7 +60,7 @@ export const FAQ_GROUPS: FaqGroup[] = [
     items: [
       {
         q: 'How are cleaners checked?',
-        a: "Every cleaner uploads a photo of a government ID, and the CleanLinx team reviews it. A cleaner can't apply to or accept jobs until their ID is approved.",
+        a: "Every cleaner uploads a photo of a government ID, and the LINX team reviews it. A cleaner can't apply to or accept jobs until their ID is approved.",
       },
       {
         q: 'What about background checks and insurance?',
@@ -71,8 +71,8 @@ export const FAQ_GROUPS: FaqGroup[] = [
         a: 'Only you and the cleaner you hire. The cleaner can see them only once they are hired for that job.',
       },
       {
-        q: 'Where does CleanLinx work?',
-        a: 'Use the town search to see local listings. If your area is still growing, try a nearby town.',
+        q: 'Where does LINX work?',
+        a: 'In any US town. Type your town under Look near you to see open jobs or cleaners within 25 miles.',
       },
     ],
   },
@@ -124,11 +124,14 @@ export function FaqSection() {
     >
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: faqJsonLd() }} />
       <div className="text-center max-w-2xl mx-auto">
+        <p className="text-xs font-medium text-ink-muted">
+          Questions · Policies &amp; payouts
+        </p>
         <h2
           id="faq-heading"
-          className="linx-hero-title mt-3 text-3xl sm:text-4xl leading-tight font-semibold text-ink"
+          className="linx-hero-title mt-2 text-3xl sm:text-4xl leading-tight font-semibold text-ink"
         >
-          Frequently asked questions
+          Fees, payouts and safety, answered.
         </h2>
       </div>
 

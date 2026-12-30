@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { AnimatedCounter } from './AnimatedCounter';
 
 interface PublicStats {
   turnoversDone: number | null;
@@ -34,14 +35,14 @@ export function LiveNumbersRow() {
   if (items.length === 0) return null;
 
   return (
-    <section aria-label="LINX in numbers" className="max-w-[1120px] mx-auto px-6 pb-6">
-      <ul className="flex flex-wrap items-center justify-center gap-x-8 gap-y-2 rounded-full border border-line-soft bg-surface-solid/60 px-5 py-2.5 text-sm text-ink-secondary">
-        {items.map((item) => (
-          <li key={item.label} className="inline-flex items-baseline gap-1.5">
-            <span className="font-display text-base font-semibold text-ink tabular-nums">
-              {item.value.toLocaleString('en-US')}
+    <section aria-label="LINX in numbers" className="max-w-[1216px] mx-auto px-5 sm:px-6 py-4">
+      <ul className="flex flex-wrap items-center justify-start gap-x-8 gap-y-2 border-b border-line-soft pb-4 text-sm text-ink-secondary">
+        {items.map((item, i) => (
+          <li key={item.label} className="inline-flex items-baseline gap-2">
+            <span className="font-display text-lg font-semibold text-ink tabular-nums">
+              <AnimatedCounter value={item.value} delay={i * 0.1} duration={1.15} />
             </span>
-            {item.label}
+            <span>{item.label}</span>
           </li>
         ))}
       </ul>

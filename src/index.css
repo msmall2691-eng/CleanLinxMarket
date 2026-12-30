@@ -1,20 +1,7 @@
 @import "tailwindcss";
-@import "./styles/cleanlinx.css";
-
-@font-face {
-  font-family: "Inter";
-  src: url("/fonts/inter-latin-wght-normal.woff2") format("woff2");
-  font-weight: 100 900;
-  font-display: swap;
-}
-
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
-  --text-hero: clamp(2.4rem, 3.8vw, 3.15rem);
-  --text-section: clamp(1.45rem, 2.4vw, 1.85rem);
-  --text-caption: 0.75rem;
-  --text-micro: 0.6875rem;
   --font-display: var(--linx-font-display);
   --font-sans: var(--linx-font-sans);
   --font-mono: var(--linx-font-mono);
@@ -42,54 +29,54 @@
   --color-glass: var(--linx-glass);
 }
 
-/* One variable family across the public site, forms and data tables. */
+/* Typography – two fonts only: Urbanist (headings) + Plus Jakarta Sans (body) */
 :root {
-  --linx-font-display: "Inter", ui-sans-serif, system-ui, sans-serif;
-  --linx-font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
-  --linx-font-mono: "Inter", ui-sans-serif, system-ui, sans-serif;
-  --linx-display-tracking: -0.035em;
-  --linx-hero-tracking: -0.05em;
-  --linx-wordmark-tracking: -0.045em;
+  --linx-font-display: "Urbanist", ui-sans-serif, system-ui, sans-serif;
+  --linx-font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --linx-font-mono: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --linx-display-tracking: -0.02em;
+  --linx-hero-tracking: -0.03em;
+  --linx-wordmark-tracking: -0.015em;
   font-variant-numeric: tabular-nums;
 }
 
-/* Default: CleanLinx Coastal Marketplace (crisp #f9fbfe canvas, pure white cards, royal #235bf0 blue) */
+/* Default: Coastal Marketplace (crisp cool white, nautical navy ink, vibrant cobalt accent) */
 :root,
 [data-theme="coastal-snow"] {
-  --linx-canvas: #f9fbfe;
-  --linx-surface: #ffffff;
-  --linx-surface-solid: #ffffff;
-  --linx-surface-subtle: #f4f7fb;
-  --linx-surface-muted: #eff3f9;
-  --linx-ink: #101f3a;
-  --linx-ink-secondary: #293951;
+  --linx-canvas: #F9FBFE;
+  --linx-surface: rgba(255, 255, 255, 0.88);
+  --linx-surface-solid: #FFFFFF;
+  --linx-surface-subtle: #F2F6FC;
+  --linx-surface-muted: #EAF0F8;
+  --linx-ink: #101F3A;
+  --linx-ink-secondary: #3C4D68;
   --linx-ink-muted: #596980;
-  --linx-line: #e0e6ee;
-  --linx-line-strong: #ccd6e5;
-  --linx-line-soft: #e8edf3;
-  --linx-accent: #235bf0;
-  --linx-accent-2: #235bf0;
-  --linx-accent-hover: #1649d3;
-  --linx-accent-soft: #edf3ff;
-  --linx-accent-line: #b8cffd;
+  --linx-line: #E0E6EE;
+  --linx-line-strong: #C5D2E3;
+  --linx-line-soft: #EBF0F6;
+  --linx-accent: #235BF0;
+  --linx-accent-2: #235BF0;
+  --linx-accent-hover: #1649D3;
+  --linx-accent-soft: #EDF3FF;
+  --linx-accent-line: #C3D6FE;
   --linx-accent-ring: rgba(35, 91, 240, 0.22);
-  --linx-cta: #235bf0;
-  --linx-cta-hover: #1649d3;
-  --linx-cta-ink: #ffffff;
-  --linx-cta-shadow: 0 6px 18px -6px rgba(35, 91, 240, 0.38);
-  --linx-focal: #ffffff;
-  --linx-focal-border: #d9e1eb;
-  --linx-focal-glow: rgba(35, 91, 240, 0.14);
-  --linx-glass: rgba(255, 255, 255, 0.92);
+  --linx-cta: #235BF0;
+  --linx-cta-hover: #1649D3;
+  --linx-cta-ink: #FFFFFF;
+  --linx-cta-shadow: 0 8px 20px -8px rgba(35, 91, 240, 0.42);
+  --linx-focal: #FFFFFF;
+  --linx-focal-border: var(--linx-accent-line);
+  --linx-focal-glow: rgba(35, 91, 240, 0.16);
+  --linx-glass: rgba(249, 251, 254, 0.86);
   --linx-glass-highlight: rgba(255, 255, 255, 0.96);
-  --linx-ambient-a: rgba(196, 230, 255, 0.45);
-  --linx-ambient-b: rgba(199, 236, 255, 0.32);
-  --linx-warm: #087a61;
-  --linx-warm-line: #92e2c8;
-  --linx-warm-soft: #e3fff3;
-  --linx-warm-ink: #096852;
-  --linx-card-shadow: 0 3px 10px rgba(35, 58, 92, 0.036), 0 1px 3px rgba(34, 52, 78, 0.02);
-  --linx-glow-shadow: 0 7px 24px rgba(36, 67, 106, 0.08), 0 2px 4px rgba(30, 53, 81, 0.04);
+  --linx-ambient-a: rgba(196, 230, 255, 0.36);
+  --linx-ambient-b: rgba(35, 91, 240, 0.08);
+  --linx-warm: #087A61;
+  --linx-warm-line: #34D399;
+  --linx-warm-soft: #E3F8EF;
+  --linx-warm-ink: #07664B;
+  --linx-card-shadow: 0 3px 10px rgba(35, 58, 92, 0.045), 0 1px 3px rgba(34, 52, 78, 0.03);
+  --linx-glow-shadow: 0 0 0 1px var(--linx-accent-line), 0 12px 30px -12px var(--linx-accent-ring);
 }
 
 /* Harbor Mist (Cerulean Atlantic Glass) */
@@ -1195,102 +1182,3 @@
 @media (prefers-reduced-motion: reduce) {
   .linx-float { animation: none; }
 }
-
-/* Shared blue and teal surfaces across entry, setup and account workspaces. */
-.min-h-screen.bg-canvas, .landing-glass, .min-h-dvh.bg-canvas {
-  background-image: radial-gradient(ellipse 65% 38rem at 93% 5rem, rgb(20 184 166 / .13), transparent),
-                    radial-gradient(ellipse 75% 40rem at 5% 0, rgb(37 99 235 / .12), transparent);
-  background-repeat: no-repeat;
-}
-.glass-panel, .soft-card, .landing-glass .soft-card {
-  background-color: color-mix(in srgb,var(--linx-surface-solid) 92%,transparent);
-  box-shadow: inset 0 1px rgb(255 255 255 / .14), 0 12px 36px -28px rgb(15 52 87 / .30);
-}
-header.sticky.bg-glass, .landing-header {
-  background-color: color-mix(in srgb,var(--linx-surface-solid) 78%,transparent);
-  backdrop-filter: blur(22px);
-}
-.post-glass {
-  color-scheme: dark;
-  background: radial-gradient(ellipse at top right,#12576d,transparent 68%),#0d203b;
-  box-shadow: inset 0 1px 1px rgb(255 255 255 / .28),0 24px 72px -38px #0b5877;
-}
-.post-glass input[type=date] { appearance:none; min-height:3rem; }
-.post-glass input::placeholder {color:#bfdbfe}
-.pulse-ring {
-  width:1.6rem;height:1.6rem;flex:none;border-radius:50%;
-  mask:radial-gradient(circle,transparent 46%,black 50%);
-}
-@keyframes market-scroll {to{transform:translateX(-50%)}}
-@keyframes linx-confirm {from{opacity:.7;transform:translateY(3px)}to{opacity:1;transform:none}}
-@media(prefers-reduced-motion:no-preference){
-  .pulse-track {animation: market-scroll 38s linear infinite}
-  .pulse-track:hover {animation-play-state:paused!important}
-  button:is(.bg-cta,.bg-teal-200):enabled:hover {box-shadow:0 0 0 4px rgb(45 212 191 / .17),0 5px 22px -12px #009ca0}
-  button:is(.bg-cta,.bg-teal-200), .post-glass button {transition:background-color .2s,box-shadow .2s,color .2s}
-  [role=status]:not(:empty){animation:linx-confirm .28s ease-out}
-}
-@media(prefers-reduced-motion:reduce){
-  .pulse-track{width:100%;white-space:normal}
-  .pulse-track span{display:block}
-  .pulse-track [aria-hidden]{display:none}
-}
-
-.market-scene {
-  min-height: 14rem;
-  background: #0d293e;
-}
-.market-scene::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  background: linear-gradient(175deg, transparent 0%, rgb(3 26 45 / .16) 18%, rgb(3 26 45 / .82) 57%, #062034 100%);
-}
-@media (min-width: 64rem) {
-  .market-scene {min-height: 29rem;}
-}
-@media (prefers-reduced-motion: no-preference) {
-  .market-choices button {transition: transform .2s ease, box-shadow .2s ease;}
-  .market-choices button:active {transform: scale(.985);}
-  .progress-fill {transition:width .24s ease-out;}
-}
-@media (hover:hover) and (prefers-reduced-motion:no-preference) {
-  .market-choices button:hover {transform:translateY(-2px);}
-}
-
-/* Animate only the tint, never the photograph, scroll surface or backdrop blur. */
-@keyframes linx-drift {
-  from {transform:translate3d(-4%,-3%,0) scale(1.1);opacity:.53}
-  to {transform:translate3d(4%,3%,0) scale(1.1);opacity:.88}
-}
-@keyframes linx-enter {from {opacity:0;translate:0 5px}}
-@keyframes linx-attention {50% {box-shadow:0 0 0 4px var(--linx-accent-soft)}}
-@media (prefers-reduced-motion:no-preference) {
-  :root:not(:has(.workspace[data-motion=false])) :where(button,input,textarea,select,summary,a,[role=switch]) {
-    transition-property:background-color,color,box-shadow,border-color,transform,opacity;
-    transition-duration:200ms;transition-timing-function:cubic-bezier(.2,.7,.2,1);
-  }
-  :is(.linx-stage,.workspace[data-motion=true])::after {
-    content:"";pointer-events:none;inset:0;position:absolute;z-index:-1;
-    background:radial-gradient(ellipse at 14% 23%,#208cff40,transparent 52%),
-      radial-gradient(ellipse at 85% 65%,#29ecd13b,transparent 50%),
-      radial-gradient(ellipse at 40% 94%,#5469df29,transparent 48%);
-    animation:linx-drift 18s ease-in-out infinite alternate;
-  }
-  .workspace[data-motion=true]::after {position:fixed}
-  .linx-stage {overflow:clip}
-  .workspace[data-motion=true] {transition:grid-template-columns .2s cubic-bezier(.2,.7,.2,1)}
-  .workspace[data-motion=true] :is(.ws-columns,.ws-lead,.ws-post,.ws-week,td,th,.overview-action,.rail-list button) {
-    transition:padding .2s ease,background-color .2s ease,transform .2s ease;
-  }
-  .workspace[data-motion=true] :is(.ws-table [role=listitem],.ws-lead,.ws-appointment,tbody tr,dialog[open]),
-  :root:not(:has(.workspace[data-motion=false])) :is(.identity-panel,.join-page form,[role=dialog][aria-modal=true]:not(.identity-overlay)) {
-    animation:linx-enter .2s cubic-bezier(.2,.7,.2,1);
-  }
-  .workspace[data-motion=true] .ws-priority {animation:linx-attention 1.6s ease-in-out 2}
-}
-@media (prefers-reduced-motion:reduce) {
-  *,*::before,*::after {animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:0s!important;scroll-behavior:auto!important}
-}
-.workspace[data-motion=false] :is(button,select,input,dialog,.ws-success,.visit-ping) {animation:none;transition:none}

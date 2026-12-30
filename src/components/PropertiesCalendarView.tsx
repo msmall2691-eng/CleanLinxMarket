@@ -1,43 +1,54 @@
-import './OwnerForms.css';
-import { PropertyEditor } from './PropertyEditor';
-import { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
   Calculator,
   Calendar,
   Check,
   Clock,
+  DollarSign,
   Home,
-  Search,
+  KeyRound,
   Plus,
   RefreshCw,
   SlidersHorizontal,
   Trash2,
+  Zap,
 } from 'lucide-react';
 import {
   createJobWithAccess,
+  createProperty,
   deleteHostProperty,
   updatePropertyDefaultCleaner,
+  updatePropertyDefaultPrice,
+  updatePropertyIcal,
 } from '../services/linxFirestore';
 import {
+  CLEAN_TYPE_LABELS,
+  FIELD_LIMITS,
   PROPERTY_TYPE_LABELS,
   URGENCY_LABELS,
   type CleanType,
   type CleanerProfile,
   type HostType,
   type JobUrgency,
+  type ParsedTurnoverEvent,
   type Property,
+  type PropertyType,
 } from '../types/linx';
 import {
   formatReadableDate,
+  parseAirbnbIcs,
   todayIsoDate,
 } from '../lib/ical';
 import {
+  calculateInstantQuote,
   calculatePropertyPricing,
   calculateTurnoverWindow,
+  suggestPropertyRateUsd,
 } from '../lib/turnoverPricing';
 import type { GoogleCalendarSyncRule } from '../lib/googleCalendar';
 import type { PostJobInput } from './PostJobModal';
+import { TownInput, isValidTownValue, TOWN_INPUT_HINT } from './TownInput';
 import { InstantQuoteCalculatorWidget } from './InstantQuoteCalculatorWidget';
 import { BackupCleanersControl } from './BackupCleanersControl';
 
@@ -78,12 +89,23 @@ interface PropertiesCalendarViewProps {
     urgency?: JobUrgency;
     notes?: string;
   }) => void;
-  onOpenIcalSyncModal: (prop?: Property) => void;
+  onOpenIcalSyncModal?: (prop?: Property) => void;
   onOpenGoogleCalendarModal?: (prop?: Property) => void;
   onRunGoogleSyncNow?: () => void;
 }
 
 type CheckinTimingMode = 'same_day' | 'next_day' | 'custom' | 'none';
+
+// Same 75% threshold as PostJobModal so hosts hear it once at setup, not only when posting.
+function LowRateWarning({ price, suggested }: { price: number; suggested: number }) {
+  if (!(price > 0) || !(suggested > 0) || price >= suggested * 0.75) return null;
+  return (
+    <p className="mt-1.5 text-xs text-warning font-medium flex items-center gap-1">
+      <AlertTriangle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+      Below the estimated market rate of ${suggested}. Low rates get fewer applicants.
+    </p>
+  );
+}
 
 export function PropertiesCalendarView({
   hostId,
@@ -109,10 +131,27 @@ export function PropertiesCalendarView({
   const isStr = hostType === 'str_host';
 
   const [showCostEstimator, setShowCostEstimator] = useState(false);
-  const [editor, setEditor] = useState<Property | 'new' | null>(null);
-  const [search, setSearch] = useState('');
-  const [settingsId, setSettingsId] = useState<string | null>(null);
-  const [busyId, setBusyId] = useState<string | null>(null);
+  const [showAddForm, setShowAddForm] = useState(false);
+  const [name, setName] = useState('');
+  const [town, setTown] = useState(isStr ? 'Kennebunkport, ME' : 'Boston, MA');
+  const [streetAddress, setStreetAddress] = useState('');
+  const [gateCode, setGateCode] = useState('');
+  const [accessNotes, setAccessNotes] = useState('');
+  const [beds, setBeds] = useState('3');
+  const [baths, setBaths] = useState('2');
+  const [sqft, setSqft] = useState('1650');
+  const [propertyType, setPropertyType] = useState<PropertyType>(
+    isStr ? 'airbnb_str' : 'residential'
+  );
+  const [defaultPrice, setDefaultPrice] = useState(isStr ? '210' : '225');
+  const [icalUrl, setIcalUrl] = useState('');
+  const [savingProp, setSavingProp] = useState(false);
+
+  const [activeSyncPropId, setActiveSyncPropId] = useState<string | null>(null);
+  const [syncIcalUrl, setSyncIcalUrl] = useState('');
+  const [rawIcsInput, setRawIcsInput] = useState('');
+  const [parsedEvents, setParsedEvents] = useState<ParsedTurnoverEvent[]>([]);
+  const [syncingJobs, setSyncingJobs] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
 
   // Auto-Schedule Turnover state (per-property expandable calculator)
@@ -126,18 +165,27 @@ export function PropertiesCalendarView({
   const [flipBonusUsd, setFlipBonusUsd] = useState<string>('25');
   const [schedulingTurnover, setSchedulingTurnover] = useState(false);
 
-  const query = search.trim().toLowerCase();
-  const visibleProperties = properties.filter(prop => !query || [prop.name, prop.town, prop.streetAddress, PROPERTY_TYPE_LABELS[prop.propertyType]]
-    .some(value => value?.toLowerCase().includes(query)));
+  // Property Pricing Breakdown & Rate Editor state
+  const [pricingPropId, setPricingPropId] = useState<string | null>(null);
+  const [editingPriceValue, setEditingPriceValue] = useState<string>('');
+  const [savingPriceId, setSavingPriceId] = useState<string | null>(null);
+
+  useEffect(() => {
+    setPropertyType(isStr ? 'airbnb_str' : 'residential');
+    setActiveSyncPropId(null);
+  }, [isStr]);
+
+  const visibleProperties = properties;
+  const hasStrProperty = properties.some((p) => p.propertyType === 'airbnb_str') || isStr;
 
   useEffect(() => {
     if (!initialAutoSchedulePropId) return;
     const target =
-      properties.find(p => p.id === initialAutoSchedulePropId && p.propertyType === 'airbnb_str');
+      visibleProperties.find((p) => p.id === initialAutoSchedulePropId) || visibleProperties[0];
     if (target) {
-      setSearch('');
       setAutoSchedulePropId(target.id);
-      setSettingsId(null);
+      setPricingPropId(null);
+      setActiveSyncPropId(null);
       setCheckoutDate(todayIsoDate(1));
       setCheckoutTime('10:00');
       setCheckinMode('same_day');
@@ -147,17 +195,11 @@ export function PropertiesCalendarView({
       setFlipBonusUsd('25');
     }
     onConsumeInitialAutoSchedule?.();
-  }, [initialAutoSchedulePropId, onConsumeInitialAutoSchedule, properties]);
-
-  useEffect(() => {
-    if (autoSchedulePropId) {
-      document.getElementById('linx-property-' + autoSchedulePropId)?.scrollIntoView({ block: 'nearest' });
-    }
-  }, [autoSchedulePropId]);
+  }, [initialAutoSchedulePropId, onConsumeInitialAutoSchedule, visibleProperties]);
 
   const activeAutoProp = useMemo(
-    () => properties.find((p) => p.id === autoSchedulePropId) || null,
-    [autoSchedulePropId, properties]
+    () => visibleProperties.find((p) => p.id === autoSchedulePropId) || null,
+    [autoSchedulePropId, visibleProperties]
   );
 
   const effectiveNextCheckinDate = useMemo(() => {
@@ -220,7 +262,8 @@ export function PropertiesCalendarView({
       return;
     }
     setAutoSchedulePropId(prop.id);
-    setSettingsId(null);
+    setActiveSyncPropId(null);
+    setPricingPropId(null);
     setCheckoutDate(todayIsoDate(1));
     setCheckoutTime('10:00');
     setCheckinMode(prop.propertyType === 'airbnb_str' ? 'same_day' : 'none');
@@ -283,11 +326,12 @@ export function PropertiesCalendarView({
         urgency: liveTurnoverCalc.recommendedUrgency,
         postedPrice: liveTurnoverPricing.postedPrice,
         allowBids: true,
-        source: 'manual',
+        source: prop.propertyType === 'airbnb_str' ? 'airbnb_ical' : 'manual',
         guestCheckoutNote: liveTurnoverCalc.guestCheckoutNote,
         notes:
+          prop.accessNotes ||
           `Auto-scheduled ${liveTurnoverCalc.estimatedLabel} est. clean (${prop.beds} bd / ${prop.baths} ba).`,
-        invitedCleanerId: '',
+        invitedCleanerId: prop.defaultCleanerId || '',
         streetAddress: prop.streetAddress,
         gateCode: prop.gateCode,
         accessNotes: prop.accessNotes,
@@ -306,225 +350,769 @@ export function PropertiesCalendarView({
         `Scheduled ${prop.name} on ${formatReadableDate(checkoutDate)} (${liveTurnoverCalc.timeWindow}) for $${liveTurnoverPricing.postedPrice}.`
       );
       onJobsCreated(createdJobId);
-    } catch (error) {
-      setNotice(error instanceof Error ? error.message : 'Could not schedule this turnover. Please try again.');
     } finally {
       setSchedulingTurnover(false);
     }
   };
 
-  const validWindow = !!liveTurnoverCalc && checkoutDate >= todayIsoDate() && !!checkoutTime &&
-    (checkinMode === 'none' || (!!nextCheckinTime && !!effectiveNextCheckinDate && effectiveNextCheckinDate >= checkoutDate)) &&
-    liveTurnoverCalc.availableMinutes >= 60 &&
-    (checkinMode !== 'same_day' || (Number(flipBonusUsd) >= 0 && Number(flipBonusUsd) <= 500));
+  const openPricingForProp = (prop: Property) => {
+    if (pricingPropId === prop.id) {
+      setPricingPropId(null);
+      return;
+    }
+    setPricingPropId(prop.id);
+    setEditingPriceValue(String(prop.defaultPrice));
+    setAutoSchedulePropId(null);
+    setActiveSyncPropId(null);
+    setNotice(null);
+  };
 
-  const changeProperty = async (prop: Property, task: () => Promise<void>, message: string) => {
-    setBusyId(prop.id);
+  const handleSavePropertyPrice = async (prop: Property, nextPriceNum?: number) => {
+    const raw = nextPriceNum ?? Number(editingPriceValue);
+    const clamped = Math.max(30, Math.min(5000, Math.round(Number.isFinite(raw) ? raw : prop.defaultPrice)));
+    setSavingPriceId(prop.id);
     setNotice(null);
     try {
-      await task();
+      await updatePropertyDefaultPrice(prop.id, clamped);
+      setEditingPriceValue(String(clamped));
       await onRefresh();
-      setNotice(message);
-    } catch (error) {
-      setNotice(error instanceof Error ? error.message : 'Changes could not be saved. Please try again.');
+      setNotice(`Saved ${prop.name} base rate at $${clamped}. Cleaner nets $${Math.round(clamped * 0.9)} (90%).`);
     } finally {
-      setBusyId(null);
+      setSavingPriceId(null);
     }
   };
 
+  const handleAddProperty = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!name.trim() || !streetAddress.trim()) return;
+    if (!isValidTownValue(town)) {
+      setNotice(TOWN_INPUT_HINT);
+      return;
+    }
+    setSavingProp(true);
+    setNotice(null);
+    try {
+      const payload = {
+        name,
+        town,
+        streetAddress,
+        gateCode,
+        accessNotes,
+        beds: Number(beds) || 2,
+        baths: Number(baths) || 1,
+        sqft: Number(sqft) || 1200,
+        propertyType,
+        icalUrl: isStr ? icalUrl : '',
+        defaultPrice: Number(defaultPrice) || 185,
+      };
+      await createProperty(hostId, payload);
+      setName('');
+      setStreetAddress('');
+      setGateCode('');
+      setAccessNotes('');
+      setIcalUrl('');
+      setShowAddForm(false);
+      await onRefresh();
+      setNotice(
+        isStr
+          ? 'Rental saved. Street address and keypad code remain locked until you hire a solo cleaner.'
+          : 'Home profile saved. Your street address and garage/entry code stay private until a cleaner is hired.'
+      );
+    } finally {
+      setSavingProp(false);
+    }
+  };
+
+  const openSyncPanel = (prop: Property) => {
+    setActiveSyncPropId(prop.id);
+    setAutoSchedulePropId(null);
+    setPricingPropId(null);
+    setSyncIcalUrl(prop.icalUrl || '');
+    setRawIcsInput('');
+    setParsedEvents([]);
+    setNotice(null);
+  };
+
+  const handleParseIcs = () => {
+    setParsedEvents(parseAirbnbIcs(rawIcsInput));
+  };
+
+  const handleCreateTurnoversFromCalendar = async (prop: Property) => {
+    if (parsedEvents.length === 0) return;
+    setSyncingJobs(true);
+    setNotice(null);
+    try {
+      const toCreate = parsedEvents.slice(0, 3);
+      await updatePropertyIcal(prop.id, syncIcalUrl, true);
+      for (const evt of toCreate) {
+        await createJobWithAccess(hostId, hostName, {
+          propertyId: prop.id,
+          propertyName: prop.name,
+          town: prop.town,
+          beds: prop.beds,
+          baths: prop.baths,
+          sqft: prop.sqft,
+          cleanType: 'turnover',
+          scheduledDate: evt.checkoutDate,
+          timeWindow: evt.timeWindow,
+          urgency: evt.sameDayFlip ? 'same_day' : 'standard',
+          postedPrice: prop.defaultPrice,
+          allowBids: true,
+          source: 'airbnb_ical',
+          guestCheckoutNote: evt.note,
+          notes: `Auto-created from Airbnb calendar (${evt.summary}). Strip beds, reset kitchen & baths.`,
+          invitedCleanerId: prop.defaultCleanerId || '',
+          streetAddress: prop.streetAddress,
+          gateCode: prop.gateCode,
+          accessNotes: prop.accessNotes,
+        });
+      }
+      await onRefresh();
+      setActiveSyncPropId(null);
+      setNotice(
+        `Synced ${toCreate.length} upcoming turnover jobs for ${prop.name}. Opening Turnovers now.`
+      );
+      onJobsCreated();
+    } finally {
+      setSyncingJobs(false);
+    }
+  };
+
+  const handleAssignDefaultCleaner = async (prop: Property, cleanerId: string) => {
+    const cleaner = cleaners.find((c) => c.uid === cleanerId);
+    await updatePropertyDefaultCleaner(prop.id, cleanerId, cleaner?.displayName || '');
+    await onRefresh();
+  };
+
+  const handleDeleteProp = async (propId: string) => {
+    await deleteHostProperty(propId);
+    await onRefresh();
+  };
+
+  const addFormCleanType: CleanType =
+    propertyType === 'airbnb_str'
+      ? 'turnover'
+      : propertyType === 'commercial'
+        ? 'commercial'
+        : 'standard';
+
+  const addFormSuggestedRate = suggestPropertyRateUsd(
+    Number(beds) || 2,
+    Number(baths) || 1,
+    Number(sqft) || 1200,
+    addFormCleanType
+  );
+
+  const addFormQuote = useMemo(() => {
+    return calculateInstantQuote({
+      beds: Number(beds) || 2,
+      baths: Number(baths) || 1,
+      sqft: Number(sqft) || 1200,
+      cleanType: addFormCleanType,
+    });
+  }, [beds, baths, sqft, addFormCleanType]);
+
   return (
-    <div className="owner-fields space-y-4">
-      <div className="flex items-center justify-between gap-3">
-        <h1 className="font-display text-2xl font-semibold text-ink">Properties</h1>
-        <button type="button" className="owner-button primary" onClick={() => { setEditor('new'); setNotice(null); }}>
-          <Plus className="size-4" aria-hidden="true" /> Add property
-        </button>
-      </div>
-      {editor && (
-        <PropertyEditor
-          hostId={hostId}
-          initial={editor === 'new' ? null : editor}
-          defaultType={isStr ? 'airbnb_str' : 'residential'}
-          properties={properties}
-          onClose={() => setEditor(null)}
-          onSave={async (property, post) => {
-            setEditor(null);
-            setSearch('');
-            setSettingsId(null);
-            setNotice(`${property.name} saved. Your next job will use these details.`);
-            try {
-              await onRefresh();
-            } catch {
-              setNotice('Property saved. Refresh this page to see the latest changes.');
-              return;
-            }
-            if (post) onQuickBookProperty(property);
-          }}
-        />
-      )}
-      <div className="flex flex-wrap items-center gap-2">
-        {properties.length > 1 && (
-          <div className="relative grow max-w-sm min-w-0 basis-full md:basis-52">
-            <Search className="absolute size-4 text-ink-muted top-1/2 -translate-y-1/2 left-3 pointer-events-none" aria-hidden="true" />
-            <input type="search" className="!pl-9" value={search} onChange={event => setSearch(event.target.value)}
-              aria-label="Search properties" placeholder="Search properties" />
-          </div>
-        )}
-        {onOpenGoogleCalendarModal && (
-          <button type="button" onClick={() => onOpenGoogleCalendarModal()} className="owner-button">
-            <Calendar className={`size-4 ${googleCalendarConnected ? 'text-success' : 'text-ink-muted'}`} aria-hidden="true" />
-            Google Calendar
+    <div className="space-y-6">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <h1 className="font-display text-2xl sm:text-3xl leading-tight font-semibold text-ink">
+          Properties &amp; Calendar Sync
+        </h1>
+
+        <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+          {hasStrProperty && visibleProperties.length > 0 && (
+            <button
+              type="button"
+              onClick={() =>
+                openAutoScheduleForProp(
+                  visibleProperties.find((p) => p.propertyType === 'airbnb_str') ||
+                    visibleProperties[0]
+                )
+              }
+              className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-accent bg-accent-soft border border-accent-line rounded-full hover:bg-surface-solid transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <Zap className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>Auto-Schedule Turnover</span>
+            </button>
+          )}
+          {googleCalendarConnected &&
+            googleSyncRules.some((r) => r.autoSyncEnabled) &&
+            onRunGoogleSyncNow && (
+              <button
+                type="button"
+                disabled={syncingGoogleNow}
+                onClick={onRunGoogleSyncNow}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-accent bg-accent-soft border border-accent-line rounded-full hover:bg-surface-subtle disabled:opacity-60 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                <RefreshCw
+                  className={`w-3.5 h-3.5 ${syncingGoogleNow ? 'animate-spin' : ''}`}
+                  aria-hidden="true"
+                />
+                <span>{syncingGoogleNow ? 'Syncing Google...' : 'Sync Google Cal Now'}</span>
+              </button>
+            )}
+          {onOpenGoogleCalendarModal && (
+            <button
+              type="button"
+              onClick={() => onOpenGoogleCalendarModal()}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-ink bg-surface-solid/90 border border-line-strong rounded-full hover:border-accent-line transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <Calendar
+                className={`w-3.5 h-3.5 ${
+                  googleCalendarConnected
+                    ? 'text-success'
+                    : 'text-accent'
+                }`}
+                aria-hidden="true"
+              />
+              <span>
+                Google Calendar
+                {googleSyncRules.filter((r) => r.autoSyncEnabled).length > 0
+                  ? ` (${googleSyncRules.filter((r) => r.autoSyncEnabled).length})`
+                  : ''}
+              </span>
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => setShowCostEstimator((v) => !v)}
+            className={`inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-full border transition-all shadow-xs whitespace-nowrap shrink-0 cursor-pointer ${
+              showCostEstimator
+                ? 'text-accent bg-accent-soft border-accent'
+                : 'text-ink bg-surface-solid border-line-strong hover:border-accent-line'
+            }`}
+          >
+            <Calculator className="w-3.5 h-3.5 text-accent" aria-hidden="true" />
+            <span>{showCostEstimator ? 'Hide Cost Estimator' : 'Instant Cost Estimator'}</span>
           </button>
-        )}
-        {googleCalendarConnected && googleSyncRules.some(rule => rule.autoSyncEnabled) && onRunGoogleSyncNow && (
-          <button type="button" disabled={syncingGoogleNow} onClick={onRunGoogleSyncNow} className="owner-button">
-            <RefreshCw className={`size-4 ${syncingGoogleNow ? 'animate-spin' : ''}`} aria-hidden="true" />
-            {syncingGoogleNow ? 'Syncing…' : 'Sync now'}
+          <button
+            type="button"
+            onClick={() => setShowAddForm((v) => !v)}
+            className="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-semibold text-cta-ink bg-cta rounded-full hover:bg-cta-hover active:scale-[0.98] transition-all shadow-xs whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            <Plus className="w-4 h-4" aria-hidden="true" />
+            <span>{showAddForm ? 'Close Form' : 'Add Property'}</span>
           </button>
-        )}
-        <button type="button" className="owner-button" onClick={() => setShowCostEstimator(v => !v)} aria-expanded={showCostEstimator}>
-          <Calculator className="size-4 text-ink-muted" aria-hidden="true" /> Cost estimator
-        </button>
+        </div>
       </div>
+
+      {/* Instant Cleaning Cost Estimator Widget */}
       {showCostEstimator && (
         <InstantQuoteCalculatorWidget
           hostType={hostType}
           properties={properties}
-          onPostJobWithQuote={preset => onPostJobWithQuote?.(preset)}
-          onOpenAutoSchedule={id => {
-            const property = properties.find(item => item.id === id);
-            if (property) {
-              setSearch('');
-              openAutoScheduleForProp(property);
+          onPostJobWithQuote={(preset) => {
+            if (onPostJobWithQuote) {
+              onPostJobWithQuote(preset);
             }
           }}
-          title="Estimate cleaning costs"
-          subtitle="Check the size, timing and estimated price before posting."
+          onOpenAutoSchedule={(propId) => {
+            const p = properties.find((item) => item.id === propId);
+            if (p) openAutoScheduleForProp(p);
+          }}
+          title="Instant Cleaning Cost Estimator"
+          subtitle="Estimate turnover or residential clean costs live based on square footage, bedrooms, and bathrooms."
         />
       )}
 
-      {notice && <p role="status" className="text-sm bg-accent-soft text-ink-secondary rounded-lg px-3 py-2">{notice}</p>}
+      {/* Compact Property Pricing Model Overview Strip */}
+      <div className="glass-panel rounded-2xl px-5 py-3.5 flex flex-wrap items-center justify-between gap-x-6 gap-y-2 text-xs">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-ink-secondary">
+          <span className="font-semibold text-ink inline-flex items-center gap-1.5">
+            <DollarSign className="w-3.5 h-3.5 text-accent" aria-hidden="true" />
+            Property Pricing
+          </span>
+          <span>
+            <strong className="text-ink">Homes:</strong>{' '}
+            <span className="font-mono tabular-nums text-ink font-semibold">
+              $0/mo · ${FIELD_LIMITS.residentialPerJobFee}/clean
+            </span>
+          </span>
+          <span aria-hidden="true" className="text-ink-muted">
+            ·
+          </span>
+          <span>
+            <strong className="text-ink">Airbnb / Rentals:</strong>{' '}
+            <span className="font-mono tabular-nums text-ink font-semibold">
+              ${FIELD_LIMITS.strMonthlyFeePerProperty}/mo sync
+            </span>
+          </span>
+          <span aria-hidden="true" className="text-ink-muted">
+            ·
+          </span>
+          <span>
+            <strong className="text-ink">Cleaners:</strong>{' '}
+            <span className="font-mono tabular-nums text-success font-semibold">
+              90% + 100% tips
+            </span>
+          </span>
+        </div>
+      </div>
+
+      {notice && (
+        <div className="bg-accent-soft border border-accent-line rounded-xl px-4 py-3 text-xs text-accent-hover font-medium">
+          {notice}
+        </div>
+      )}
+
+      {/* Add Property Form */}
+      {showAddForm && (
+        <form
+          onSubmit={handleAddProperty}
+          className="glass-panel rounded-3xl p-6 space-y-4"
+        >
+          <h2 className="font-display text-lg font-bold text-ink">
+            {propertyType === 'airbnb_str' ? 'Add a Rental Listing' : 'Add Your Home'}
+          </h2>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div>
+              <label className="block text-xs font-semibold text-ink-secondary mb-1">
+                {propertyType === 'airbnb_str' ? 'Listing nickname *' : 'Home nickname *'}
+              </label>
+              <input
+                type="text"
+                required
+                maxLength={FIELD_LIMITS.propertyName}
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                placeholder={isStr ? 'Harbor View Cottage' : 'Maple Street Family Home'}
+                className="w-full px-3.5 py-2 text-sm bg-surface-solid/90 border border-line-strong rounded-xl text-ink"
+              />
+            </div>
+            <div>
+              <label htmlFor="add-property-town" className="block text-xs font-semibold text-ink-secondary mb-1">City</label>
+              <TownInput
+                id="add-property-town"
+                required
+                value={town}
+                onChange={setTown}
+                extraLocations={properties.map((p) => p.town)}
+                inputClassName="w-full px-3.5 py-2 text-base sm:text-sm bg-surface-solid/90 border border-line-strong rounded-xl text-ink placeholder:text-ink-muted"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-ink-secondary mb-1">Property mode</label>
+              <select
+                value={propertyType}
+                onChange={(e) => setPropertyType(e.target.value as PropertyType)}
+                className="w-full px-3.5 py-2 text-sm bg-surface-solid/90 border border-line-strong rounded-xl text-ink"
+              >
+                <option value="airbnb_str">
+                  Airbnb / Vacation Rental (${FIELD_LIMITS.strMonthlyFeePerProperty}/mo calendar sync)
+                </option>
+                <option value="residential">
+                  Residential ($0/mo · ${FIELD_LIMITS.residentialPerJobFee}/clean)
+                </option>
+                <option value="commercial">
+                  Commercial / Office Space ($0/mo · ${FIELD_LIMITS.residentialPerJobFee}/clean)
+                </option>
+              </select>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-xs font-semibold text-ink-secondary mb-1">
+                Private street address * (hidden until hired)
+              </label>
+              <input
+                type="text"
+                required
+                maxLength={FIELD_LIMITS.streetAddress}
+                value={streetAddress}
+                onChange={(e) => setStreetAddress(e.target.value)}
+                placeholder={
+                  isStr
+                    ? '14 Harbor View Rd, Newport, RI 02840'
+                    : '214 Maple Street, Boston, MA 02116'
+                }
+                className="w-full px-3.5 py-2 text-sm bg-surface-solid/90 border border-line-strong rounded-xl text-ink"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-ink-secondary mb-1">
+                {isStr
+                  ? 'Keypad / lockbox code (hidden until hired)'
+                  : 'Garage / door code (hidden until hired)'}
+              </label>
+              <input
+                type="text"
+                maxLength={FIELD_LIMITS.gateCode}
+                value={gateCode}
+                onChange={(e) => setGateCode(e.target.value)}
+                placeholder={isStr ? 'Keypad #9042' : 'Garage pad 7732#'}
+                className="w-full px-3.5 py-2 text-sm font-mono bg-surface-solid/90 border border-line-strong rounded-xl text-ink"
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+            <div>
+              <label className="block text-xs font-semibold text-ink-secondary mb-1">Beds</label>
+              <input
+                type="number"
+                min={0}
+                max={20}
+                value={beds}
+                onChange={(e) => setBeds(e.target.value)}
+                className="w-full px-3.5 py-2 text-sm font-mono tabular-nums bg-surface-solid/90 border border-line-strong rounded-xl text-ink"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-ink-secondary mb-1">Baths</label>
+              <input
+                type="number"
+                step="0.5"
+                min={0}
+                max={20}
+                value={baths}
+                onChange={(e) => setBaths(e.target.value)}
+                className="w-full px-3.5 py-2 text-sm font-mono tabular-nums bg-surface-solid/90 border border-line-strong rounded-xl text-ink"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-ink-secondary mb-1">Sq. ft.</label>
+              <input
+                type="number"
+                min={150}
+                max={30000}
+                value={sqft}
+                onChange={(e) => setSqft(e.target.value)}
+                className="w-full px-3.5 py-2 text-sm font-mono tabular-nums bg-surface-solid/90 border border-line-strong rounded-xl text-ink"
+              />
+            </div>
+            <div>
+              <div className="flex items-center justify-between gap-2 mb-1">
+                <label className="block text-xs font-semibold text-ink-secondary">
+                  {propertyType === 'airbnb_str' ? 'Default turnover pay ($)' : 'Usual clean pay ($)'}
+                </label>
+                <button
+                  type="button"
+                  onClick={() => setDefaultPrice(String(addFormSuggestedRate))}
+                  className="text-xs font-mono font-semibold text-accent hover:underline cursor-pointer"
+                >
+                  Est. ${addFormSuggestedRate}
+                </button>
+              </div>
+              <input
+                type="number"
+                min={30}
+                max={5000}
+                value={defaultPrice}
+                onChange={(e) => setDefaultPrice(e.target.value)}
+                className="w-full px-3.5 py-2 text-sm font-mono tabular-nums bg-surface-solid/90 border border-line-strong rounded-xl text-ink"
+              />
+              <LowRateWarning price={Number(defaultPrice)} suggested={addFormSuggestedRate} />
+            </div>
+          </div>
+
+          {/* Live Cleaning Cost Estimator Preview */}
+          <div className="bg-surface-subtle border border-line rounded-2xl p-4 flex flex-wrap items-center justify-between gap-4">
+            <div className="flex items-center gap-3">
+              <div className="w-9 h-9 rounded-xl bg-accent-soft text-accent flex items-center justify-center shrink-0">
+                <Calculator className="w-4.5 h-4.5" aria-hidden="true" />
+              </div>
+              <div>
+                <p className="text-xs font-semibold text-ink">
+                  Instant Cleaning Cost Estimate:{' '}
+                  <span className="font-mono tabular-nums text-success font-semibold text-sm">
+                    ${addFormQuote.recommendedUsd}
+                  </span>
+                  <span className="text-ink-muted font-normal ml-2 font-mono text-xs">
+                    (${addFormQuote.rangeLowUsd} – ${addFormQuote.rangeHighUsd} market range)
+                  </span>
+                </p>
+                <p className="text-xs text-ink-muted">
+                  Based on {Number(sqft) || 1200} sq ft · {beds || 2} bd · {baths || 1} ba (~{addFormQuote.estimatedLabel} solo clean duration · Cleaner nets ${addFormQuote.cleanerNetUsd}).
+                </p>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setDefaultPrice(String(addFormQuote.recommendedUsd))}
+              className="px-3 py-1.5 text-xs font-semibold text-accent bg-accent-soft border border-accent-line rounded-xl hover:bg-surface-solid cursor-pointer"
+            >
+              Use ${addFormQuote.recommendedUsd} as Default Pay
+            </button>
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold text-ink-secondary mb-1">
+              {isStr
+                ? 'Linen closet & turnover instructions'
+                : 'Household notes (pets, allergies, unscented supplies, parking)'}
+            </label>
+            <input
+              type="text"
+              maxLength={FIELD_LIMITS.accessNotes}
+              value={accessNotes}
+              onChange={(e) => setAccessNotes(e.target.value)}
+              placeholder={
+                isStr
+                  ? 'Spare duvet sets in upstairs closet, trash bins on north side'
+                  : 'Unscented cleaners in pantry; friendly dog at daycare on cleaning days'
+              }
+              className="w-full px-3.5 py-2 text-sm bg-surface-solid/90 border border-line-strong rounded-xl text-ink"
+            />
+          </div>
+
+          <div className="flex justify-end gap-3 pt-2">
+            <button
+              type="button"
+              onClick={() => setShowAddForm(false)}
+              className="px-4 py-2 text-sm font-semibold text-ink-secondary hover:text-ink hover:bg-surface-muted rounded-full cursor-pointer"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={savingProp}
+              className="px-5 py-2 text-sm font-semibold text-cta-ink bg-cta rounded-full hover:bg-cta-hover active:scale-[0.98] disabled:opacity-50 cursor-pointer"
+            >
+              {savingProp ? 'Saving...' : isStr ? 'Save Rental' : 'Save Home'}
+            </button>
+          </div>
+        </form>
+      )}
+
+      {/* Property List */}
       {visibleProperties.length === 0 ? (
-        <div className="glass-panel rounded-2xl p-7 text-center space-y-2">
-          <Home className="size-6 text-accent mx-auto" aria-hidden="true" />
-          <h2 className="text-base font-semibold">{query ? 'No matching properties' : 'Save your property once'}</h2>
-          {query ? (
-            <button type="button" className="font-semibold text-accent-hover cursor-pointer" onClick={() => setSearch('')}>Clear search</button>
+        <div className="glass-panel rounded-3xl p-10 text-center space-y-3">
+          {isStr ? (
+            <Calendar className="w-7 h-7 text-accent mx-auto" aria-hidden="true" />
           ) : (
-            <p className="text-sm text-ink-secondary max-w-sm mx-auto">Save your property to reuse its price, size and private instructions on every visit.</p>
+            <Home className="w-7 h-7 text-accent mx-auto" aria-hidden="true" />
           )}
+          <h2 className="font-display text-lg font-bold text-ink">
+            {isStr ? 'No Airbnb or VRBO rentals added yet' : 'No residential home saved yet'}
+          </h2>
+          <p className="text-sm text-ink-secondary max-w-md mx-auto">
+            {isStr
+              ? 'Add your vacation rental to connect your Airbnb or VRBO calendar once and generate turnovers automatically.'
+              : 'Save your home once so private entry codes, pet notes, and your preferred solo cleaner carry over on every 2-click booking.'}
+          </p>
+          <button
+            type="button"
+            onClick={() => setShowAddForm(true)}
+            className="px-5 py-2.5 text-sm font-semibold text-cta-ink bg-cta rounded-full hover:bg-cta-hover active:scale-[0.98] cursor-pointer"
+          >
+            {isStr ? 'Add Your First Rental' : 'Save Your Home'}
+          </button>
         </div>
       ) : (
-        <div className="glass-panel rounded-2xl divide-y divide-line overflow-hidden">
-          {visibleProperties.map(prop => {
+        <div className="space-y-4">
+          {visibleProperties.map((prop) => {
+            const isSyncOpen = activeSyncPropId === prop.id;
             const isAutoOpen = autoSchedulePropId === prop.id;
-            const isSettingsOpen = settingsId === prop.id;
-            const rental = prop.propertyType === 'airbnb_str';
-            const rule = googleSyncRules.find(item => item.propertyId === prop.id);
-            const type = PROPERTY_TYPE_LABELS[prop.propertyType];
-            const Icon = rental ? Calendar : Home;
+            const isPricingOpen = pricingPropId === prop.id;
+            const gcalRule = googleSyncRules.find((r) => r.propertyId === prop.id);
+            const propPricing = calculatePropertyPricing(prop);
+            const propQuoteRange = isPricingOpen
+              ? calculateInstantQuote({
+                  beds: prop.beds,
+                  baths: prop.baths,
+                  sqft: prop.sqft,
+                  cleanType: prop.propertyType === 'airbnb_str' ? 'turnover' : 'standard',
+                  frequency: prop.propertyType === 'airbnb_str' ? 'one_time' : 'biweekly',
+                })
+              : null;
+            const editPricing = isPricingOpen
+              ? calculatePropertyPricing(prop, {
+                  overrideBaseRate: Number(editingPriceValue) || prop.defaultPrice,
+                })
+              : propPricing;
+
             return (
-              <div key={prop.id} id={`linx-property-${prop.id}`} tabIndex={-1}
-                className="scroll-mt-24 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent">
-                <div className="p-4 sm:px-5 flex flex-wrap items-center gap-y-3 gap-x-4">
-                  <div className="flex items-start gap-3 min-w-0 flex-1 basis-64">
-                    <div className="grid place-items-center bg-accent-soft rounded-lg size-9 shrink-0 text-accent">
-                      <Icon className="size-[18px]" aria-hidden="true" />
+              <div
+                key={prop.id}
+                id={`linx-property-${prop.id}`}
+                tabIndex={-1}
+                className="glass-panel rounded-3xl overflow-hidden scroll-mt-24 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-canvas"
+              >
+                <div className="p-6 flex flex-col lg:flex-row lg:items-start justify-between gap-5">
+                  <div className="space-y-2 min-w-0">
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-ink-muted">
+                      <span className="font-semibold text-ink">{prop.town}</span>
+                      <span aria-hidden="true">·</span>
+                      <span className="font-mono tabular-nums">
+                        {prop.beds} bd / {prop.baths} ba / {prop.sqft.toLocaleString()} sqft
+                      </span>
+                      <span aria-hidden="true">·</span>
+                      <span>
+                        {prop.propertyType === 'airbnb_str'
+                          ? `${PROPERTY_TYPE_LABELS.airbnb_str} ($${FIELD_LIMITS.strMonthlyFeePerProperty}/mo)`
+                          : `${PROPERTY_TYPE_LABELS[prop.propertyType] || 'Residential'} ($0/mo · $${FIELD_LIMITS.residentialPerJobFee}/clean)`}
+                      </span>
+                      <span aria-hidden="true">·</span>
+                      <span className="font-mono tabular-nums font-semibold text-ink">
+                        Rate ${prop.defaultPrice}
+                      </span>
+                      <span className="font-mono tabular-nums text-success">
+                        (Cleaner nets ${propPricing.cleanerNetUsd})
+                      </span>
                     </div>
-                    <div className="min-w-0 break-words">
-                      <h2 className="text-sm font-semibold">{prop.name}</h2>
-                      <p className="text-sm text-ink-secondary">{prop.town} · {type}</p>
-                      <p className="text-xs text-ink-muted mt-1">{prop.beds} bd · {prop.baths} ba · {prop.sqft.toLocaleString()} sq ft</p>
+
+                    <h2 className="font-display text-xl font-bold text-ink">
+                      {prop.name}
+                    </h2>
+
+                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-ink-secondary">
+                      <span className="inline-flex items-center gap-1.5 font-medium text-ink">
+                        <KeyRound className="w-3.5 h-3.5 text-accent" aria-hidden="true" />
+                        {prop.streetAddress}
+                      </span>
+                      {prop.gateCode && (
+                        <span className="font-mono font-semibold text-accent">
+                          Code: {prop.gateCode}
+                        </span>
+                      )}
                     </div>
-                  </div>
-                  <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-                    <span className="text-sm font-semibold tabular-nums">${prop.defaultPrice} <span className="font-normal text-xs text-ink-muted">/ visit</span></span>
-                    {rental && (
-                      <button type="button" onClick={() => onOpenIcalSyncModal(prop)}
-                        className="flex items-center gap-1.5 text-sm font-semibold text-accent-hover cursor-pointer hover:underline py-2">
-                        {prop.icalConnected ? <Check className="size-4 text-success" aria-hidden="true"/> : <RefreshCw className="size-3.5" aria-hidden="true" />}
-                        {prop.icalConnected ? 'iCal connected' : 'Connect iCal'}
-                      </button>
+
+                    {prop.accessNotes && (
+                      <p className="text-xs text-ink-muted leading-relaxed max-w-2xl">
+                        {prop.accessNotes}
+                      </p>
+                    )}
+
+                    <div className="pt-2 flex flex-wrap items-center gap-3 text-xs">
+                      <label className="text-ink-secondary font-medium">
+                        {prop.propertyType === 'airbnb_str'
+                          ? 'Preferred turnover cleaner:'
+                          : 'Saved solo cleaner:'}
+                      </label>
+                      <select
+                        value={prop.defaultCleanerId}
+                        onChange={(e) => handleAssignDefaultCleaner(prop, e.target.value)}
+                        className="px-3 py-1.5 text-xs bg-surface-solid/90 border border-line-strong rounded-xl text-ink"
+                      >
+                        <option value="">Open board (no default)</option>
+                        {cleaners.map((c) => (
+                          <option key={c.uid} value={c.uid}>
+                            {c.displayName} ({c.homeTown})
+                          </option>
+                        ))}
+                      </select>
+                      {prop.propertyType === 'airbnb_str' && prop.icalConnected && (
+                        <span className="inline-flex items-center gap-1 text-success font-semibold">
+                          <Check className="w-3.5 h-3.5" aria-hidden="true" />
+                          Airbnb calendar connected {prop.lastSyncedAt ? `· synced ${prop.lastSyncedAt}` : ''}
+                        </span>
+                      )}
+                      {gcalRule && (
+                        <span
+                          className={`inline-flex items-center gap-1 font-semibold ${
+                            gcalRule.autoSyncEnabled
+                              ? 'text-success'
+                              : 'text-ink-muted'
+                          }`}
+                        >
+                          <Calendar className="w-3.5 h-3.5" aria-hidden="true" />
+                          {gcalRule.autoSyncEnabled
+                            ? `Google Cal auto-sync (${gcalRule.googleCalendarSummary})${gcalRule.lastSyncedAt ? ` · ${gcalRule.lastSyncedAt}` : ''}`
+                            : `Google Cal linked (${gcalRule.googleCalendarSummary})`}
+                        </span>
+                      )}
+                    </div>
+
+                    {prop.defaultCleanerId && (
+                      <div className="pt-1">
+                        <BackupCleanersControl property={prop} cleaners={cleaners} />
+                      </div>
                     )}
                   </div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <button type="button" className="owner-button" aria-expanded={isSettingsOpen}
-                      onClick={() => { setSettingsId(isSettingsOpen ? null : prop.id); setAutoSchedulePropId(null); }}>
-                      <SlidersHorizontal className="size-3.5" aria-hidden="true" /> Details
+
+                  <div className="flex flex-wrap items-center gap-2 shrink-0">
+                    {prop.propertyType === 'airbnb_str' && (
+                      <button
+                        type="button"
+                        onClick={() => openAutoScheduleForProp(prop)}
+                        aria-expanded={isAutoOpen}
+                        className={`inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-full transition-all whitespace-nowrap cursor-pointer ${
+                          isAutoOpen
+                            ? 'text-cta-ink bg-cta shadow-xs'
+                            : 'text-accent bg-accent-soft border border-accent-line hover:bg-surface-solid'
+                        }`}
+                      >
+                        <Zap className="w-3.5 h-3.5" aria-hidden="true" />
+                        <span>
+                          {isAutoOpen ? 'Hide Auto-Schedule' : 'Auto-Schedule Turnover'}
+                        </span>
+                      </button>
+                    )}
+
+                    <button
+                      type="button"
+                      onClick={() => openPricingForProp(prop)}
+                      aria-expanded={isPricingOpen}
+                      className={`inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-full border transition-colors whitespace-nowrap cursor-pointer ${
+                        isPricingOpen
+                          ? 'text-ink bg-surface-muted border-accent-line'
+                          : 'text-ink bg-surface-solid border-line-strong hover:border-accent-line'
+                      }`}
+                    >
+                      <DollarSign className="w-3.5 h-3.5 text-success" aria-hidden="true" />
+                      <span>Pricing</span>
                     </button>
-                    <button type="button" className="owner-button primary" onClick={() => onQuickBookProperty(prop)}>
-                      Post job
+
+                    {onOpenGoogleCalendarModal && (
+                      <button
+                        type="button"
+                        onClick={() => onOpenGoogleCalendarModal(prop)}
+                        className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-ink bg-surface-solid border border-line-strong rounded-full hover:border-accent-line hover:text-accent transition-colors whitespace-nowrap cursor-pointer"
+                      >
+                        <Calendar className="w-3.5 h-3.5 text-accent" aria-hidden="true" />
+                        <span>{gcalRule ? 'Google Cal Rule' : 'Google Cal Sync'}</span>
+                      </button>
+                    )}
+
+                    {prop.propertyType === 'airbnb_str' ? (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (onOpenIcalSyncModal) {
+                            onOpenIcalSyncModal(prop);
+                          } else if (isSyncOpen) {
+                            setActiveSyncPropId(null);
+                          } else {
+                            openSyncPanel(prop);
+                          }
+                        }}
+                        className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-cta-ink bg-cta rounded-full hover:bg-cta-hover active:scale-[0.98] transition-all whitespace-nowrap cursor-pointer"
+                      >
+                        <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
+                        <span>
+                          {!onOpenIcalSyncModal && isSyncOpen
+                            ? 'Hide Calendar Sync'
+                            : 'Sync Airbnb Calendar'}
+                        </span>
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => onQuickBookProperty(prop)}
+                        className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-cta-ink bg-cta rounded-full hover:bg-cta-hover active:scale-[0.98] transition-all whitespace-nowrap cursor-pointer"
+                      >
+                        <Calendar className="w-3.5 h-3.5" aria-hidden="true" />
+                        <span>Book Next Clean</span>
+                      </button>
+                    )}
+
+                    <button
+                      type="button"
+                      onClick={() => handleDeleteProp(prop.id)}
+                      aria-label={`Delete ${prop.name}`}
+                      className="p-2 text-ink-muted hover:text-danger rounded-xl hover:bg-danger-soft cursor-pointer"
+                    >
+                      <Trash2 className="w-4 h-4" />
                     </button>
                   </div>
                 </div>
 
-                {isSettingsOpen && (
-                  <div className="px-4 sm:px-5 py-4 border-t border-line-soft bg-surface-subtle/70 space-y-4">
-                    <div className="grid gap-4 sm:grid-cols-2">
-                      <div className="space-y-1.5 min-w-0 break-words">
-                        <h3 className="text-sm font-semibold">Property details</h3>
-                        <p className="text-ink-secondary">{prop.streetAddress}</p>
-                        <p className="text-xs text-ink-muted">Private access details are hidden until booking.</p>
-                        <button type="button" className="text-accent-hover font-semibold text-sm cursor-pointer hover:underline py-1" onClick={() => setEditor(prop)}>
-                          Edit property and rate
-                        </button>
-                      </div>
-                      <div>
-                        <label className="owner-label">
-                          Preferred cleaner
-                          <select value={prop.defaultCleanerId || ''} disabled={!!busyId}
-                            onChange={event => {
-                              const id = event.target.value;
-                              const cleaner = cleaners.find(c => c.uid === id);
-                              void changeProperty(prop, () => updatePropertyDefaultCleaner(prop.id, id, cleaner?.displayName || ''), 'Cleaner preference saved.');
-                            }}>
-                            <option value="">Open job board</option>
-                            {prop.defaultCleanerId && !cleaners.some(c => c.uid === prop.defaultCleanerId) && (
-                              <option disabled value={prop.defaultCleanerId}>{prop.defaultCleanerName || 'Previous cleaner'} (unavailable)</option>
-                            )}
-                            {cleaners.map(c => <option value={c.uid} key={c.uid}>{c.displayName} · {c.homeTown}</option>)}
-                          </select>
-                        </label>
-                        <p className="text-xs mt-2 text-ink-muted">
-                          {prop.icalConnected ? 'Future iCal checkouts use this preference. ' : ''}Manual posts go to the board unless you choose a private email request.
-                        </p>
-                        {prop.defaultCleanerId && <BackupCleanersControl property={prop} cleaners={cleaners} />}
-                      </div>
-                    </div>
-                    {(prop.icalConnected || rule) && <div className="text-xs text-ink-secondary">
-                      {prop.icalConnected && <p>Automatic checkouts enabled {prop.lastSyncedAt && `· Last sync ${prop.lastSyncedAt}`}</p>}
-                      {rule && <p>Google Calendar · {rule.googleCalendarSummary} · {rule.autoSyncEnabled ? 'Auto-sync on' : 'Linked'} {rule.lastSyncedAt}</p>}
-                    </div>}
-                    <div className="flex items-center flex-wrap gap-2">
-                      {rental && (
-                        <button type="button" className="owner-button" onClick={() => openAutoScheduleForProp(prop)}>
-                          <Clock className="size-4" aria-hidden="true" /> Plan a turnover
-                        </button>
-                      )}
-                      {onOpenGoogleCalendarModal && (
-                        <button type="button" className="owner-button" onClick={() => onOpenGoogleCalendarModal(prop)}>
-                          <Calendar className="size-4" aria-hidden="true" /> Google Calendar
-                        </button>
-                      )}
-                      <button type="button" disabled={!!busyId} className="inline-flex items-center gap-1 ml-auto p-2 rounded-lg text-danger hover:bg-danger-soft cursor-pointer text-xs"
-                        onClick={() => {
-                          if (window.confirm(`Delete ${prop.name} and its saved access details? This cannot be undone.`)) {
-                            void changeProperty(prop, () => deleteHostProperty(prop.id), 'Property deleted.');
-                          }
-                        }}>
-                        <Trash2 className="size-4" aria-hidden="true" /> Delete property
-                      </button>
-                    </div>
-                  </div>
-                )}
-                {isAutoOpen && (
-                  <button type="button" onClick={() => setAutoSchedulePropId(null)} className="text-accent-hover text-sm font-medium px-5 pb-3 cursor-pointer">
-                    Close turnover planner
-                  </button>
-                )}
-                {/* Quick-Action: Plan a turnover Calculator */}
+                {/* Quick-Action: Auto-Schedule Turnover Window Calculator */}
                 {isAutoOpen && liveTurnoverCalc && liveTurnoverPricing && (
-                  <div className="border-t border-line bg-surface-subtle/75 p-4 sm:p-5 space-y-4">
+                  <div className="border-t border-line bg-surface-subtle/80 p-6 space-y-5">
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                       <div className="flex items-center gap-2.5">
                         <div className="w-8 h-8 rounded-xl bg-accent-soft border border-accent-line text-accent flex items-center justify-center shrink-0">
@@ -532,10 +1120,10 @@ export function PropertiesCalendarView({
                         </div>
                         <div>
                           <h3 className="font-display text-sm font-bold text-ink">
-                            Plan a turnover
+                            Auto-Schedule Turnover Window
                           </h3>
                           <p className="text-xs text-ink-muted">
-                            Check the time between guests before posting to the job board.
+                            Enter guest checkout &amp; next check-in to calculate exact clean hours and pricing.
                           </p>
                         </div>
                       </div>
@@ -544,30 +1132,30 @@ export function PropertiesCalendarView({
                         <button
                           type="button"
                           onClick={() => applyAutoPreset('same_day_flip')}
-                          className="px-2.5 py-1 text-xs font-semibold text-ink bg-surface-solid border border-line hover:border-accent-line rounded-lg cursor-pointer"
+                          className="px-2.5 py-1 text-xs font-semibold text-ink bg-surface-solid border border-line hover:border-accent-line rounded-full cursor-pointer"
                         >
-                          Same day
+                          Same-Day Flip (10a → 4p)
                         </button>
                         <button
                           type="button"
                           onClick={() => applyAutoPreset('late_checkout')}
-                          className="px-2.5 py-1 text-xs font-semibold text-ink bg-surface-solid border border-line hover:border-accent-line rounded-lg cursor-pointer"
+                          className="px-2.5 py-1 text-xs font-semibold text-ink bg-surface-solid border border-line hover:border-accent-line rounded-full cursor-pointer"
                         >
-                          Late checkout
+                          Tight Flip (11a → 3p)
                         </button>
                         <button
                           type="button"
                           onClick={() => applyAutoPreset('next_day')}
-                          className="px-2.5 py-1 text-xs font-semibold text-ink bg-surface-solid border border-line hover:border-accent-line rounded-lg cursor-pointer"
+                          className="px-2.5 py-1 text-xs font-semibold text-ink bg-surface-solid border border-line hover:border-accent-line rounded-full cursor-pointer"
                         >
-                          Next day
+                          Next-Day Turn
                         </button>
                         <button
                           type="button"
                           onClick={() => applyAutoPreset('open_window')}
-                          className="px-2.5 py-1 text-xs font-semibold text-ink bg-surface-solid border border-line hover:border-accent-line rounded-lg cursor-pointer"
+                          className="px-2.5 py-1 text-xs font-semibold text-ink bg-surface-solid border border-line hover:border-accent-line rounded-full cursor-pointer"
                         >
-                          Open window
+                          Open Window
                         </button>
                       </div>
                     </div>
@@ -576,12 +1164,12 @@ export function PropertiesCalendarView({
                       {/* Left: Checkout / Checkin Controls */}
                       <div className="lg:col-span-7 grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                         <div>
-                          <label htmlFor="schedule-checkoutDate" className="block text-xs font-semibold text-ink-secondary mb-1">
+                          <label className="block text-xs font-semibold text-ink-secondary mb-1">
                             Guest checkout date
                           </label>
                           <input
                             type="date"
-                            id="schedule-checkoutDate" value={checkoutDate}
+                            value={checkoutDate}
                             min={todayIsoDate(0)}
                             onChange={(e) => {
                               setCheckoutDate(e.target.value);
@@ -594,23 +1182,23 @@ export function PropertiesCalendarView({
                         </div>
 
                         <div>
-                          <label htmlFor="schedule-checkoutTime" className="block text-xs font-semibold text-ink-secondary mb-1">
+                          <label className="block text-xs font-semibold text-ink-secondary mb-1">
                             Guest checkout time
                           </label>
                           <input
                             type="time"
-                            id="schedule-checkoutTime" value={checkoutTime}
+                            value={checkoutTime}
                             onChange={(e) => setCheckoutTime(e.target.value)}
                             className="w-full px-3 py-2 text-xs font-mono tabular-nums bg-surface-solid border border-line-strong rounded-xl text-ink"
                           />
                         </div>
 
                         <div>
-                          <label htmlFor="schedule-checkinMode" className="block text-xs font-semibold text-ink-secondary mb-1">
+                          <label className="block text-xs font-semibold text-ink-secondary mb-1">
                             Next guest check-in
                           </label>
                           <select
-                            id="schedule-checkinMode" value={checkinMode}
+                            value={checkinMode}
                             onChange={(e) => {
                               const mode = e.target.value as CheckinTimingMode;
                               setCheckinMode(mode);
@@ -631,28 +1219,28 @@ export function PropertiesCalendarView({
                         </div>
 
                         {checkinMode !== 'none' && (
-                          <div className="grid grid-cols-1 gap-2">
+                          <div className="grid grid-cols-2 gap-2">
                             {checkinMode === 'custom' && (
                               <div>
-                                <label htmlFor="schedule-nextCheckinDate" className="block text-xs font-semibold text-ink-secondary mb-1">
+                                <label className="block text-xs font-semibold text-ink-secondary mb-1">
                                   Check-in date
                                 </label>
                                 <input
                                   type="date"
-                                  id="schedule-nextCheckinDate" value={nextCheckinDate}
+                                  value={nextCheckinDate}
                                   min={checkoutDate}
                                   onChange={(e) => setNextCheckinDate(e.target.value)}
                                   className="w-full px-2.5 py-2 text-xs font-mono tabular-nums bg-surface-solid border border-line-strong rounded-xl text-ink"
                                 />
                               </div>
                             )}
-                            <div className="min-w-0">
-                              <label htmlFor="schedule-nextCheckinTime" className="block text-xs font-semibold text-ink-secondary mb-1">
+                            <div className={checkinMode === 'custom' ? '' : 'col-span-2'}>
+                              <label className="block text-xs font-semibold text-ink-secondary mb-1">
                                 Next guest check-in time
                               </label>
                               <input
                                 type="time"
-                                id="schedule-nextCheckinTime" value={nextCheckinTime}
+                                value={nextCheckinTime}
                                 onChange={(e) => setNextCheckinTime(e.target.value)}
                                 className="w-full px-3 py-2 text-xs font-mono tabular-nums bg-surface-solid border border-line-strong rounded-xl text-ink"
                               />
@@ -661,11 +1249,11 @@ export function PropertiesCalendarView({
                         )}
 
                         <div>
-                          <label htmlFor="schedule-bufferMinutes" className="block text-xs font-semibold text-ink-secondary mb-1">
+                          <label className="block text-xs font-semibold text-ink-secondary mb-1">
                             Turnover buffer (before &amp; after)
                           </label>
                           <select
-                            id="schedule-bufferMinutes" value={bufferMinutes}
+                            value={bufferMinutes}
                             onChange={(e) => setBufferMinutes(Number(e.target.value))}
                             className="w-full px-3 py-2 text-xs font-mono bg-surface-solid border border-line-strong rounded-xl text-ink"
                           >
@@ -678,14 +1266,14 @@ export function PropertiesCalendarView({
 
                         {checkinMode === 'same_day' && (
                           <div>
-                            <label htmlFor="schedule-flipBonusUsd" className="block text-xs font-semibold text-ink-secondary mb-1">
+                            <label className="block text-xs font-semibold text-ink-secondary mb-1">
                               Same-day flip premium (+$)
                             </label>
                             <input
                               type="number"
                               min={0}
                               max={500}
-                              id="schedule-flipBonusUsd" value={flipBonusUsd}
+                              value={flipBonusUsd}
                               onChange={(e) => setFlipBonusUsd(e.target.value)}
                               className="w-full px-3 py-2 text-xs font-mono tabular-nums bg-surface-solid border border-line-strong rounded-xl text-ink"
                             />
@@ -723,7 +1311,6 @@ export function PropertiesCalendarView({
                             <span>{liveTurnoverCalc.estimatedLabel} est. clean</span>
                           </div>
 
-                          {!validWindow && <p className="text-xs text-danger" role="alert">Enter valid dates, times and pay. Leave at least one hour between cleaning start and finish.</p>}
                           {liveTurnoverCalc.windowTooTight && (
                             <p className="flex items-start gap-1.5 text-xs text-warning bg-warning-soft border border-warning-line rounded-xl px-3 py-2 leading-snug">
                               <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5" aria-hidden="true" />
@@ -760,7 +1347,6 @@ export function PropertiesCalendarView({
                           {onCustomizeTurnover && (
                             <button
                               type="button"
-                              disabled={!validWindow}
                               onClick={() =>
                                 onCustomizeTurnover({
                                   property: prop,
@@ -774,18 +1360,18 @@ export function PropertiesCalendarView({
                               className="inline-flex items-center gap-1 text-xs font-semibold text-ink-secondary hover:text-ink cursor-pointer"
                             >
                               <SlidersHorizontal className="w-3 h-3" aria-hidden="true" />
-                              <span>Edit details</span>
+                              <span>Photos / Edit →</span>
                             </button>
                           )}
                           <button
                             type="button"
-                            disabled={schedulingTurnover || !validWindow}
+                            disabled={schedulingTurnover}
                             onClick={() => void handleConfirmAutoSchedule(prop)}
-                            className="ml-auto px-4 py-2 text-xs font-semibold text-cta-ink bg-cta hover:bg-cta-hover rounded-lg active:scale-[0.98] disabled:opacity-60 transition-all cursor-pointer whitespace-nowrap"
+                            className="ml-auto px-4 py-2 text-xs font-semibold text-cta-ink bg-cta hover:bg-cta-hover rounded-full active:scale-[0.98] disabled:opacity-60 transition-all cursor-pointer whitespace-nowrap"
                           >
                             {schedulingTurnover
                               ? 'Scheduling...'
-                              : `Post to board · $${liveTurnoverPricing.postedPrice}`}
+                              : `Schedule Turnover ($${liveTurnoverPricing.postedPrice})`}
                           </button>
                         </div>
                       </div>
@@ -793,9 +1379,214 @@ export function PropertiesCalendarView({
                   </div>
                 )}
 
+                {/* Inline Property Pricing Breakdown & Rate Editor */}
+                {isPricingOpen && (
+                  <div className="border-t border-line bg-surface-subtle/75 p-6 space-y-5">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                      <div>
+                        <h3 className="font-display text-sm font-bold text-ink">
+                          Property Pricing &amp; Payout Breakdown — {prop.name}
+                        </h3>
+                        <p className="text-xs text-ink-muted">
+                          Benchmark estimated from {prop.beds} bd / {prop.baths} ba /{' '}
+                          {prop.sqft.toLocaleString()} sqft ({editPricing.estimatedCleanLabel} solo clean
+                          {propQuoteRange
+                            ? ` · Fair range $${propQuoteRange.rangeLowUsd}–$${propQuoteRange.rangeHighUsd}`
+                            : ''}
+                          ).
+                        </p>
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() => setEditingPriceValue(String(editPricing.suggestedSizeRate))}
+                        className="self-start sm:self-auto px-3 py-1.5 text-xs font-semibold text-accent bg-accent-soft border border-accent-line rounded-full hover:bg-surface-solid cursor-pointer whitespace-nowrap"
+                      >
+                        Use Size Benchmark (${editPricing.suggestedSizeRate})
+                      </button>
+                    </div>
+
+                    <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+                      {/* Rate Editor */}
+                      <div className="lg:col-span-5 glass-panel rounded-2xl p-4 space-y-3">
+                        <label className="block text-xs font-semibold text-ink-secondary">
+                          {prop.propertyType === 'airbnb_str'
+                            ? 'Standard Turnover Rate ($ USD)'
+                            : 'Standard Home Clean Rate ($ USD)'}
+                        </label>
+                        <div className="flex items-center gap-2">
+                          <input
+                            type="number"
+                            min={30}
+                            max={5000}
+                            value={editingPriceValue}
+                            onChange={(e) => setEditingPriceValue(e.target.value)}
+                            className="flex-1 min-w-0 px-3.5 py-2 text-sm font-mono tabular-nums bg-surface-solid border border-line-strong rounded-xl text-ink"
+                          />
+                          <button
+                            type="button"
+                            disabled={savingPriceId === prop.id}
+                            onClick={() => void handleSavePropertyPrice(prop)}
+                            className="px-4 py-2 text-xs font-semibold text-cta-ink bg-cta hover:bg-cta-hover rounded-xl disabled:opacity-50 cursor-pointer whitespace-nowrap"
+                          >
+                            {savingPriceId === prop.id ? 'Saving...' : 'Save Rate'}
+                          </button>
+                        </div>
+                        <LowRateWarning
+                          price={Number(editingPriceValue)}
+                          suggested={suggestPropertyRateUsd(
+                            prop.beds,
+                            prop.baths,
+                            prop.sqft,
+                            prop.propertyType === 'airbnb_str' ? 'turnover' : 'standard'
+                          )}
+                        />
+                        <p className="text-xs text-ink-muted leading-relaxed">
+                          Used automatically for 2-click rebooking, Auto-Schedule Turnovers, and calendar sync imports.
+                        </p>
+                      </div>
+
+                      {/* Transparent Split Summary */}
+                      <div className="lg:col-span-7 grid grid-cols-1 sm:grid-cols-3 gap-3">
+                        <div className="glass-panel rounded-2xl p-4 space-y-1">
+                          <p className="text-xs font-semibold text-ink-muted">
+                            Cleaner Take-Home (90%)
+                          </p>
+                          <p className="font-mono tabular-nums text-xl font-bold text-success">
+                            ${editPricing.cleanerNetUsd}
+                          </p>
+                          <p className="text-xs font-mono tabular-nums text-ink-muted">
+                            ~${editPricing.estimatedHourlyNetUsd}/hr · 100% tips
+                          </p>
+                        </div>
+
+                        <div className="glass-panel rounded-2xl p-4 space-y-1">
+                          <p className="text-xs font-semibold text-ink-muted">
+                            LINX Cleaner Fee ({editPricing.cleanerFeePct}%)
+                          </p>
+                          <p className="font-mono tabular-nums text-xl font-bold text-ink">
+                            ${editPricing.cleanerFeeUsd}
+                          </p>
+                          <p className="text-xs text-ink-muted">
+                            Deducted from payout · $0 on tips
+                          </p>
+                        </div>
+
+                        <div className="glass-panel rounded-2xl p-4 space-y-1">
+                          <p className="text-xs font-semibold text-ink-muted">
+                            Your Property Plan
+                          </p>
+                          <p className="font-mono tabular-nums text-sm font-bold text-ink pt-0.5">
+                            {editPricing.hostPlanSummary}
+                          </p>
+                          <p className="text-xs text-ink-muted leading-snug">
+                            {editPricing.hostPlanSubtext}
+                          </p>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {/* Live Airbnb iCal Parser & Turnover Generator (STR mode only) */}
+                {isStr && isSyncOpen && (
+                  <div className="border-t border-line bg-surface-subtle/75 p-6 space-y-4">
+                    <div>
+                      <p className="text-sm font-bold text-ink">
+                        Airbnb / VRBO Calendar Sync
+                      </p>
+                      <p className="text-xs text-ink-secondary">
+                        Paste your Airbnb or VRBO calendar export link (pre-loaded with sample
+                        upcoming bookings so you can test automatic turnovers right away).
+                      </p>
+                    </div>
+
+                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                      <div className="space-y-3">
+                        <div>
+                          <label className="block text-xs font-medium text-ink-secondary mb-1">
+                            Airbnb / VRBO calendar URL
+                          </label>
+                          <input
+                            type="text"
+                            maxLength={FIELD_LIMITS.icalUrl}
+                            value={syncIcalUrl}
+                            onChange={(e) => setSyncIcalUrl(e.target.value)}
+                            className="w-full px-3.5 py-2 text-xs font-mono bg-surface-solid border border-line-strong rounded-xl text-ink"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-xs font-medium text-ink-secondary mb-1">
+                            Calendar feed preview (editable)
+                          </label>
+                          <textarea
+                            rows={6}
+                            value={rawIcsInput}
+                            onChange={(e) => setRawIcsInput(e.target.value)}
+                            className="w-full px-3.5 py-2 text-xs font-mono bg-surface-solid border border-line-strong rounded-xl text-ink resize-none"
+                          />
+                        </div>
+                        <button
+                          type="button"
+                          onClick={handleParseIcs}
+                          className="px-3.5 py-2 text-xs font-semibold text-ink bg-surface-solid border border-line-strong rounded-xl hover:bg-surface-muted cursor-pointer"
+                        >
+                          Refresh Calendar Preview
+                        </button>
+                      </div>
+
+                      <div className="glass-panel rounded-2xl p-4 flex flex-col justify-between gap-4">
+                        <div className="space-y-3">
+                          <p className="text-xs font-bold text-ink">
+                            Detected Turnovers ({parsedEvents.length})
+                          </p>
+                          {parsedEvents.length === 0 ? (
+                            <p className="text-xs text-ink-muted">
+                              No checkout dates found in the pasted calendar data.
+                            </p>
+                          ) : (
+                            <div className="divide-y divide-line-soft">
+                              {parsedEvents.map((evt) => (
+                                <div key={evt.uid} className="py-2.5 space-y-0.5">
+                                  <div className="flex items-center justify-between gap-2 text-xs">
+                                    <span className="font-mono tabular-nums font-semibold text-ink">
+                                      {formatReadableDate(evt.checkoutDate)}
+                                    </span>
+                                    <span
+                                      className={
+                                        evt.sameDayFlip
+                                          ? 'text-warning font-semibold'
+                                          : 'text-ink-muted'
+                                      }
+                                    >
+                                      {evt.sameDayFlip ? 'Same-day turnover' : 'Standard turnover'}
+                                    </span>
+                                  </div>
+                                  <p className="text-xs text-ink-muted">{evt.note}</p>
+                                </div>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+
+                        <button
+                          type="button"
+                          disabled={syncingJobs || parsedEvents.length === 0}
+                          onClick={() => handleCreateTurnoversFromCalendar(prop)}
+                          className="w-full px-4 py-2.5 text-xs font-semibold text-cta-ink bg-cta rounded-xl hover:bg-cta-hover active:scale-[0.98] disabled:opacity-50 transition-all cursor-pointer"
+                        >
+                          {syncingJobs
+                            ? 'Creating Turnover Jobs...'
+                            : `Create ${Math.min(3, parsedEvents.length)} Turnover Jobs Now ($${prop.defaultPrice} each)`}
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                )}
               </div>
             );
           })}
+
         </div>
       )}
     </div>

@@ -94,37 +94,22 @@ export interface SignedUploadResponse {
 }
 
 export interface AdminAuditEntry {
-  id?: string;
-  logId?: string;
-  actorUid?: string;
-  adminUid?: string;
-  actorEmail?: string;
-  adminEmail?: string;
+  id: string;
+  actorUid: string;
+  actorEmail: string;
   action: string;
-  targetCollection?: string;
+  targetCollection: string;
   targetId: string;
-  summary?: string;
-  note?: string;
+  summary: string;
   createdAt?: unknown;
 }
 
 export interface AdminOverviewResponse {
   counts: {
-    totalUsers?: number;
-    totalHosts?: number;
-    totalCleanerAccounts?: number;
     totalCleaners: number;
     verifiedCleaners: number;
-    payoutReadyCleaners?: number;
-    activeSubscriptions?: number;
-    suspendedUsers?: number;
-    totalProperties?: number;
     pendingVerifications: number;
     activeJobs: number;
-    openJobs?: number;
-    pendingJobs?: number;
-    completedJobs?: number;
-    grossVolumeCents?: number;
     disputedOrFailedPayments: number;
   };
   readiness: {
@@ -291,19 +276,10 @@ export async function fetchAdminOverview(): Promise<AdminOverviewResponse> {
 
 export type AdminFunnelPath = 'residential' | 'str_host' | 'cleaner' | 'unspecified';
 export type AdminFunnelPathCounts = Record<AdminFunnelPath, number>;
-export type AdminFunnelRoute =
-  | 'home'
-  | 'hosts'
-  | 'cleaners'
-  | 'pricing'
-  | 'host_workspace'
-  | 'cleaner_workspace';
-export type AdminFunnelRouteCounts = Record<AdminFunnelRoute, number>;
 
 export interface AdminFunnelDay {
   date: string;
   landingViews: number;
-  pageViews?: AdminFunnelRouteCounts;
   pathSelected: AdminFunnelPathCounts;
   signupStarted: AdminFunnelPathCounts;
   signupCompleted: AdminFunnelPathCounts;
@@ -316,58 +292,6 @@ export interface AdminFunnelResponse {
   timeZone: string;
   totals: Omit<AdminFunnelDay, 'date'>;
   daily: AdminFunnelDay[];
-}
-
-export type AdminUserHealthStatus = 'healthy' | 'needs_attention' | 'suspended';
-
-export interface AdminUserHealthEntry {
-  uid: string;
-  email: string;
-  displayName: string;
-  role: 'host' | 'cleaner';
-  rawRole: string;
-  hostType?: string;
-  homeTown: string;
-  createdAt?: string;
-  suspended: boolean;
-  setupComplete: boolean;
-  healthStatus: AdminUserHealthStatus;
-  healthIssues: string[];
-  propertyCount: number;
-  icalSyncedCount: number;
-  strSubscriptionStatus: string;
-  strSubscriptionPlan: string;
-  hasStripeCustomer: boolean;
-  serviceTownsCount: number;
-  marketplaceActive: boolean;
-  stripeConnectConnected: boolean;
-  stripeConnectPayoutsEnabled: boolean;
-  stripeConnectChargesEnabled: boolean;
-  idVerified: boolean;
-  backgroundCheckStatus: CleanerBackgroundCheckStatus;
-  insuranceStatus: CleanerInsuranceStatus;
-  activeJobsCount: number;
-  completedJobsCount: number;
-}
-
-export interface AdminUsersDirectoryResponse {
-  summary: {
-    totalUsers: number;
-    totalHosts: number;
-    totalCleaners: number;
-    healthyAccounts: number;
-    needsAttentionAccounts: number;
-    suspendedAccounts: number;
-    activeSubscriptions: number;
-    payoutReadyCleaners: number;
-  };
-  users: AdminUserHealthEntry[];
-}
-
-export async function fetchAdminUsers(): Promise<AdminUsersDirectoryResponse> {
-  return apiFetchJson<AdminUsersDirectoryResponse>('/api/admin/users', {
-    method: 'GET',
-  });
 }
 
 export async function fetchAdminFunnel(days = 30): Promise<AdminFunnelResponse> {

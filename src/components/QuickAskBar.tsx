@@ -140,7 +140,7 @@ export function QuickAskBar({ context, onPick, onClose }: QuickAskBarProps) {
   const isHost = context.role === 'host';
   const placeholder = isHost
     ? context.properties?.[0]
-      ? `Try “${context.hostType === 'residential' ? 'clean' : 'turnover'} at ${context.properties[0].name} saturday”`
+      ? `Try “turnover at ${context.properties[0].name} saturday”`
       : 'Try “deep clean tomorrow” or “payments”'
     : 'Try “my jobs tomorrow” or “earnings this month”';
 

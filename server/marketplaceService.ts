@@ -1,5 +1,3 @@
-import {fitsWindow,leadFit} from '../src/lib/leadFit.ts';
-import {zonedWallClockToUtcDate} from '../src/lib/timezone.ts';
 import { randomUUID } from 'node:crypto';
 import { assertCleanerPayoutReady } from './payoutReadiness.ts';
 import { FieldValue, type Firestore } from 'firebase-admin/firestore';
@@ -1243,18 +1241,11 @@ export class AdminMarketplaceAdapter implements MarketplaceAdapter {
         throw new InstantBookingError(404, 'JOB_NOT_FOUND', 'Job not found.');
       }
       const existingCount = photosSnap.size;
-      // Room instructions and the assigned cleaner's evidence have independent quotas.
-      // Count both groups inside the transaction, including legacy photos without a role.
-      const roles = [
-        ...photosSnap.docs.map(photo => photo.get('photoRole')),
-        ...params.photoDocs.map(photo => photo.data.photoRole),
-      ];
-      const proofs = roles.filter(role => role === 'completion_proof').length;
-      if (Math.max(proofs, roles.length - proofs) > FIELD_LIMITS.jobPhotosMax) {
+      if (existingCount + params.photoDocs.length > FIELD_LIMITS.jobPhotosMax) {
         throw new InstantBookingError(
           400,
           'PHOTO_LIMIT_EXCEEDED',
-          `Maximum ${FIELD_LIMITS.jobPhotosMax} photos allowed for each of room instructions and completion proof.`
+          `Maximum ${FIELD_LIMITS.jobPhotosMax} photos allowed per job.`
         );
       }
       const created: JobPhoto[] = [];
@@ -1427,9 +1418,6 @@ async function authenticateCaller(
     );
   }
   const account = await adapter.getUserAccount(identity.uid);
-  if (account?.accountSuspended) {
-    throw new InstantBookingError(403, 'ACCOUNT_SUSPENDED', 'Account access is suspended.');
-  }
   if (options.requireRole === 'customer' && (!account || !isCustomerAccountRole(account.role))) {
     throw new InstantBookingError(
       403,
@@ -3148,7 +3136,7 @@ export async function releaseJobPaymentOnBackend(
   // Server-authoritative platform fee — never accepts feePct from client
   const platformFeeCents = Math.round(grossCents * (FIELD_LIMITS.flatCleanerFeePct / 100));
   const cleanerNetCents = grossCents - platformFeeCents;
-  const hostType = await jobOwnerType(adapter, job, account?.hostType);
+  const hostType: HostType = account?.hostType === 'residential' ? 'residential' : 'str_host';
   const hostBookingFeeCents =
     hostType === 'residential' ? FIELD_LIMITS.residentialPerJobFee * 100 : 0;
   const recordedDate = now.toISOString().slice(0, 10);
@@ -3227,7 +3215,7 @@ export async function submitCleanerReviewOnBackend(
     cleanerName: clampString(job.assignedCleanerName || 'Solo Cleaner', FIELD_LIMITS.displayName),
     hostId: identity.uid,
     hostName: clampString(account?.displayName || identity.displayName || 'Customer', FIELD_LIMITS.displayName),
-    hostType: await jobOwnerType(adapter, job, account?.hostType),
+    hostType: account?.hostType === 'residential' ? 'residential' : 'str_host',
     town: job.town,
     cleanType: job.cleanType,
     completedDate: job.scheduledDate,
@@ -3281,104 +3269,4 @@ export async function updateRecurringPlanOnBackend(
     hostId: identity.uid,
     patch,
   });
-}
-
-
-
-export async function matchOpenJob(
-  db: Firestore,
-  adapter: MarketplaceAdapter,
-  idToken: string,
-  jobId: string,
-  cleanerId: string,
-) {
-  const { identity } = await authenticateCaller(idToken, adapter, { requireRole: 'customer' });
-  if (
-    ![jobId, cleanerId].every((id) => id && id.length <= 128 && !id.includes('/')) ||
-    cleanerId === identity.uid
-  )
-    throw new InstantBookingError(400, 'INVALID_MATCH', 'Invalid match.');
-  const job = await adapter.getJob(jobId);
-  if (!job || job.hostId !== identity.uid)
-    throw new InstantBookingError(403, 'FORBIDDEN', 'Only the owner can match this job.');
-  const cleaner = await adapter.getCleanerProfile(cleanerId);
-  if (!cleaner?.marketplaceActive || !cleaner.idVerified || !leadFit(cleaner, job).local)
-    throw new InstantBookingError(409, 'UNAVAILABLE', 'Cleaner unavailable in this area.');
-  await assertCleanerPayoutReady((uid) => adapter.getUserAccount(uid), cleanerId, 'host');
-  const availability = await getCleanerPublicAvailability(
-    cleanerId,
-    job.scheduledDate,
-    idToken,
-    adapter,
-  );
-  const now = new Date();
-  const zone = resolvePropertyTimezone(job.ianaTimezone, job.town);
-  const mins = parseTimeWindowStrict(job.timeWindow)?.startMinutes ?? 0;
-  const start = zonedWallClockToUtcDate(job.scheduledDate, Math.floor(mins / 60), mins % 60, zone);
-  const expires = computeAcceptanceExpirationDate(job.scheduledDate, 24, now, zone);
-  const exp = start && start < expires ? start : expires;
-  if (
-    job.scheduledDate < new Intl.DateTimeFormat('sv-SE', { timeZone: zone }).format(now) ||
-    exp <= now ||
-    !fitsWindow(job.timeWindow, availability)
-  )
-    throw new InstantBookingError(409, 'UNAVAILABLE', 'This window is no longer available.');
-  const acceptanceExpiresAt = exp.toISOString();
-  const ref = db.collection('jobs').doc(jobId);
-  await db.runTransaction(async (tx) => {
-    const current = (await tx.get(ref)).data();
-    const bids = await tx.get(ref.collection('bids').where('status', '==', 'pending').limit(1));
-    if (
-      !current ||
-      current.hostId !== identity.uid ||
-      current.status !== 'open' ||
-      current.invitedCleanerId ||
-      current.selectedBidId ||
-      current.applicantCount > 0 ||
-      !bids.empty ||
-      current.postedPrice !== job.postedPrice ||
-      current.scheduledDate !== job.scheduledDate ||
-      current.timeWindow !== job.timeWindow ||
-      current.town !== job.town ||
-      current.cleanType !== job.cleanType
-    )
-      throw new InstantBookingError(
-        409,
-        'JOB_CHANGED',
-        'Review new applications or changes before matching.',
-      );
-    tx.update(ref, {
-      status: 'pending_acceptance',
-      bookingType: 'direct_request',
-      allowBids: false,
-      invitedCleanerId: cleanerId,
-      acceptanceExpiresAt,
-      acceptanceExpiresAtTimestamp: asFirestoreTimestamp(exp),
-      updatedAt: FieldValue.serverTimestamp(),
-    });
-    const notice = db.collection('notifications').doc();
-    tx.set(notice, {
-      notificationId: notice.id,
-      recipientUid: cleanerId,
-      actorUid: identity.uid,
-      type: 'offer_received',
-      jobId,
-      title: 'New cleaning request',
-      body: job.town + ' · ' + job.scheduledDate,
-      read: false,
-      createdAt: FieldValue.serverTimestamp(),
-      updatedAt: FieldValue.serverTimestamp(),
-    });
-  });
-  return { acceptanceExpiresAt };
-}
-
-// Switching dashboards must not change the classification of an existing job.
-async function jobOwnerType(adapter: MarketplaceAdapter, job: Job, fallback?: HostType): Promise<HostType> {
-  const property = job.propertyId ? await adapter.getProperty(job.propertyId) : null;
-  if (property && property.hostId === job.hostId) {
-    return property.propertyType === 'airbnb_str' ? 'str_host' : 'residential';
-  }
-  if (job.source === 'airbnb_ical' || job.cleanType === 'turnover') return 'str_host';
-  return fallback || 'residential';
 }

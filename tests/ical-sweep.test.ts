@@ -97,7 +97,6 @@ class FakeDoc {
     public readonly id: string,
     private readonly store: Map<string, Record<string, unknown>>
   ) {}
-  async get() { return this; }
   get ref() {
     return this;
   }
@@ -323,13 +322,4 @@ test('runScheduledIcalSyncSweep never creates turnover jobs for a residential ho
   assert.equal(summary.scannedProperties, 1);
   assert.equal(summary.syncedProperties, 0);
   assert.equal(summary.jobsCreated, 0);
-});
-
-test('saved turnover preferences apply to future checkouts', () => {
-  const payload = buildIcalTurnoverJobPayload({...property, defaultPrice:150},makeEvent('future','2030-05-12',true),{
-    defaultTimeWindow:'10:00 AM – 2:00 PM',sameDayBonus:40,allowBids:false
-  });
-  assert.equal(payload.timeWindow,'10:00 AM – 2:00 PM');
-  assert.equal(payload.postedPrice,190);
-  assert.equal(payload.allowBids,false);
 });

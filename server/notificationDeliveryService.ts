@@ -365,7 +365,7 @@ export async function dispatchLiveLifecycleNotification(params: {
   smsBody: string;
   emailBody: string;
   /** 'sms' skips email, for frequent nudges like a new job nearby. */
-  channels?: 'all' | 'sms' | 'email';
+  channels?: 'all' | 'sms';
 }): Promise<{
   smsStatus: 'sent' | 'skipped' | 'provider_unconfigured' | 'failed';
   emailStatus: 'sent' | 'skipped' | 'provider_unconfigured' | 'failed';
@@ -378,7 +378,7 @@ export async function dispatchLiveLifecycleNotification(params: {
   const eventAllowed = isEventEnabledForPrefs(prefs, params.event);
 
   let smsStatus: 'sent' | 'skipped' | 'provider_unconfigured' | 'failed' = 'skipped';
-  if (eventAllowed && params.channels !== 'email' && prefs.smsOptIn && !prefs.smsOptedOutViaStop && prefs.phoneE164) {
+  if (eventAllowed && prefs.smsOptIn && !prefs.smsOptedOutViaStop && prefs.phoneE164) {
     const res = await sendTwilioSms(prefs.phoneE164, params.smsBody);
     smsStatus = res.status;
     await logDelivery(params.db, {

@@ -1,6 +1,3 @@
-import { WorkspaceSkeleton } from './components/WorkspaceSkeleton';
-import { rememberCleanerTown } from './lib/cleanerPreview';
-import { rememberPreview } from './lib/postPreview';
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { BrowserRouter, useLocation, useNavigate } from 'react-router-dom';
 import {
@@ -14,18 +11,11 @@ import { LandingOverview } from './components/LandingOverview';
 import type { WorkspaceLaunchAction, WorkspacePersona } from './components/WorkspaceShell';
 import { AuthModal, type AuthModalMode } from './components/AuthModal';
 import { LegacyRoleMigrationModal } from './components/LegacyRoleMigrationModal';
-import { isCleanerAccountRole, isCustomerAccountRole } from './types/linx';
-import { trackFunnel, trackPageView } from './lib/analytics';
+import { isCleanerAccountRole } from './types/linx';
+import { trackFunnel } from './lib/analytics';
 import { isChunkLoadError, reloadOnceForNewVersion } from './lib/chunkReload';
 import { LinxMark } from './components/brand/LinxMark';
-import {
-  adminTabPath,
-  parseAdminPath,
-  parseWorkspacePath,
-  workspaceRootPath,
-  type WorkspaceRole,
-} from './lib/workspaceRoutes';
-import { fetchPlatformStatus } from './services/linxSaaS';
+import { parseWorkspacePath, workspaceRootPath, type WorkspaceRole } from './lib/workspaceRoutes';
 
 // The workspace (and Google Maps) is a separate download, so the landing page opens faster.
 const loadWorkspace = () =>
@@ -39,9 +29,13 @@ const loadWorkspace = () =>
 // Named WorkspaceShell here because it is the WorkspaceShell, wrapped with Google Maps.
 const WorkspaceShell = lazy(loadWorkspace);
 
-const AdminDashboardPage = lazy(() =>
-  import('./components/AdminDashboardPage').then((m) => ({ default: m.AdminDashboardPage }))
-);
+function WorkspaceLoading() {
+  return (
+    <div className="min-h-screen bg-canvas flex items-center justify-center" role="status" aria-live="polite">
+      <p className="text-sm font-medium text-ink-muted">Loading your workspace...</p>
+    </div>
+  );
+}
 
 function LinxAppShell() {
   const {
@@ -126,11 +120,7 @@ function LinxAppShell() {
   // role already open, once per visit.
   const roleGateShownRef = useRef(false);
   useEffect(() => {
-    if (!routeRole || user) {
-      roleGateShownRef.current = false;
-      return;
-    }
-    if (!authReady || roleGateShownRef.current) return;
+    if (!authReady || user || !routeRole || roleGateShownRef.current) return;
     roleGateShownRef.current = true;
     const role: WorkspacePersona = routeRole === 'cleaner' ? 'cleaner' : 'str_host';
     setSelectedPersona(role);
@@ -184,7 +174,7 @@ function LinxAppShell() {
       : redirectSignInOutcome.hostType || 'residential';
     if (redirectSignInOutcome.flow === 'signup') trackFunnel('signup_completed', persona);
     setAuthModal((prev) => ({ ...prev, open: false }));
-    openWorkspaceForPersona(persona);
+    void handleOpenPersona(persona);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [redirectSignInOutcome, user, userAccount]);
 
@@ -193,49 +183,7 @@ function LinxAppShell() {
     if (authReady && !user && !inWorkspace) trackFunnel('landing_view');
   }, [authReady, user, inWorkspace]);
 
-  // Track privacy-friendly page views by route for the admin traffic dashboard.
-  useEffect(() => {
-    if (authReady) trackPageView(location.pathname);
-  }, [authReady, location.pathname]);
-
-  const adminRoute = parseAdminPath(location.pathname);
-  const [adminUid, setAdminUid] = useState<string>();
-  const [adminStatus, setAdminStatus] = useState<'idle' | 'checking' | 'allowed' | 'denied'>('idle');
-
-  useEffect(() => {
-    if (!adminRoute) {
-      setAdminStatus('idle');
-      return;
-    }
-    if (!authReady) return;
-    if (!user) {
-      setAdminStatus('denied');
-      setAuthModal({ open: true, mode: 'signin', role: 'str_host' });
-      return;
-    }
-    let active = true;
-    setAdminStatus('checking');
-    fetchPlatformStatus()
-      .then((res) => {
-        if (active) {
-          setAdminUid(res.isAdmin ? user.uid : undefined);
-          setAdminStatus(res.isAdmin ? 'allowed' : 'denied');
-        }
-      })
-      .catch(() => {
-        if (active) setAdminStatus('denied');
-      });
-    return () => {
-      active = false;
-    };
-  }, [adminRoute !== null, authReady, user]);
-
-  const handleOpenAuthModal = (mode: AuthModalMode, role?: WorkspacePersona, sync = false) => {
-    try {
-      if (sync) sessionStorage.setItem('linx-sync-start','1');
-      else sessionStorage.removeItem('linx-sync-start');
-    } catch {}
-    if (sync || role==='cleaner') rememberPreview(null);
+  const handleOpenAuthModal = (mode: AuthModalMode, role?: WorkspacePersona) => {
     if (mode === 'signup' && !user) trackFunnel('path_selected', role ?? null);
     if (!hasActiveRateLimit) {
       clearAuthError();
@@ -248,10 +196,6 @@ function LinxAppShell() {
   };
 
   const handleCloseAuthModal = () => {
-    rememberPreview(null);
-    rememberCleanerTown(null);
-    if (routeRole && !user) goHome();
-    try { sessionStorage.removeItem('linx-sync-start'); } catch {}
     if (!hasActiveRateLimit) {
       clearAuthError();
     }
@@ -290,35 +234,24 @@ function LinxAppShell() {
     window.scrollTo({ top: 0, behavior: 'instant' });
   };
 
-  function consumeSyncStart(persona: WorkspacePersona) {
-    try {
-      const sync = sessionStorage.getItem('linx-sync-start');
-      sessionStorage.removeItem('linx-sync-start');
-      return sync === '1' && persona === 'str_host';
-    } catch { return false; }
-  }
-
   const openWorkspaceForPersona = (persona: WorkspacePersona) => {
-    const sync = consumeSyncStart(persona);
-    setLaunchIntent(prev => ({action:sync ? 'ical_sync' : 'default',nonce:prev.nonce+1}));
     setSelectedPersona(persona);
     setAuthModal((prev) => ({ ...prev, open: false }));
-    const destination = persona === 'cleaner' ? 'cleaner' : 'host';
-    // Keep a bookmarked workspace page or the separately authorized admin route.
-    if (!adminRoute && routeRole !== destination) goToWorkspace(destination);
+    goToWorkspace(persona === 'cleaner' ? 'cleaner' : 'host');
     window.scrollTo({ top: 0, behavior: 'instant' });
   };
 
-  // Account loading and Google sign-in can finish in either order.
-  const [openAfterAuth, setOpenAfterAuth] = useState(false);
+  // Sign-in resolves before this component sees the loaded account, so the workspace
+  // opens from an effect once `userAccount` is in.
+  const openAfterAuthRef = useRef(false);
   useEffect(() => {
-    if (!openAfterAuth || !user || !userAccount) return;
-    setOpenAfterAuth(false);
+    if (!openAfterAuthRef.current || !user || !userAccount) return;
+    openAfterAuthRef.current = false;
     openWorkspaceForPersona(
       isCleanerAccountRole(userAccount.role) ? 'cleaner' : userAccount.hostType || selectedPersona
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [openAfterAuth, user, userAccount]);
+  }, [user, userAccount]);
 
   const handleSignUpSubmit = async (options: SignUpWithGoogleOptions) => {
     const signupPath: WorkspacePersona = options.role === 'cleaner' ? 'cleaner' : options.hostType;
@@ -330,15 +263,15 @@ function LinxAppShell() {
     }
   };
 
-  const handleSignInSubmit = async (): Promise<'needs_signup' | void> => {
+  const handleSignInSubmit = async () => {
     const result = await signInWithGoogle();
     if (result === 'needs_signup') {
       setAuthModal((prev) => ({ ...prev, open: true, mode: 'signup' }));
-      return 'needs_signup';
+      return;
     }
     if (result) {
       setAuthModal((prev) => ({ ...prev, open: false }));
-      setOpenAfterAuth(true);
+      openAfterAuthRef.current = true;
     }
   };
 
@@ -346,7 +279,7 @@ function LinxAppShell() {
     const ok = await retrySessionVerification();
     if (ok) {
       setAuthModal((prev) => ({ ...prev, open: false }));
-      setOpenAfterAuth(true);
+      openAfterAuthRef.current = true;
     }
   };
 
@@ -366,13 +299,6 @@ function LinxAppShell() {
         </div>
       </div>
     );
-  }
-
-  if (user && userAccount?.accountSuspended && !adminRoute) {
-    return <main className="min-h-screen grid place-content-center gap-4">
-      <h1 className="font-semibold">This account is suspended.</h1>
-      <button type="button" onClick={() => void logout()}>Sign out</button>
-    </main>;
   }
 
   if (needsRoleMigration && userAccount && user) {
@@ -398,67 +324,9 @@ function LinxAppShell() {
 
   return (
     <>
-      {adminRoute ? (
-        adminStatus === 'checking' || (adminStatus === 'idle' && Boolean(user)) ? (
-          <WorkspaceSkeleton />
-        ) : adminStatus === 'allowed' && user && user.uid === adminUid ? (
-          <Suspense fallback={<WorkspaceSkeleton />}>
-            <AdminDashboardPage
-              key={user.uid}
-              adminEmail={user.email || userAccount?.email || 'Administrator'}
-              initialTab={adminRoute.tab}
-              onTabChange={(nextTab) => navigate(adminTabPath(nextTab))}
-              onBackToWorkspace={() =>
-                goToWorkspace(accountRole ?? 'host')
-              }
-              onReturnHome={goHome}
-            />
-          </Suspense>
-        ) : (
-          <div className="min-h-screen bg-canvas flex items-center justify-center p-6">
-            <div className="glass-panel rounded-3xl p-8 max-w-md w-full text-center space-y-4">
-              <LinxMark className="w-12 h-12 mx-auto rounded-2xl" />
-              <div className="space-y-1">
-                <h1 className="text-lg font-semibold text-ink">Admin Access Required</h1>
-                <p className="text-sm text-ink-muted">
-                  {user
-                    ? 'This page is restricted to authorized LINX platform administrators.'
-                    : 'Sign in with an authorized administrator account to open the SaaS Admin Dashboard.'}
-                </p>
-              </div>
-              <div className="flex items-center justify-center gap-3 pt-2">
-                {!user ? (
-                  <button
-                    type="button"
-                    onClick={() => handleOpenAuthModal('signin', 'str_host')}
-                    className="px-4 py-2 rounded-xl bg-cta text-cta-ink text-sm font-semibold"
-                  >
-                    Sign In
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => goToWorkspace(accountRole ?? 'host')}
-                    className="px-4 py-2 rounded-xl bg-cta text-cta-ink text-sm font-semibold"
-                  >
-                    Back to Workspace
-                  </button>
-                )}
-                <button
-                  type="button"
-                  onClick={goHome}
-                  className="px-4 py-2 rounded-xl border border-line bg-surface text-sm font-medium text-ink"
-                >
-                  Home
-                </button>
-              </div>
-            </div>
-          </div>
-        )
-      ) : inWorkspace && user && userAccount && userAccount.uid === user.uid && (isCustomerAccountRole(userAccount.role) || isCleanerAccountRole(userAccount.role)) ? (
-        <Suspense fallback={<WorkspaceSkeleton />}>
+      {inWorkspace && user && userAccount ? (
+        <Suspense fallback={<WorkspaceLoading />}>
           <WorkspaceShell
-            key={[user.uid,userAccount.role,userAccount.hostType].join(':')}
             initialPersona={selectedPersona}
             launchAction={launchIntent.action}
             launchNonce={launchIntent.nonce}
@@ -471,7 +339,6 @@ function LinxAppShell() {
           isSignedIn={Boolean(user)}
           userDisplayName={userAccount?.displayName || user?.displayName || null}
           userRole={userAccount?.role || null}
-          userHostType={userAccount?.hostType}
           signingIn={signingIn}
           authError={authError}
           authErrorDetails={authErrorDetails}
